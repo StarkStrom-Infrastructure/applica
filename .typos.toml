@@ -1,0 +1,21 @@
+# Spell check (crate-ci/typos), run by .github/workflows/security.yml
+
+[files]
+extend-exclude = [
+  "*.lock",
+  "frontend/public/licenses.json",
+  "backend/src/db/migrations/",
+  # German translations - typos only knows English
+  "frontend/i18n/locales/de/",
+  "backend/src/i18n/locales/de/",
+  "bootstrap.ldif",
+]
+
+[default.extend-words]
+# Umlaut transliteration (ü -> ue) in backend/src/common/util.ts
+ue = "ue"
+Ue = "Ue"
+# German words in code: a schema comment and course names in the seed data
+Adresse = "Adresse"
+Interaktive = "Interaktive"
+Technik = "Technik"

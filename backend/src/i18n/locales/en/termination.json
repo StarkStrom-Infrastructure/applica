@@ -1,0 +1,13 @@
+{
+  "heading": "Termination Confirmation",
+  "salutation": "Dear Mr./Ms. {name},",
+  "paragraphs": [
+    "this letter confirms receipt of your membership termination.",
+    "The termination of your membership takes effect, in accordance with the bylaws, as of {terminationDate}.",
+    "Your data will be removed from the mailing list and our systems once your termination takes effect and your membership accordingly ends.",
+    "Please also note that, per our bylaws, the membership fee for each semester is collected retroactively, and you remain liable for payment as a regular member for every past semester until your termination takes effect.",
+    "Please let me know if you have any further questions."
+  ],
+  "closing": "Kind regards",
+  "dateLocale": "en-GB"
+}

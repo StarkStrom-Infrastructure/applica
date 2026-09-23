@@ -1,0 +1,27 @@
+{
+  "common": {
+    "actions": {
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "delete": "Löschen",
+      "edit": "Bearbeiten",
+      "close": "Schließen",
+      "create": "Erstellen"
+    },
+    "confirm": "Bestätigen",
+    "yes": "Ja",
+    "no": "Nein",
+    "notify": {
+      "success": "Erfolg",
+      "error": "Fehler",
+      "warning": "Warnung",
+      "info": "Info"
+    },
+    "legal": {
+      "imprint": "Impressum",
+      "privacy": "Datenschutz",
+      "about": "Über",
+      "source": "Quellcode"
+    }
+  }
+}

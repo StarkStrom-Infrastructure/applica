@@ -7,6 +7,7 @@ export const useUserStore = defineStore('user', () => {
 
   const jwtToken = useCookie<string | null>('jwtToken', {
     sameSite: 'lax',
+    secure: !import.meta.dev,
     default: () => null,
   })
 

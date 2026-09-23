@@ -1,0 +1,24 @@
+{
+  "login": {
+    "title": "Anmelden bei Applica",
+    "username": "Benutzername",
+    "password": "Passwort",
+    "submit": "Anmelden",
+    "errors": {
+      "usernameMinLength": "Der Benutzername muss mindestens 3 Zeichen lang sein",
+      "passwordMinLength": "Das Passwort muss mindestens 6 Zeichen lang sein",
+      "invalidCredentials": "Benutzername oder Passwort ist falsch"
+    },
+    "applicationHint": "Noch kein Mitglied?",
+    "applicationLink": "Mitgliedsantrag stellen",
+    "sso": "Mit SSO anmelden",
+    "or": "oder",
+    "ssoErrors": {
+      "oidc_unavailable": "Der Anmeldedienst ist nicht erreichbar. Bitte später erneut versuchen.",
+      "oidc_state": "Die Anmeldung ist abgelaufen. Bitte erneut versuchen.",
+      "oidc_failed": "Die Anmeldung ist fehlgeschlagen. Bitte erneut versuchen.",
+      "not_allowed": "Dieses Konto hat keinen Zugriff auf das Portal.",
+      "server": "Serverfehler bei der Anmeldung."
+    }
+  }
+}

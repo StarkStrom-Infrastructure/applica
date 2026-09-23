@@ -1,0 +1,377 @@
+{
+  "members": {
+    "fields": {
+      "membershipNumber": "Mitgliedsnummer",
+      "firstName": "Vorname",
+      "lastName": "Nachname",
+      "birthDate": "Geburtsdatum",
+      "faculty": "Fakultät",
+      "studentId": "Matrikelnummer",
+      "street": "Straße",
+      "houseNumber": "Hausnummer",
+      "postalCode": "Postleitzahl",
+      "city": "Stadt",
+      "phoneLandline": "Festnetz",
+      "phoneMobile": "Mobil",
+      "emailUniversity": "Hochschul-E-Mail",
+      "emailPrivate": "Private E-Mail",
+      "membershipType": "Typ",
+      "membershipStartDate": "Startdatum",
+      "membershipEndDate": "Enddatum",
+      "isHonoraryMember": "Ehrenmitglied",
+      "payment": "Zahlung aktiv",
+      "applicationSignaturePlace": "Unterschriftsort",
+      "applicationSignatureDate": "Unterschriftsdatum",
+      "accountHolder": "Kontoinhaber",
+      "iban": "IBAN",
+      "bic": "BIC",
+      "courseId": "Studiengang",
+      "degree": "Abschluss",
+      "semester": "Semester",
+      "fieldsMultiselect": "Bereiche",
+      "messaged": "Kontaktiert",
+      "talkedTo": "Gespräch geführt",
+      "briefedAboutClub": "Über Verein informiert",
+      "briefedAboutSecurity": "Über Sicherheit informiert",
+      "notes": "Notizen"
+    },
+    "form": {
+      "title": {
+        "create": "Neues Mitglied erstellen",
+        "edit": "Mitglied bearbeiten"
+      },
+      "sections": {
+        "personalInfo": "Persönliche Informationen",
+        "address": "Adresse",
+        "contact": "Kontakt",
+        "membership": "Mitgliedschaft",
+        "application": "Antrag",
+        "banking": "Bankverbindung (SEPA)",
+        "applicationDetails": "Antragsdetails",
+        "memberStatus": "Mitgliedsstatus",
+        "notes": "Notizen"
+      },
+      "membershipNumber": {
+        "placeholderAuto": "Automatisch generiert",
+        "placeholderExample": "z.B. M001",
+        "hint": "Automatisch generiert (nächste in Reihenfolge). Bei Bedarf bearbeiten."
+      },
+      "membershipType": {
+        "placeholder": "Typ auswählen",
+        "options": {
+          "regular": "Regulär",
+          "supporting": "Fördermitglied",
+          "honorary": "Ehrenmitglied"
+        }
+      },
+      "iban": {
+        "placeholder": "IBAN (34 Zeichen)",
+        "stored": "Gespeichert: {iban} – leer lassen, um sie zu behalten",
+        "remove": "Gespeicherte Bankverbindung entfernen"
+      },
+      "bic": {
+        "placeholder": "BIC (11 Zeichen)"
+      },
+      "degree": {
+        "placeholder": "z.B. Bachelor, Master"
+      },
+      "course": {
+        "placeholder": "Studiengang auswählen"
+      },
+      "fieldsMultiselect": {
+        "placeholder": "Bereiche auswählen"
+      },
+      "notes": {
+        "placeholder": "Zusätzliche Notizen"
+      },
+      "phoneHint": {
+        "createLandline": "Internationales Format verwenden, z.B. +49, +44 oder +1. Mindestens Festnetz oder Mobil erforderlich.",
+        "createMobile": "Internationales Format verwenden, z.B. +49, +44 oder +1"
+      },
+      "phoneSuggestion": "Vorschlag: {suggestion}",
+      "errors": {
+        "atLeastOnePhoneRequired": "Mindestens eine Telefonnummer (Mobil oder Festnetz) erforderlich",
+        "invalidPhoneFormat": "Ungültiges Telefonformat. Internationales Format wie +49 oder +44 verwenden",
+        "atLeastOneEmailRequired": "Mindestens eine E-Mail-Adresse erforderlich",
+        "universityEmailRequiredForStudents": "Hochschul-E-Mail für studentische Mitglieder erforderlich",
+        "invalidEmail": "Ungültige E-Mail"
+      }
+    },
+    "importDialog": {
+      "title": "Mitglieder aus CSV importieren",
+      "uploadPrompt": "CSV-Datei mit Mitgliedsdaten hochladen",
+      "selectFile": "CSV-Datei auswählen",
+      "expectedFormat": {
+        "title": "Erwartetes CSV-Format:",
+        "required": "Pflichtspalten:",
+        "optional": "Optionale Spalten:"
+      },
+      "preview": {
+        "title": "Vorschau: {count} Mitglieder werden importiert",
+        "skippedRows": "{count} Zeilen werden aufgrund von Validierungsfehlern übersprungen"
+      },
+      "chooseDifferentFile": "Andere Datei wählen",
+      "warnings": {
+        "title": "Zeilen, die übersprungen werden:",
+        "rowError": "Zeile {row}: {message}"
+      },
+      "table": {
+        "columns": {
+          "memberNumber": "Mitgl.-Nr.",
+          "emailUni": "E-Mail Hochschule",
+          "startDate": "Startdatum",
+          "honorary": "Ehrenmitglied"
+        }
+      },
+      "importButton": "Mitglieder importieren",
+      "importButtonWithSkip": "{count} Mitglieder importieren ({skipCount} Fehler überspringen)",
+      "errors": {
+        "readFailed": "Datei konnte nicht gelesen werden",
+        "emptyFile": "CSV-Datei ist leer oder enthält keine Datenzeilen",
+        "columnMismatch": "Spaltenanzahl stimmt nicht überein (erwartet {expected}, erhalten {got}). Daten: \"{preview}...\"",
+        "missingFirstName": "Vorname fehlt (Nachname: \"{name}\")",
+        "missingLastName": "Nachname fehlt (Vorname: \"{name}\")",
+        "missingStartDate": "Startdatum fehlt (Name: \"{name}\")"
+      }
+    },
+    "sepaExportDialog": {
+      "title": "SEPA Lastschrift Export",
+      "vwZweckLabel": "Verwendungszweck *",
+      "vwZweckPlaceholder": "z.B. Mitgliedsbeitrag WiSe2025-26",
+      "vwZweckHint": "Erforderlich. Erscheint auf dem SEPA-Mandat.",
+      "betragLabel": "Betrag (in €) *",
+      "betragHint": "Standard: 15,00 €",
+      "cutoffLabel": "Folgelastschrift-Stichtag *",
+      "cutoffHint": "Mitglieder mit membershipStartDate <= diesem Datum gehen in die Folgelastschrift-CSV. Neuere Mitglieder gehen in die Erstlastschrift-CSV.",
+      "terminatedLabel": "Beendete Mitgliedschaften ausschließen vor *",
+      "terminatedHint": "Beendete Mitgliedschaften mit membershipEndDate <= diesem Datum ausschließen. Beispiel: 20.07.2025 setzen, um Mitglieder auszuschließen, die an oder vor diesem Datum gekündigt haben.",
+      "exportInfo": {
+        "title": "Export-Info",
+        "item1": "Ehrenmitglieder mit payment=false werden ausgeschlossen",
+        "item2": "Mitglieder ohne IBAN/BIC werden ausgeschlossen",
+        "item3": "Zwei CSVs werden erstellt: Erstlastschrift & Folgelastschrift",
+        "item4": "Mand-ID-Format: EXAMPLECLUB + Mitgliedsnummer"
+      },
+      "exportButton": "SEPA exportieren",
+      "errors": {
+        "vwZweckRequired": "Verwendungszweck ist erforderlich",
+        "betragInvalid": "Betrag muss größer als 0 sein",
+        "cutoffRequired": "Folgelastschrift-Stichtag ist erforderlich"
+      }
+    },
+    "linkLdapDialog": {
+      "title": "LDAP-Benutzer verknüpfen",
+      "description": "LDAP-Benutzer mit Mitglied verknüpfen: {name}",
+      "searchLabel": "LDAP-Benutzer suchen",
+      "searchPlaceholder": "Suche nach Benutzername, E-Mail oder Name...",
+      "suggestionsLabel": "Vorschläge",
+      "resultsLabel": "Suchergebnisse",
+      "columns": {
+        "username": "Benutzername",
+        "name": "Name",
+        "email": "E-Mail",
+        "action": "Aktion"
+      },
+      "noResults": "Keine Benutzer gefunden",
+      "selectedUser": {
+        "label": "Ausgewählter Benutzer",
+        "username": "Benutzername:",
+        "name": "Name:",
+        "email": "E-Mail:"
+      },
+      "linkButton": "Benutzer verknüpfen",
+      "errors": {
+        "searchFailed": "LDAP-Benutzer konnten nicht gesucht werden",
+        "linkFailed": "LDAP-Benutzer konnte nicht verknüpft werden"
+      }
+    },
+    "linkLdapBulkDialog": {
+      "title": "Mitglieder automatisch mit LDAP verknüpfen",
+      "generatingProposals": "Vorschläge werden generiert...",
+      "membersFound": "{count} Mitglieder ohne LDAP-Verknüpfung gefunden.",
+      "unmatchedCount": "{count} konnten nicht automatisch zugeordnet werden.",
+      "table": {
+        "member": "Mitglied",
+        "proposedUid": "Vorgeschlagene UID",
+        "selection": "LDAP-Benutzerauswahl",
+        "score": "Punktzahl"
+      },
+      "searchPlaceholder": "LDAP-Benutzer suchen...",
+      "searchDifferentPlaceholder": "Anderen Benutzer suchen...",
+      "matchFound": "Treffer gefunden ({score})",
+      "change": "Ändern",
+      "alternatives": "Alternativen:",
+      "readyToLink": "Bereit zum Verknüpfen: {linkable} / {total}",
+      "willBeSkipped": "({count} werden übersprungen)",
+      "allLinked": "Alle Mitglieder sind bereits mit LDAP-Benutzern verknüpft!",
+      "linkButton": "{count} Mitglied(er) verknüpfen",
+      "notify": {
+        "loadProposalsFailed": "Verknüpfungsvorschläge konnten nicht geladen werden",
+        "linkedSuccess": "{count} Mitglied(er) erfolgreich mit LDAP verknüpft",
+        "linkedSuccessWithSkipped": "{count} Mitglied(er) erfolgreich mit LDAP verknüpft. {skipped} Mitglied(er) übersprungen (keine Auswahl getroffen)",
+        "linkedPartialFailure": "{linked} Mitglieder verknüpft, aber {failed} fehlgeschlagen: {details}",
+        "linkFailed": "Mitglieder konnten nicht verknüpft werden",
+        "genericError": "Ein Fehler ist aufgetreten",
+        "invalidMemberId": "Ungültige Mitglieds-ID: {id}",
+        "noLdapUidForMember": "Keine LDAP-UID für Mitglied {name}",
+        "memberErrorDetail": "Mitglied #{id}: {error}"
+      }
+    },
+    "detailDialog": {
+      "title": "Mitgliedsdetails",
+      "createdAt": "Erstellt: {date}",
+      "updatedAt": "Aktualisiert: {date}"
+    },
+    "page": {
+      "title": "Mitglieder",
+      "actions": {
+        "newMember": "Neues Mitglied",
+        "importCsv": "CSV importieren",
+        "autoLinkLdap": "LDAP automatisch verknüpfen",
+        "refresh": "Aktualisieren",
+        "sepaExport": "SEPA-Export",
+        "export": "Exportieren",
+        "exportPlain": "Ohne Bankdaten",
+        "exportWithBankDetails": "Mit Bankdaten (protokolliert)"
+      },
+      "filter": {
+        "allTypesPlaceholder": "Alle Typen",
+        "searchPlaceholder": "Suche",
+        "activeOptions": {
+          "all": "Alle Mitglieder",
+          "active": "Aktiv",
+          "terminated": "Beendet"
+        }
+      },
+      "table": {
+        "empty": "Keine Mitglieder gefunden.",
+        "columns": {
+          "membershipNumber": "Mitgl.-Nr.",
+          "email": "E-Mail",
+          "start": "Start",
+          "status": "Status",
+          "actions": "Aktionen"
+        },
+        "status": {
+          "active": "Aktiv",
+          "ended": "Beendet {date}"
+        }
+      },
+      "tooltips": {
+        "view": "Mitglied ansehen",
+        "edit": "Mitglied bearbeiten",
+        "terminate": "Mitgliedschaft beenden",
+        "downloadTermination": "Kündigungsbestätigung herunterladen",
+        "createLdapUser": "LDAP-Benutzer erstellen",
+        "linkLdapUser": "LDAP-Benutzer verknüpfen",
+        "ldapLinked": "LDAP verknüpft: {uid}",
+        "unlinkLdapUser": "LDAP-Benutzer trennen",
+        "deleteMember": "Mitglied/Benutzer löschen"
+      },
+      "ldapUserCreatedDialog": {
+        "title": "LDAP-Benutzer erstellt",
+        "message": "LDAP-Benutzer für {name} erstellt.",
+        "username": "Benutzername",
+        "tempPassword": "Temporäres Passwort",
+        "hint": "Das Passwort nur einmal weitergeben. Der Benutzer sollte es nach dem ersten Login ändern."
+      },
+      "terminationDialog": {
+        "title": "Mitgliedschaft beenden",
+        "message": "Mitgliedschaft für {name} beenden?",
+        "dateLabel": "Kündigungsdatum",
+        "confirmButton": "Beenden"
+      },
+      "csv": {
+        "id": "ID",
+        "phoneLandline": "Telefon Festnetz",
+        "phoneMobile": "Telefon Mobil",
+        "emailUniversity": "E-Mail Hochschule",
+        "emailPrivate": "E-Mail Privat",
+        "membershipType": "Mitgliedstyp",
+        "membershipStartDate": "Mitgliedschaft Startdatum",
+        "membershipEndDate": "Mitgliedschaft Enddatum",
+        "applicationSignaturePlace": "Antrag Unterschriftsort",
+        "applicationSignatureDate": "Antrag Unterschriftsdatum",
+        "courseId": "Studiengang-ID",
+        "ldapUid": "LDAP-UID",
+        "createdAt": "Erstellt am",
+        "updatedAt": "Aktualisiert am"
+      },
+      "notify": {
+        "memberCreated": "Mitglied erfolgreich erstellt",
+        "memberCreatedWithNumber": "Mitglied erfolgreich erstellt #{number}",
+        "memberCreatedTitle": "Mitglied erstellt",
+        "memberUpdated": "Mitglied erfolgreich aktualisiert",
+        "exportFailed": "Mitglieder konnten nicht exportiert werden",
+        "importedCount": "{count} Mitglied(er) erfolgreich importiert",
+        "importedLinkedFragment": ", {count} automatisch mit LDAP verknüpft",
+        "importedUnmatchedFragment": ". {count} Mitglied(er) benötigen manuelle LDAP-Verknüpfung",
+        "importCompleteTitle": "Import abgeschlossen",
+        "emptyResponse": "Leere Antwort vom Server",
+        "noMembersImported": "Es wurden keine Mitglieder importiert",
+        "importFailed": "Mitglieder konnten nicht importiert werden",
+        "openBulkLinkHint": "\"LDAP automatisch verknüpfen\" öffnen, um verbleibende Mitglieder zu verknüpfen",
+        "ldapLinkingTitle": "LDAP-Verknüpfung",
+        "membershipTerminated": "Mitgliedschaft beendet",
+        "terminationFailed": "Mitgliedschaft konnte nicht beendet werden",
+        "downloadTerminationFailed": "Kündigungsbestätigung konnte nicht heruntergeladen werden",
+        "copiedToClipboard": "In die Zwischenablage kopiert",
+        "copyFailed": "Kopieren in die Zwischenablage fehlgeschlagen",
+        "ldapUnlinked": "LDAP-Benutzer getrennt",
+        "unlinkFailed": "LDAP-Benutzer konnte nicht getrennt werden",
+        "ldapUserCreated": "LDAP-Benutzer erfolgreich erstellt",
+        "memberDeleted": "Mitglied gelöscht",
+        "deleteFailed": "Mitglied konnte nicht gelöscht werden",
+        "ldapUserLinked": "LDAP-Benutzer {uid} erfolgreich verknüpft",
+        "bulkLinkedSuccess": "Mitglieder erfolgreich mit LDAP verknüpft",
+        "unexpectedError": "Ein unerwarteter Fehler ist aufgetreten"
+      },
+      "confirm": {
+        "unlinkLdap": {
+          "title": "LDAP-Benutzer trennen",
+          "message": "LDAP-Benutzer von {name} trennen?"
+        },
+        "createLdapUser": {
+          "title": "LDAP-Benutzer erstellen",
+          "message": "Neuen LDAP-Benutzer für {name} erstellen?"
+        },
+        "deleteMember": {
+          "title": "Mitglied/Benutzer löschen",
+          "message": "{name} aus der Datenbank löschen?",
+          "messageWithLdap": "{name} aus der Datenbank löschen und den verknüpften LDAP-Benutzer entfernen?"
+        }
+      },
+      "bulk": {
+        "selected": "Keine Mitglieder ausgewählt | 1 Mitglied ausgewählt | {count} Mitglieder ausgewählt",
+        "terminate": "Kündigen",
+        "delete": "Löschen",
+        "clearSelection": "Auswahl aufheben",
+        "notify": {
+          "terminated": "Keine Mitgliedschaft gekündigt | 1 Mitgliedschaft gekündigt | {count} Mitgliedschaften gekündigt",
+          "terminatedSkipped": "{count} übersprungen (bereits gekündigt).",
+          "deleted": "Kein Mitglied gelöscht | 1 Mitglied gelöscht | {count} Mitglieder gelöscht",
+          "deleteFailed": "{count} konnten nicht gelöscht werden - Details im Server-Log.",
+          "failed": "Massenaktion fehlgeschlagen"
+        }
+      }
+    },
+    "bulkDialog": {
+      "terminateTitle": "Mitgliedschaften kündigen",
+      "deleteTitle": "Mitglieder löschen",
+      "terminateMessage": "Keine Mitgliedschaft wird gekündigt. | 1 Mitgliedschaft wird gekündigt. | {count} Mitgliedschaften werden gekündigt.",
+      "deleteMessage": "Kein Mitglied wird gelöscht. | 1 Mitglied wird endgültig gelöscht. | {count} Mitglieder werden endgültig gelöscht.",
+      "cannotUndo": "Das kann nicht rückgängig gemacht werden.",
+      "ldapWarning": "Kein verknüpfter LDAP-Benutzer. | Dabei wird auch 1 verknüpfter LDAP-Benutzer gelöscht. | Dabei werden auch {count} verknüpfte LDAP-Benutzer gelöscht.",
+      "hiddenWarning": "1 ausgewähltes Mitglied ist in der aktuellen Ansicht nicht sichtbar (andere Seite oder Filter). | {count} ausgewählte Mitglieder sind in der aktuellen Ansicht nicht sichtbar (andere Seite oder Filter).",
+      "allActiveWarning": "Achtung: Das sind ALLE aktiven Mitglieder!",
+      "skipped": "Übersprungen (bereits gekündigt): {count}",
+      "nothingToDo": "Alle ausgewählten Mitglieder sind bereits gekündigt.",
+      "dateLabel": "Kündigungsdatum",
+      "affectedList": "Betroffene Mitglieder",
+      "reviewedLabel": "Ich habe die Liste geprüft",
+      "confirmLabel": "Zur Bestätigung die Anzahl eintippen: {count}",
+      "confirmTerminate": "1 Mitgliedschaft kündigen | {count} Mitgliedschaften kündigen",
+      "confirmDelete": "1 Mitglied löschen | {count} Mitglieder löschen"
+    }
+  }
+}

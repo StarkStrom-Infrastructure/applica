@@ -1,78 +1,88 @@
 services:
   frontend:
-    build:
-      context: ./frontend
+    image: ghcr.io/goliathlabs/applica-frontend:${IMAGE_TAG:-latest}
     container_name: frontend
-    ports:
-      - "3000:3000"
     depends_on:
       - backend
-    profiles:
-      - prod
+    environment:
+      - NUXT_PUBLIC_API_BASE_URL=${PUBLIC_API_BASE_URL}
+      # Legally required on the public membership application form
+      - NUXT_PUBLIC_IMPRINT_URL=${IMPRINT_URL}
+      - NUXT_PUBLIC_PRIVACY_URL=${PRIVACY_URL}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.mitgliederportal.entrypoints=anubis"
+      - "traefik.http.routers.mitgliederportal.rule=Host(`portal.example.org`)"
+      - "traefik.http.routers.mitgliederportal.service=mitgliederportal"
+#      - "traefik.http.routers.mitgliederportal.middlewares=default@file"
+      - "traefik.http.services.mitgliederportal.loadbalancer.server.port=3000"
+      - "traefik.docker.network=proxy"
+    networks:
+      - default
+      - proxy    
+
 
   backend:
-    build:
-      context: ./backend
+    image: ghcr.io/goliathlabs/applica-backend:${IMAGE_TAG:-latest}
     container_name: backend
-    ports:
-      - "8080:8080"
     environment:
-      - DATABASE_URL=postgres://postgres:password@postgres:5432/applica_db
+      - DATABASE_URL=postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
       - LDAP_URL=${LDAP_URL}
       - LDAP_BASE_DN=${LDAP_BASE_DN}
       - LDAP_ADMIN_PASSWORD=${LDAP_ADMIN_PASSWORD}
       - LDAP_LEADER_DN=${LDAP_LEADER_DN}
+      - FRONTEND_ORIGIN=${FRONTEND_ORIGIN}
       - JWT_SECRET=${JWT_SECRET}
+      - AUTH_MODE=${AUTH_MODE:-ldap}
+      - OIDC_ISSUER=${OIDC_ISSUER:-}
+      - OIDC_CLIENT_ID=${OIDC_CLIENT_ID:-}
+      - OIDC_CLIENT_SECRET=${OIDC_CLIENT_SECRET:-}
+      - OIDC_REDIRECT_URI=${OIDC_REDIRECT_URI:-}
+      - COOKIE_DOMAIN=${COOKIE_DOMAIN:-}
+      - DATA_ENCRYPTION_KEY=${DATA_ENCRYPTION_KEY}
+      # The confirmation link of a membership application points here
+      - PUBLIC_API_BASE_URL=${PUBLIC_API_BASE_URL}
+      - SMTP_HOST=${SMTP_HOST}
+      - SMTP_PORT=${SMTP_PORT}
+      - SMTP_USER=${SMTP_USER}
+      - SMTP_PASS=${SMTP_PASS}
+      - SMTP_FROM_NAME=${SMTP_FROM_NAME}
+      - SMTP_FROM_EMAIL=${SMTP_FROM_EMAIL}
+      - SMTP_REPLY_TO=${SMTP_REPLY_TO}
+      - SMTP_BOARD_EMAIL=${SMTP_BOARD_EMAIL:-}
+      - APPLICATION_UNCONFIRMED_DAYS=${APPLICATION_UNCONFIRMED_DAYS:-14}
+      - APPLICATION_REJECTED_DAYS=${APPLICATION_REJECTED_DAYS:-180}
     depends_on:
       - postgres
-    profiles:
-      - prod
+    networks:
+      - default
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.bwapi.entrypoints=https"
+      - "traefik.http.routers.bwapi.rule=Host(`api.example.org`)"
+      - "traefik.http.routers.bwapi.tls=true"
+      - "traefik.http.routers.bwapi.tls.certresolver=http"
+      - "traefik.http.routers.bwapi.service=bwapi"
+      - "traefik.http.routers.bwapi.middlewares=default@file"
+      - "traefik.http.services.bwapi.loadbalancer.server.port=8080"
+      - "traefik.docker.network=proxy"
 
   postgres:
-    image: postgres:16.4
+    image: postgres:17
     container_name: postgres
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
-      POSTGRES_DB: applica_db
-    ports:
-      - "127.0.0.1:5432:5432"
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    profiles:
-      - dev
-      - prod
-
-  ldap:
-    image: osixia/openldap:1.5.0
-    container_name: ldap
-    environment:
-      LDAP_ORGANISATION: "Applica"
-      LDAP_DOMAIN: "applica.com"
-    ports:
-      - "389:389"
-      - "636:636"
-    volumes:
-      - ldap_data:/var/lib/ldap
-      - ldap_config:/etc/ldap/slapd.d
-      - ./bootstrap.ldif:/container/service/slapd/assets/config/bootstrap/ldif/custom/bootstrap.ldif
-    command: --copy-service
-    profiles:
-      - dev
-
-  phpldapadmin:
-    image: osixia/phpldapadmin:0.9.0
-    container_name: phpldapadmin
-    environment:
-      PHPLDAPADMIN_LDAP_HOSTS: ldap
-    ports:
-      - "6443:443"
-    depends_on:
-      - ldap
-    profiles:
-      - dev
+    networks:
+      - default
 
 volumes:
   postgres_data:
-  ldap_data:
-  ldap_config:
+
+networks:
+  proxy:
+    external: true

@@ -1,0 +1,1 @@
+ALTER TABLE "members" ADD COLUMN "terminated_by" varchar(200);

@@ -1,0 +1,7 @@
+{
+  "errors": {
+    "notFound": "Page not found",
+    "generic": "An error occurred",
+    "backHome": "Back to home"
+  }
+}

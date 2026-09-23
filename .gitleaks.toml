@@ -1,0 +1,16 @@
+# gitleaks configuration, used by .github/workflows/security.yml
+title = "applica gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Generated files, and the deliberately public dev/test values"
+paths = [
+  '''(^|/)bun\.lock$''',
+  '''frontend/public/licenses\.json''',
+  # Both files say so in their header: these values are dev-only, committed
+  # on purpose, and must never be used anywhere else
+  '''^\.env\.test$''',
+  '''^backend/\.env\.development$''',
+]

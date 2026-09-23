@@ -1,0 +1,66 @@
+import { db } from '../db/index'
+import { membershipApplications } from '../db/schema'
+import { and, eq, lt } from 'drizzle-orm'
+import { logger } from '../common/logger'
+
+/**
+ * Retention of membership applications (see docs/6-membership-application.md).
+ *
+ * Personal data that never turned into a membership is deleted on its own:
+ * applications whose email address was never confirmed, and rejected ones
+ * once the decision can no longer be questioned. Accepted applications are
+ * kept as evidence of the mandate and are deleted with their member.
+ */
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+export const UNCONFIRMED_MAX_AGE_DAYS = Number(process.env['APPLICATION_UNCONFIRMED_DAYS']) || 14
+export const REJECTED_MAX_AGE_DAYS = Number(process.env['APPLICATION_REJECTED_DAYS']) || 180
+
+async function deleteOlderThan(
+  status: 'unconfirmed' | 'rejected',
+  maxAgeDays: number
+): Promise<number> {
+  const cutoff = new Date(Date.now() - maxAgeDays * DAY_MS)
+  const deleted = await db
+    .delete(membershipApplications)
+    .where(and(eq(membershipApplications.status, status), lt(membershipApplications.createdAt, cutoff)))
+    .returning({ id: membershipApplications.id })
+
+  if (deleted.length > 0) {
+    logger.info('Membership applications deleted by retention', {
+      status,
+      maxAgeDays,
+      count: deleted.length,
+      ids: deleted.map((d) => d.id),
+    })
+  }
+
+  return deleted.length
+}
+
+export async function runRetention(): Promise<{ unconfirmed: number; rejected: number }> {
+  const unconfirmed = await deleteOlderThan('unconfirmed', UNCONFIRMED_MAX_AGE_DAYS)
+  const rejected = await deleteOlderThan('rejected', REJECTED_MAX_AGE_DAYS)
+  return { unconfirmed, rejected }
+}
+
+/**
+ * Runs once at startup and then daily. Deliberately simple: the app runs as
+ * a single container, so an interval is enough - no scheduler needed.
+ */
+export function startRetentionJob(intervalMs = DAY_MS): NodeJS.Timeout {
+  const run = (): void => {
+    runRetention().catch((err) => logger.error('Retention run failed', { err: String(err) }))
+  }
+
+  run()
+  const timer = setInterval(run, intervalMs)
+  timer.unref?.()
+  logger.info('Retention job started', {
+    intervalHours: intervalMs / (60 * 60 * 1000),
+    unconfirmedMaxAgeDays: UNCONFIRMED_MAX_AGE_DAYS,
+    rejectedMaxAgeDays: REJECTED_MAX_AGE_DAYS,
+  })
+  return timer
+}

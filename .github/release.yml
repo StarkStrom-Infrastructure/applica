@@ -1,0 +1,10 @@
+# Categories of the generated release notes (see the release job in
+# .github/workflows/build.yml)
+changelog:
+  categories:
+    - title: Dependencies
+      labels:
+        - dependencies
+    - title: Changes
+      labels:
+        - "*"

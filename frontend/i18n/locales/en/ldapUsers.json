@@ -1,0 +1,84 @@
+{
+  "ldapUsers": {
+    "title": "LDAP Users",
+    "actions": {
+      "refresh": "Refresh",
+      "delete": "Delete",
+      "export": "Export"
+    },
+    "filter": {
+      "exampleclubPlaceholder": "ExampleClub Mail",
+      "searchPlaceholder": "Search",
+      "options": {
+        "all": "All Users",
+        "exampleclub": "ExampleClub Mail",
+        "nonExampleClub": "No ExampleClub Mail"
+      }
+    },
+    "table": {
+      "empty": "No users found.",
+      "columns": {
+        "uid": "UID",
+        "firstName": "First Name",
+        "lastName": "Last Name",
+        "email": "Email",
+        "phone": "Phone",
+        "actions": "Actions"
+      }
+    },
+    "notify": {
+      "userUpdated": "User {uid} updated",
+      "updateFailed": "Failed to update user",
+      "userDeleted": "User {uid} deleted",
+      "deletedTitle": "Deleted",
+      "deleteFailed": "Failed to delete user",
+      "batchDeleteTitle": "Batch Delete",
+      "batchDeleted": "{count} user(s) deleted",
+      "batchDeletedWithFailures": "{count} user(s) deleted, {failedCount} failed",
+      "batchDeleteFailed": "Failed to delete users"
+    },
+    "confirm": {
+      "deleteTitle": "Confirmation",
+      "deleteMessage": "Are you sure you want to delete user {uid}?"
+    },
+    "editDialog": {
+      "title": "Edit User",
+      "fields": {
+        "uid": "UID (read-only)",
+        "firstName": "First Name",
+        "firstNamePlaceholder": "Enter first name",
+        "lastName": "Last Name",
+        "lastNamePlaceholder": "Enter last name",
+        "email": "Email",
+        "emailPlaceholder": "Enter email",
+        "mailEnabledHint": "ExampleClub Mail is enabled. Email is auto-generated.",
+        "emailSourcePrivate": "Using linked member private email.",
+        "emailSourceUniversity": "Using linked member university email.",
+        "emailSourceManual": "Enter an email manually.",
+        "mailEnabledLabel": "ExampleClub Mail",
+        "phone": "Phone",
+        "phonePlaceholder": "Enter phone number",
+        "password": "New Password",
+        "passwordPlaceholder": "Min. 8 characters (empty = no change)",
+        "passwordHint": "Leave empty to keep current password"
+      },
+      "errors": {
+        "firstNameRequired": "First name required",
+        "lastNameRequired": "Last name required",
+        "emailRequired": "Email required",
+        "emailInvalid": "Invalid email address",
+        "passwordTooShort": "Password must be at least 8 characters"
+      }
+    },
+    "batchDeleteDialog": {
+      "title": "Delete Users",
+      "confirmMessage": "Delete {count} user(s)?",
+      "cannotUndo": "This action cannot be undone.",
+      "usersToDelete": "Users to be deleted:"
+    },
+    "rowActions": {
+      "edit": "Edit user",
+      "delete": "Delete user"
+    }
+  }
+}

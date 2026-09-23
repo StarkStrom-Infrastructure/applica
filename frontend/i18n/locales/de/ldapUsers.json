@@ -1,0 +1,84 @@
+{
+  "ldapUsers": {
+    "title": "LDAP-Benutzer",
+    "actions": {
+      "refresh": "Aktualisieren",
+      "delete": "Löschen",
+      "export": "Exportieren"
+    },
+    "filter": {
+      "exampleclubPlaceholder": "ExampleClub-Mail",
+      "searchPlaceholder": "Suche",
+      "options": {
+        "all": "Alle Benutzer",
+        "exampleclub": "ExampleClub-Mail",
+        "nonExampleClub": "Keine ExampleClub-Mail"
+      }
+    },
+    "table": {
+      "empty": "Keine Benutzer gefunden.",
+      "columns": {
+        "uid": "UID",
+        "firstName": "Vorname",
+        "lastName": "Nachname",
+        "email": "E-Mail",
+        "phone": "Telefon",
+        "actions": "Aktionen"
+      }
+    },
+    "notify": {
+      "userUpdated": "Benutzer {uid} aktualisiert",
+      "updateFailed": "Benutzer konnte nicht aktualisiert werden",
+      "userDeleted": "Benutzer {uid} gelöscht",
+      "deletedTitle": "Gelöscht",
+      "deleteFailed": "Benutzer konnte nicht gelöscht werden",
+      "batchDeleteTitle": "Sammellöschung",
+      "batchDeleted": "{count} Benutzer gelöscht",
+      "batchDeletedWithFailures": "{count} Benutzer gelöscht, {failedCount} fehlgeschlagen",
+      "batchDeleteFailed": "Benutzer konnten nicht gelöscht werden"
+    },
+    "confirm": {
+      "deleteTitle": "Bestätigung",
+      "deleteMessage": "Bist du sicher, dass du Benutzer {uid} löschen möchtest?"
+    },
+    "editDialog": {
+      "title": "Benutzer bearbeiten",
+      "fields": {
+        "uid": "UID (schreibgeschützt)",
+        "firstName": "Vorname",
+        "firstNamePlaceholder": "Vorname eingeben",
+        "lastName": "Nachname",
+        "lastNamePlaceholder": "Nachname eingeben",
+        "email": "E-Mail",
+        "emailPlaceholder": "E-Mail eingeben",
+        "mailEnabledHint": "ExampleClub-Mail ist aktiviert. E-Mail wird automatisch generiert.",
+        "emailSourcePrivate": "Verwendet die private E-Mail des verknüpften Mitglieds.",
+        "emailSourceUniversity": "Verwendet die Hochschul-E-Mail des verknüpften Mitglieds.",
+        "emailSourceManual": "E-Mail manuell eingeben.",
+        "mailEnabledLabel": "ExampleClub-Mail",
+        "phone": "Telefon",
+        "phonePlaceholder": "Telefonnummer eingeben",
+        "password": "Neues Passwort",
+        "passwordPlaceholder": "Min. 8 Zeichen (leer = keine Änderung)",
+        "passwordHint": "Leer lassen, um das aktuelle Passwort beizubehalten"
+      },
+      "errors": {
+        "firstNameRequired": "Vorname erforderlich",
+        "lastNameRequired": "Nachname erforderlich",
+        "emailRequired": "E-Mail erforderlich",
+        "emailInvalid": "Ungültige E-Mail-Adresse",
+        "passwordTooShort": "Passwort muss mindestens 8 Zeichen lang sein"
+      }
+    },
+    "batchDeleteDialog": {
+      "title": "Benutzer löschen",
+      "confirmMessage": "{count} Benutzer löschen?",
+      "cannotUndo": "Diese Aktion kann nicht rückgängig gemacht werden.",
+      "usersToDelete": "Zu löschende Benutzer:"
+    },
+    "rowActions": {
+      "edit": "Benutzer bearbeiten",
+      "delete": "Benutzer löschen"
+    }
+  }
+}

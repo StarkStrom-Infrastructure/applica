@@ -1,0 +1,305 @@
+<template>
+  <div>
+    <EditUserDialog
+      v-model:visible="editDialogVisible"
+      :user="editingUser"
+      @save="saveUser"
+    />
+    <BatchDeleteConfirmDialog
+      v-model:visible="batchDeleteDialogVisible"
+      :users-to-delete="usersToDeleteBatch"
+      :loading="batchDeleteLoading"
+      @confirm="confirmBatchDelete"
+    />
+
+    <el-card class="m-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-4">
+        <div class="flex items-center gap-2">
+          <el-button :icon="IconRefresh" :loading="store.loading" @click="refreshUsers">
+            {{ t('ldapUsers.actions.refresh') }}
+          </el-button>
+          <el-button type="danger" plain :icon="IconTrash" :disabled="!selectedUsers.length" @click="confirmBatchDeleteDialog">
+            {{ t('ldapUsers.actions.delete') }}
+          </el-button>
+        </div>
+        <div class="hidden md:block">
+          <el-button :icon="IconUpload" @click="exportCsv">
+            {{ t('ldapUsers.actions.export') }}
+          </el-button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-4">
+        <h1 class="flex items-center gap-2 text-xl font-bold m-0">
+          <span class="flex items-center justify-center w-8 h-8 rounded-lg bg-brand text-brand-text">
+            <i class="i-mdi-server-network text-lg" />
+          </span>
+          {{ t('ldapUsers.title') }}
+        </h1>
+        <div class="flex items-center gap-2">
+          <el-select
+            v-model="exampleclubFilter"
+            :placeholder="t('ldapUsers.filter.exampleclubPlaceholder')"
+            class="w-44"
+            clearable
+          >
+            <el-option
+              v-for="option in exampleclubFilterOptions"
+              :key="option.value"
+              :label="option.label"
+              :value="option.value"
+            />
+          </el-select>
+          <el-input
+            v-model="globalSearch"
+            :prefix-icon="IconSearch"
+            :placeholder="t('ldapUsers.filter.searchPlaceholder')"
+            class="w-56"
+          />
+        </div>
+      </div>
+
+      <el-table
+        v-loading="store.loading"
+        :data="pagedUsers"
+        row-key="uid"
+        @selection-change="(rows: LdapUser[]) => (selectedUsers = rows)"
+        @sort-change="onSortChange"
+      >
+        <template #empty>{{ t('ldapUsers.table.empty') }}</template>
+
+        <el-table-column type="selection" reserve-selection width="48" />
+        <el-table-column prop="uid" :label="t('ldapUsers.table.columns.uid')" sortable="custom" min-width="140">
+          <template #default="{ row }">
+            <span class="font-mono text-sm">{{ row.uid }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="givenName" :label="t('ldapUsers.table.columns.firstName')" sortable="custom" min-width="120" />
+        <el-table-column prop="sn" :label="t('ldapUsers.table.columns.lastName')" sortable="custom" min-width="120" />
+        <el-table-column prop="mail" :label="t('ldapUsers.table.columns.email')" sortable="custom" min-width="220" />
+        <el-table-column prop="mobile" :label="t('ldapUsers.table.columns.phone')" sortable="custom" min-width="120">
+          <template #default="{ row }">
+            {{ row.mobile || '-' }}
+          </template>
+        </el-table-column>
+        <el-table-column width="72" fixed="right" align="center">
+          <template #default="{ row }">
+            <el-dropdown trigger="click" @command="(cmd: 'edit' | 'delete') => (cmd === 'edit' ? editUser(row) : confirmDelete(row))">
+              <el-button :icon="IconMenu" :aria-label="t('ldapUsers.table.columns.actions')" text />
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="edit" :icon="IconPenToSquare">
+                    {{ t('ldapUsers.rowActions.edit') }}
+                  </el-dropdown-item>
+                  <el-dropdown-item command="delete" :icon="IconTrash" class="danger-item" divided>
+                    {{ t('ldapUsers.rowActions.delete') }}
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+          </template>
+        </el-table-column>
+      </el-table>
+      <el-pagination
+        v-model:current-page="currentPage"
+        v-model:page-size="pageSize"
+        class="mt-3 justify-center"
+        layout="prev, pager, next, sizes, total"
+        :page-sizes="[5, 15, 25]"
+        :total="sortedUsers.length"
+      />
+    </el-card>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, onMounted, watch } from 'vue'
+import { useLdapUsersStore } from '~/stores/useLdapUsersStore'
+import EditUserDialog from '~/components/ldap/EditUserDialog.vue'
+import BatchDeleteConfirmDialog from '~/components/ldap/BatchDeleteConfirmDialog.vue'
+import type { LdapUser, LdapUserUpdate } from '~/stores/useLdapUsersStore'
+
+// Require authentication
+definePageMeta({
+  middleware: 'authorized',
+})
+
+const { t } = useI18n()
+const store = useLdapUsersStore()
+const notify = useNotification()
+const { confirm } = useConfirm()
+
+const selectedUsers = ref<LdapUser[]>([])
+const editingUser = ref<LdapUser | null>(null)
+const editDialogVisible = ref(false)
+const usersToDeleteBatch = ref<LdapUser[]>([])
+const batchDeleteDialogVisible = ref(false)
+const batchDeleteLoading = ref(false)
+
+const globalSearch = ref('')
+const currentPage = ref(1)
+const pageSize = ref(15)
+const sortState = ref<{ prop: string | null; order: 'ascending' | 'descending' | null }>({
+  prop: null,
+  order: null,
+})
+
+const exampleclubFilter = ref<string>('')
+const exampleclubFilterOptions = computed(() => [
+  { label: t('ldapUsers.filter.options.all'), value: '' },
+  { label: t('ldapUsers.filter.options.exampleclub'), value: 'exampleclub' },
+  { label: t('ldapUsers.filter.options.nonExampleClub'), value: 'non-exampleclub' },
+])
+
+const filteredUsers = computed(() => {
+  let users = store.users
+
+  const hasExampleClub = (user: LdapUser): boolean =>
+    !!user.mailEnabled || (user.mail || '').toLowerCase().endsWith('@club.example')
+
+  if (exampleclubFilter.value === 'exampleclub') {
+    users = users.filter(hasExampleClub)
+  } else if (exampleclubFilter.value === 'non-exampleclub') {
+    users = users.filter((u) => !hasExampleClub(u))
+  }
+
+  const term = globalSearch.value.trim().toLowerCase()
+  if (term) {
+    users = users.filter((u) =>
+      [u.uid, u.givenName, u.sn, u.mail, u.mobile]
+        .some((field) => (field || '').toLowerCase().includes(term))
+    )
+  }
+
+  return users
+})
+
+const sortedUsers = computed(() => {
+  const { prop, order } = sortState.value
+  if (!prop || !order) return filteredUsers.value
+
+  const key = prop as keyof LdapUser
+  const dir = order === 'ascending' ? 1 : -1
+  return [...filteredUsers.value].sort((a, b) =>
+    String(a[key] ?? '').localeCompare(String(b[key] ?? '')) * dir
+  )
+})
+
+const pagedUsers = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  return sortedUsers.value.slice(start, start + pageSize.value)
+})
+
+function onSortChange({ prop, order }: { prop: string; order: 'ascending' | 'descending' | null }): void {
+  sortState.value = { prop, order }
+}
+
+watch([globalSearch, exampleclubFilter], () => {
+  currentPage.value = 1
+})
+
+function exportCsv(): void {
+  const headers = [
+    { key: 'uid', label: t('ldapUsers.table.columns.uid') },
+    { key: 'givenName', label: t('ldapUsers.table.columns.firstName') },
+    { key: 'sn', label: t('ldapUsers.table.columns.lastName') },
+    { key: 'mail', label: t('ldapUsers.table.columns.email') },
+    { key: 'mobile', label: t('ldapUsers.table.columns.phone') },
+  ] as const
+
+  const escapeCsv = (value: unknown): string => {
+    const str = sanitizeForSpreadsheet(value)
+    return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str
+  }
+
+  const rows = sortedUsers.value.map((user) =>
+    headers.map((h) => escapeCsv(user[h.key])).join(',')
+  )
+  const csv = [headers.map((h) => escapeCsv(h.label)).join(','), ...rows].join('\n')
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.setAttribute('download', `ldap-users-${new Date().toISOString().slice(0, 10)}.csv`)
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
+}
+
+onMounted(async () => {
+  await store.fetchUsers()
+})
+
+const refreshUsers = async (): Promise<void> => {
+  await store.fetchUsers()
+}
+
+const editUser = (user: LdapUser): void => {
+  editingUser.value = user
+  editDialogVisible.value = true
+}
+
+const saveUser = async (update: LdapUserUpdate): Promise<void> => {
+  if (!editingUser.value) return
+
+  try {
+    await store.updateUser(editingUser.value.uid, update)
+    editDialogVisible.value = false
+    const uid = editingUser.value.uid
+    editingUser.value = null
+    notify.success(t('ldapUsers.notify.userUpdated', { uid }))
+  } catch {
+    notify.error(t('ldapUsers.notify.updateFailed'))
+  }
+}
+
+const confirmDelete = (user: LdapUser): void => {
+  confirm(
+    t('ldapUsers.confirm.deleteMessage', { uid: user.uid }),
+    t('ldapUsers.confirm.deleteTitle'),
+    { type: 'warning', confirmButtonText: t('common.actions.delete') }
+  ).then(async () => {
+    try {
+      await store.deleteUser(user.uid)
+      notify.success(t('ldapUsers.notify.userDeleted', { uid: user.uid }), { title: t('ldapUsers.notify.deletedTitle') })
+    } catch {
+      notify.error(t('ldapUsers.notify.deleteFailed'))
+    }
+  }).catch(() => {})
+}
+
+const confirmBatchDeleteDialog = (): void => {
+  usersToDeleteBatch.value = selectedUsers.value
+  batchDeleteDialogVisible.value = true
+}
+
+const confirmBatchDelete = async (): Promise<void> => {
+  batchDeleteLoading.value = true
+
+  try {
+    const uids = usersToDeleteBatch.value.map((u) => u.uid)
+    const result = await store.deleteUsersBatch(uids)
+
+    if (result.failed.length > 0) {
+      notify.warn(
+        t('ldapUsers.notify.batchDeletedWithFailures', { count: result.successful.length, failedCount: result.failed.length }),
+        { title: t('ldapUsers.notify.batchDeleteTitle') }
+      )
+    } else {
+      notify.success(
+        t('ldapUsers.notify.batchDeleted', { count: result.successful.length }),
+        { title: t('ldapUsers.notify.batchDeleteTitle') }
+      )
+    }
+
+    selectedUsers.value = []
+    usersToDeleteBatch.value = []
+    batchDeleteDialogVisible.value = false
+  } catch {
+    notify.error(t('ldapUsers.notify.batchDeleteFailed'))
+  } finally {
+    batchDeleteLoading.value = false
+  }
+}
+</script>

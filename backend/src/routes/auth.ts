@@ -1,26 +1,160 @@
 import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { Login } from '../models/auth'
-import { getLdapClient, ldapConfig } from '../ldap'
+import { getLdapClient, createLdapClient, ldapConfig, safeUnbind } from '../ldap'
 import { HTTPException } from 'hono/http-exception'
-import { Client } from 'ldapts'
 import { StatusCodes } from 'http-status-codes'
-import { jwt, sign } from 'hono/jwt'
+import { logger } from '../common/logger'
+import { escapeLdapFilter } from '../common/util'
+import { useAuditLog } from '../services/auditLog'
+import { sign } from 'hono/jwt'
 import { env } from 'hono/adapter'
+import { rateLimit } from '../middleware/rateLimit'
+import { requireAuth } from '../middleware/auth'
+import { setCookie, deleteCookie, getCookie } from 'hono/cookie'
+import {
+  oidcEnabled,
+  ldapLoginEnabled,
+  buildAuthorizationUrl,
+  completeLogin,
+  sealHandshake,
+  openHandshake,
+  HANDSHAKE_COOKIE,
+  HANDSHAKE_MAX_AGE_SECONDS,
+} from '../auth/oidc'
+import { isFieldLeader } from '../middleware/auth'
 
 export const app = new Hono().basePath('/auth')
 
-app.post('/login', zValidator('json', Login), async (c) => {
-  const req = c.req.valid('json')
-  const ldapAdmin = await getLdapClient()
+/** Public address of the portal, for the redirects of the OIDC flow */
+const frontendUrl = (): string =>
+  (process.env['FRONTEND_ORIGIN'] || 'http://localhost:3000').split(',')[0].trim().replace(/\/$/, '')
+
+// Stricter limit on login to slow down credential brute-forcing
+app.use('/login', rateLimit({ windowMs: 60_000, max: 10, methods: ['POST'] }))
+
+/** What the login page needs to know before showing anything */
+app.get('/methods', (c) =>
+  c.json({ password: ldapLoginEnabled(), oidc: oidcEnabled() }, StatusCodes.OK)
+)
+
+/**
+ * GET /auth/oidc/login - send the browser to the identity provider.
+ * State and PKCE verifier ride along in a short-lived encrypted cookie.
+ */
+app.get('/oidc/login', async (c) => {
+  if (!oidcEnabled()) {
+    return c.json({ message: 'OIDC login is not enabled' }, StatusCodes.NOT_FOUND)
+  }
 
   try {
-    // Search for a user with the specified username
+    const { url, handshake } = await buildAuthorizationUrl()
+
+    setCookie(c, HANDSHAKE_COOKIE, sealHandshake(handshake), {
+      httpOnly: true,
+      sameSite: 'Lax',
+      secure: process.env['NODE_ENV'] === 'production',
+      path: '/',
+      maxAge: HANDSHAKE_MAX_AGE_SECONDS,
+    })
+
+    return c.redirect(url, StatusCodes.SEE_OTHER)
+  } catch (err) {
+    logger.error('Could not start the OIDC login', { err: String(err) })
+    return c.redirect(`${frontendUrl()}/login?error=oidc_unavailable`, StatusCodes.SEE_OTHER)
+  }
+})
+
+/**
+ * GET /auth/oidc/callback - the provider sends the browser back here. On
+ * success the portal's own token is set as a cookie and the browser goes to
+ * the portal; the field leader check stays with LDAP, as for a password
+ * login.
+ */
+app.get('/oidc/callback', async (c) => {
+  if (!oidcEnabled()) {
+    return c.json({ message: 'OIDC login is not enabled' }, StatusCodes.NOT_FOUND)
+  }
+
+  const { logAuthenticationAttempt, logAccessDenied } = useAuditLog()
+  const sealed = getCookie(c, HANDSHAKE_COOKIE)
+  const handshake = sealed ? openHandshake(sealed) : null
+  deleteCookie(c, HANDSHAKE_COOKIE, { path: '/' })
+
+  if (!handshake) {
+    return c.redirect(`${frontendUrl()}/login?error=oidc_state`, StatusCodes.SEE_OTHER)
+  }
+
+  let identity
+  try {
+    identity = await completeLogin(new URL(c.req.url), handshake)
+  } catch (err) {
+    logger.warn('OIDC callback failed', { err: String(err) })
+    logAuthenticationAttempt('unknown', false, 'OIDC callback failed')
+    return c.redirect(`${frontendUrl()}/login?error=oidc_failed`, StatusCodes.SEE_OTHER)
+  }
+
+  // Authorisation is unchanged: only members of the LDAP field leader group
+  // may use the portal, checked again on every request
+  if (!(await isFieldLeader(identity.username))) {
+    logAccessDenied(identity.username, '/auth/oidc/callback', 'User is not a field leader')
+    return c.redirect(`${frontendUrl()}/login?error=not_allowed`, StatusCodes.SEE_OTHER)
+  }
+
+  const secret = env<{ JWT_SECRET: string }>(c).JWT_SECRET
+  if (!secret) {
+    logger.error('JWT_SECRET missing while completing the OIDC login')
+    return c.redirect(`${frontendUrl()}/login?error=server`, StatusCodes.SEE_OTHER)
+  }
+
+  const token = await sign(
+    {
+      sub: identity.username,
+      name: identity.name,
+      // Same lifetime as a password login
+      exp: Math.floor(Date.now() / 1000) + 30 * 60,
+    },
+    secret
+  )
+
+  // The same cookie the frontend reads for its Authorization header, so it
+  // deliberately isn't httpOnly
+  setCookie(c, 'jwtToken', token, {
+    sameSite: 'Lax',
+    secure: process.env['NODE_ENV'] === 'production',
+    path: '/',
+    maxAge: 30 * 60,
+    ...(process.env['COOKIE_DOMAIN'] ? { domain: process.env['COOKIE_DOMAIN'] } : {}),
+  })
+
+  logAuthenticationAttempt(identity.username, true, 'Successful OIDC login')
+  return c.redirect(`${frontendUrl()}/members`, StatusCodes.SEE_OTHER)
+})
+
+app.post('/login', zValidator('json', Login), async (c) => {
+  if (!ldapLoginEnabled()) {
+    return c.json({ message: 'Password login is disabled' }, StatusCodes.NOT_FOUND)
+  }
+
+  const req = c.req.valid('json')
+  let ldapAdmin
+  try {
+    ldapAdmin = await getLdapClient()
+  } catch (err) {
+    // LDAP backend unavailable
+    logger.error('LDAP unavailable for login', { err: String(err) })
+    throw new HTTPException(StatusCodes.SERVICE_UNAVAILABLE, {
+      message: 'Authentication service unavailable',
+    })
+  }
+
+  try {
+    // Search for a user with the specified username (escaped to prevent LDAP injection)
     const { searchEntries: userEntries } = await ldapAdmin.search(
-      `ou=people,${ldapConfig.baseDn}`,
+      `${ldapConfig.peopleOu},${ldapConfig.baseDn}`,
       {
         scope: 'sub',
-        filter: `(uid=${req.userName})`,
+        filter: `(uid=${escapeLdapFilter(req.userName)})`,
         attributes: ['dn', 'cn', 'uid'],
       }
     )
@@ -33,28 +167,11 @@ app.post('/login', zValidator('json', Login), async (c) => {
     }
 
     // Do a LDAP bind to verify the users password
-    const ldapUser = new Client({ url: ldapConfig.url })
+    const ldapUser = await createLdapClient()
     await ldapUser.bind(userEntries[0].dn, req.password)
     await ldapUser.unbind()
 
-    // Check if the user is a field leader and therefor
-    // has access to protected routes and the dashboard
-    const { searchEntries: groupEntries } = await ldapAdmin.search(
-      ldapConfig.fieldLeaderDn,
-      {
-        scope: 'base',
-        filter: `(memberuid=${req.userName})`,
-        attributes: ['cn'],
-      }
-    )
-
-    // Not a field leader
-    if (groupEntries.length === 0) {
-      throw new HTTPException(StatusCodes.FORBIDDEN, {
-        message: 'Access denied. Only field leaders can login.',
-      })
-    }
-
+    // Create payload before checking field leader
     const payload = {
       sub: req.userName,
       name: userEntries[0]['cn'],
@@ -62,30 +179,61 @@ app.post('/login', zValidator('json', Login), async (c) => {
       exp: Math.floor(Date.now() / 1000) + 30 * 60,
     }
 
+    // Check if the user is a field leader and therefore
+    // has access to protected routes and the dashboard
+    const { searchEntries: groupEntries } = await ldapAdmin.search(
+      ldapConfig.fieldLeaderDn,
+      {
+        scope: 'base',
+        filter: `(memberuid=${escapeLdapFilter(payload.sub)})`,
+        attributes: ['cn'],
+      }
+    )
+
+    // Not a field leader
+    if (groupEntries.length === 0) {
+      // Log access denied for audit trail
+      const { logAccessDenied } = useAuditLog()
+      logAccessDenied(req.userName, '/auth/login', 'User is not a field leader')
+      
+      throw new HTTPException(StatusCodes.FORBIDDEN, {
+        message: 'Access denied. Only field leaders can login.',
+      })
+    }
+
+    // Log successful authentication for audit trail
+    const { logAuthenticationAttempt } = useAuditLog()
+    logAuthenticationAttempt(req.userName, true, 'Successful login')
+
     return c.json({
       user: payload,
       token: await sign(payload, env<{ JWT_SECRET: string }>(c).JWT_SECRET),
     })
   } catch (err) {
     if (err instanceof HTTPException) {
+      // Log failed authentication for audit trail
+      const { logAuthenticationAttempt } = useAuditLog()
+      const reason = err.message || 'Unknown error'
+      logAuthenticationAttempt(req.userName, false, reason)
       throw err
     }
 
+    logger.warn('Authentication failed', { err: String(err) })
+
+    // Log failed authentication for audit trail
+    const { logAuthenticationAttempt } = useAuditLog()
+    logAuthenticationAttempt(req.userName, false, 'LDAP error')
+
+    // For LDAP specific errors we return a generic unauthorized to avoid leaking details
     throw new HTTPException(StatusCodes.UNAUTHORIZED, {
       message: 'Username or password is incorrect',
     })
   } finally {
-    await ldapAdmin.unbind()
+    await safeUnbind(ldapAdmin)
   }
 })
 
-app.use('*', (c, next) => {
-  const jwtMiddleware = jwt({
-    secret: env<{ JWT_SECRET: string }>(c).JWT_SECRET,
-  })
-
-  return jwtMiddleware(c, next)
-})
+app.use('*', requireAuth())
 
 app.get('/verify', (c) => {
   const user = c.get('jwtPayload')

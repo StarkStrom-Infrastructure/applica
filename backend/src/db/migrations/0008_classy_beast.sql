@@ -1,0 +1,1 @@
+ALTER TABLE "members" ADD COLUMN "payment" boolean DEFAULT true;

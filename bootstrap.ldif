@@ -1,31 +1,36 @@
-version: 1
-
-dn: ou=group,dc=applica,dc=com
-objectclass: organizationalUnit
+dn: ou=group,dc=example,dc=com
+objectClass: organizationalUnit
 ou: group
 
-dn: cn=fieldleader,ou=group,dc=applica,dc=com
-cn: fieldleader
-gidnumber: 500
-memberuid: jdoe
-objectclass: posixGroup
-objectclass: top
+dn: cn=members,ou=group,dc=example,dc=com
+cn: members
+gidNumber: 501
+objectClass: posixGroup
+objectClass: top
 
-dn: ou=people,dc=applica,dc=com
-objectclass: organizationalUnit
-objectclass: top
+dn: cn=fieldleader,ou=group,dc=example,dc=com
+cn: fieldleader
+gidNumber: 500
+memberUid: jdoe
+objectClass: posixGroup
+objectClass: top
+
+dn: ou=people,dc=example,dc=com
+objectClass: organizationalUnit
+objectClass: top
 ou: people
 
-dn: cn=John Doe,ou=people,dc=applica,dc=com
+dn: cn=John Doe,ou=people,dc=example,dc=com
 cn: John Doe
-gidnumber: 500
-givenname: John
-homedirectory: /home/users/jdoe
-loginshell: /bin/false
-objectclass: inetOrgPerson
-objectclass: posixAccount
-objectclass: top
+gidNumber: 500
+givenName: John
+homeDirectory: /home/users/jdoe
+loginShell: /bin/false
+objectClass: inetOrgPerson
+objectClass: posixAccount
+objectClass: top
 sn: Doe
 uid: jdoe
-uidnumber: 1000
-userpassword: {SSHA}ptrIpxOnBwbr1H1RGrNDPa/WkCOJMtvr
+uidNumber: 1000
+mail: jdoe@example.com
+userPassword: test123

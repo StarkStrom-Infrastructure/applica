@@ -1,0 +1,13 @@
+{
+  "heading": "Bestätigung Ihrer Kündigung",
+  "salutation": "Sehr geehrte/r Herr/Frau {name},",
+  "paragraphs": [
+    "hiermit bestätigen wir den Eingang Ihrer Kündigung.",
+    "Die Kündigung Ihrer Mitgliedschaft wird fristgerecht laut Satzung zum {terminationDate} für wirksam erklärt.",
+    "Ihre Daten werden zum Zeitpunkt des Wirksamwerdens Ihrer Kündigung und der somit einhergehenden Beendigung der Mitgliedschaft aus dem E-Mail-Verteiler und unserem System entfernt.",
+    "Wir möchten Sie weiterhin darauf hinweisen, dass gemäß unserer Satzung der Mitgliedsbeitrag eines jeden Semesters rückwirkend eingezogen wird und Sie bis zum Wirksamwerden Ihrer Kündigung als reguläres Mitglied für jedes vergangene Semester weiterhin zahlungspflichtig sind.",
+    "Bei weiteren Fragen stehe ich Ihnen gerne zur Verfügung."
+  ],
+  "closing": "Mit freundlichen Grüßen",
+  "dateLocale": "de-DE"
+}

@@ -1,0 +1,24 @@
+{
+  "login": {
+    "title": "Login to Applica",
+    "username": "Username",
+    "password": "Password",
+    "submit": "Login",
+    "errors": {
+      "usernameMinLength": "Username must be at least 3 characters long",
+      "passwordMinLength": "Password must be at least 6 characters long",
+      "invalidCredentials": "Invalid username or password"
+    },
+    "applicationHint": "Not a member yet?",
+    "applicationLink": "Apply for membership",
+    "sso": "Sign in with SSO",
+    "or": "or",
+    "ssoErrors": {
+      "oidc_unavailable": "The login service cannot be reached. Please try again later.",
+      "oidc_state": "The login timed out. Please try again.",
+      "oidc_failed": "The login failed. Please try again.",
+      "not_allowed": "This account has no access to the portal.",
+      "server": "Server error during login."
+    }
+  }
+}

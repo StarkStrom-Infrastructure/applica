@@ -1,0 +1,28 @@
+{
+  "about": {
+    "title": "About Applica",
+    "license": {
+      "text": "Applica is free software, licensed under the {license}.",
+      "linkText": "GNU General Public License v3.0"
+    },
+    "basedOn": {
+      "text": "This project is based on {project} by {author}; thank you for the original work. It has since been extended and is maintained independently by GoliathLabs."
+    },
+    "generatedAt": "Dependency list generated {date}.",
+    "loadError": "Failed to load the dependency list ({message}).",
+    "thirdPartyLicenses": "Third-party licenses",
+    "customLicenseWarning": "Packages marked {custom} below are not under a standard open-source license - check their repository link for the actual terms before relying on them.",
+    "tabs": {
+      "frontend": "Frontend ({count})",
+      "backend": "Backend ({count})"
+    },
+    "filterPlaceholder": "Filter by package or license",
+    "columns": {
+      "package": "Package",
+      "version": "Version",
+      "license": "License",
+      "repository": "Repository"
+    },
+    "version": "Version"
+  }
+}

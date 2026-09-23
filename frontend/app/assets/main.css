@@ -1,7 +1,177 @@
-@import 'primeicons/primeicons.css';
-
 :root {
   font-family: 'Open Sans', sans-serif;
+
+  /* Brand palette: the colors of our word mark (orange #FA6E00, red #CD1A17,
+     greys #e0e0e0 / #3e3e3e / #232323 / #000000), tuned for WCAG 2.1 AA.
+
+     The raw brand orange only reaches 2.9:1 against white, so it's used as a
+     *surface* (--app-brand: primary buttons, header accent, icon tiles) with
+     dark #232323 text on top (5.5:1). --el-color-primary - which Element Plus
+     also uses for text (tags, links, selected options, pagination, ...) - is
+     a darker shade of the same orange instead. Likewise the success/warning/
+     info colors are darkened versions of Element Plus's defaults, which all
+     fail AA as text on white. Every text color below reaches >= 4.5:1 on its
+     surface and on its own light-9 tag background (see git history for the
+     contrast script).
+
+     The light/dark-N shades aren't derived from the base colors at runtime
+     by Element Plus itself - they're static colors precompiled from its
+     default palette - so we recompute them here with color-mix().
+
+     !important is required: Element Plus's own per-component CSS (base.css
+     etc., auto-injected wherever a component is first used) also declares
+     these on a plain :root selector - identical specificity to ours, so
+     without !important whichever one Vite/Rollup happens to emit later in
+     the stylesheet order silently wins (observed in dev: base.css loaded
+     after main.css, so our override was being ignored outright). */
+  --app-brand: #fa6e00;
+  --app-on-brand: #232323;
+  --app-header-bg: #232323;
+
+  --el-color-primary: #b24e00 !important;
+  --el-color-primary-light-3: color-mix(in srgb, var(--el-color-primary) 70%, white) !important;
+  --el-color-primary-light-5: color-mix(in srgb, var(--el-color-primary) 50%, white) !important;
+  --el-color-primary-light-7: color-mix(in srgb, var(--el-color-primary) 30%, white) !important;
+  --el-color-primary-light-8: color-mix(in srgb, var(--el-color-primary) 20%, white) !important;
+  --el-color-primary-light-9: color-mix(in srgb, var(--el-color-primary) 10%, white) !important;
+  --el-color-primary-dark-2: color-mix(in srgb, var(--el-color-primary) 80%, black) !important;
+
+  --el-color-success: #417a25 !important;
+  --el-color-success-light-3: color-mix(in srgb, var(--el-color-success) 70%, white) !important;
+  --el-color-success-light-5: color-mix(in srgb, var(--el-color-success) 50%, white) !important;
+  --el-color-success-light-7: color-mix(in srgb, var(--el-color-success) 30%, white) !important;
+  --el-color-success-light-8: color-mix(in srgb, var(--el-color-success) 20%, white) !important;
+  --el-color-success-light-9: color-mix(in srgb, var(--el-color-success) 10%, white) !important;
+  --el-color-success-dark-2: color-mix(in srgb, var(--el-color-success) 80%, black) !important;
+
+  --el-color-warning: #8f6425 !important;
+  --el-color-warning-light-3: color-mix(in srgb, var(--el-color-warning) 70%, white) !important;
+  --el-color-warning-light-5: color-mix(in srgb, var(--el-color-warning) 50%, white) !important;
+  --el-color-warning-light-7: color-mix(in srgb, var(--el-color-warning) 30%, white) !important;
+  --el-color-warning-light-8: color-mix(in srgb, var(--el-color-warning) 20%, white) !important;
+  --el-color-warning-light-9: color-mix(in srgb, var(--el-color-warning) 10%, white) !important;
+  --el-color-warning-dark-2: color-mix(in srgb, var(--el-color-warning) 80%, black) !important;
+
+  --el-color-danger: #cd1a17 !important;
+  --el-color-danger-light-3: color-mix(in srgb, var(--el-color-danger) 70%, white) !important;
+  --el-color-danger-light-5: color-mix(in srgb, var(--el-color-danger) 50%, white) !important;
+  --el-color-danger-light-7: color-mix(in srgb, var(--el-color-danger) 30%, white) !important;
+  --el-color-danger-light-8: color-mix(in srgb, var(--el-color-danger) 20%, white) !important;
+  --el-color-danger-light-9: color-mix(in srgb, var(--el-color-danger) 10%, white) !important;
+  --el-color-danger-dark-2: color-mix(in srgb, var(--el-color-danger) 80%, black) !important;
+
+  --el-color-info: #6b6d71 !important;
+  --el-color-info-light-3: color-mix(in srgb, var(--el-color-info) 70%, white) !important;
+  --el-color-info-light-5: color-mix(in srgb, var(--el-color-info) 50%, white) !important;
+  --el-color-info-light-7: color-mix(in srgb, var(--el-color-info) 30%, white) !important;
+  --el-color-info-light-8: color-mix(in srgb, var(--el-color-info) 20%, white) !important;
+  --el-color-info-light-9: color-mix(in srgb, var(--el-color-info) 10%, white) !important;
+  --el-color-info-dark-2: color-mix(in srgb, var(--el-color-info) 80%, black) !important;
+
+  --el-bg-color-page: #e0e0e0 !important;
+  --el-bg-color: #ffffff !important;
+  --el-bg-color-overlay: #ffffff !important;
+  --el-text-color-primary: #232323 !important;
+  --el-text-color-regular: #3e3e3e !important;
+  --el-text-color-secondary: #6b6b6b !important;
+  --el-text-color-placeholder: #767676 !important;
+  --el-border-color-light: #e0e0e0 !important;
+}
+
+html.dark {
+  /* Shades mix toward black instead of white, mirroring how Element Plus's
+     own dark theme recomputes its default palette. The brand orange passes
+     as text on #232323 and black, but not on #3e3e3e (3.7:1), so popups use
+     #232323 too and #3e3e3e is only used for borders. The brand red is too
+     dark on these surfaces and is lightened for text. See notes above. */
+  --el-color-primary: #fa6e00 !important;
+  --el-color-primary-light-3: color-mix(in srgb, var(--el-color-primary) 70%, black) !important;
+  --el-color-primary-light-5: color-mix(in srgb, var(--el-color-primary) 50%, black) !important;
+  --el-color-primary-light-7: color-mix(in srgb, var(--el-color-primary) 30%, black) !important;
+  --el-color-primary-light-8: color-mix(in srgb, var(--el-color-primary) 20%, black) !important;
+  --el-color-primary-light-9: color-mix(in srgb, var(--el-color-primary) 10%, black) !important;
+  --el-color-primary-dark-2: color-mix(in srgb, var(--el-color-primary) 80%, white) !important;
+
+  --el-color-success: #67c23a !important;
+  --el-color-success-light-3: color-mix(in srgb, var(--el-color-success) 70%, black) !important;
+  --el-color-success-light-5: color-mix(in srgb, var(--el-color-success) 50%, black) !important;
+  --el-color-success-light-7: color-mix(in srgb, var(--el-color-success) 30%, black) !important;
+  --el-color-success-light-8: color-mix(in srgb, var(--el-color-success) 20%, black) !important;
+  --el-color-success-light-9: color-mix(in srgb, var(--el-color-success) 10%, black) !important;
+  --el-color-success-dark-2: color-mix(in srgb, var(--el-color-success) 80%, white) !important;
+
+  --el-color-warning: #e6a23c !important;
+  --el-color-warning-light-3: color-mix(in srgb, var(--el-color-warning) 70%, black) !important;
+  --el-color-warning-light-5: color-mix(in srgb, var(--el-color-warning) 50%, black) !important;
+  --el-color-warning-light-7: color-mix(in srgb, var(--el-color-warning) 30%, black) !important;
+  --el-color-warning-light-8: color-mix(in srgb, var(--el-color-warning) 20%, black) !important;
+  --el-color-warning-light-9: color-mix(in srgb, var(--el-color-warning) 10%, black) !important;
+  --el-color-warning-dark-2: color-mix(in srgb, var(--el-color-warning) 80%, white) !important;
+
+  --el-color-danger: #df6c6b !important;
+  --el-color-danger-light-3: color-mix(in srgb, var(--el-color-danger) 70%, black) !important;
+  --el-color-danger-light-5: color-mix(in srgb, var(--el-color-danger) 50%, black) !important;
+  --el-color-danger-light-7: color-mix(in srgb, var(--el-color-danger) 30%, black) !important;
+  --el-color-danger-light-8: color-mix(in srgb, var(--el-color-danger) 20%, black) !important;
+  --el-color-danger-light-9: color-mix(in srgb, var(--el-color-danger) 10%, black) !important;
+  --el-color-danger-dark-2: color-mix(in srgb, var(--el-color-danger) 80%, white) !important;
+
+  --el-color-info: #909399 !important;
+  --el-color-info-light-3: color-mix(in srgb, var(--el-color-info) 70%, black) !important;
+  --el-color-info-light-5: color-mix(in srgb, var(--el-color-info) 50%, black) !important;
+  --el-color-info-light-7: color-mix(in srgb, var(--el-color-info) 30%, black) !important;
+  --el-color-info-light-8: color-mix(in srgb, var(--el-color-info) 20%, black) !important;
+  --el-color-info-light-9: color-mix(in srgb, var(--el-color-info) 10%, black) !important;
+  --el-color-info-dark-2: color-mix(in srgb, var(--el-color-info) 80%, white) !important;
+
+  --el-bg-color-page: #000000 !important;
+  --el-bg-color: #232323 !important;
+  --el-bg-color-overlay: #232323 !important;
+  --el-fill-color-blank: #232323 !important;
+  --el-text-color-primary: #ffffff !important;
+  --el-text-color-regular: #e0e0e0 !important;
+  --el-text-color-secondary: #a8a8a8 !important;
+  --el-text-color-placeholder: #8d8d8d !important;
+  --el-border-color: #3e3e3e !important;
+  --el-border-color-light: #3e3e3e !important;
+}
+
+/* Primary buttons use the real brand orange as surface, with dark text */
+.el-button--primary:not(.is-plain, .is-text, .is-link) {
+  --el-button-bg-color: var(--app-brand);
+  --el-button-border-color: var(--app-brand);
+  --el-button-text-color: var(--app-on-brand);
+  --el-button-hover-bg-color: color-mix(in srgb, var(--app-brand) 75%, white);
+  --el-button-hover-border-color: color-mix(in srgb, var(--app-brand) 75%, white);
+  --el-button-hover-text-color: var(--app-on-brand);
+  --el-button-active-bg-color: var(--app-brand);
+  --el-button-active-border-color: var(--app-brand);
+  --el-button-active-text-color: var(--app-on-brand);
+}
+
+/* In dark mode every status color is bright, so white text on a solid
+   (or hovered plain) button would fail AA - use dark text instead */
+html.dark :is(.el-button--success, .el-button--warning, .el-button--danger, .el-button--info):not(.is-plain, .is-text, .is-link) {
+  --el-button-text-color: var(--app-on-brand);
+  --el-button-hover-text-color: var(--app-on-brand);
+  --el-button-active-text-color: var(--app-on-brand);
+}
+
+html.dark :is(.el-button--primary, .el-button--success, .el-button--warning, .el-button--danger, .el-button--info).is-plain {
+  --el-button-hover-text-color: var(--app-on-brand);
+  --el-button-active-text-color: var(--app-on-brand);
+}
+
+/* Destructive entries in row action menus (e.g. "Delete") */
+.el-dropdown-menu__item.danger-item,
+.el-dropdown-menu__item.danger-item:not(.is-disabled):hover,
+.el-dropdown-menu__item.danger-item:not(.is-disabled):focus {
+  color: var(--el-color-danger);
+}
+
+.el-dropdown-menu__item.danger-item:not(.is-disabled):hover,
+.el-dropdown-menu__item.danger-item:not(.is-disabled):focus {
+  background-color: var(--el-color-danger-light-9);
 }
 
 html, body, #__nuxt, #__layout {
@@ -11,4 +181,13 @@ html, body, #__nuxt, #__layout {
 
 body {
   margin: 0;
+  background-color: var(--el-bg-color-page);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* vee-validate drives its own error state (not <el-form-item>), so mirror
+   Element Plus's built-in invalid-input look manually via this class. */
+.is-error .el-input__wrapper,
+.is-error .el-select__wrapper {
+  box-shadow: 0 0 0 1px var(--el-color-danger) inset !important;
 }

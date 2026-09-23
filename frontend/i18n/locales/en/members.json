@@ -1,0 +1,377 @@
+{
+  "members": {
+    "fields": {
+      "membershipNumber": "Membership Number",
+      "firstName": "First Name",
+      "lastName": "Last Name",
+      "birthDate": "Birth Date",
+      "faculty": "Faculty",
+      "studentId": "Student ID",
+      "street": "Street",
+      "houseNumber": "House Number",
+      "postalCode": "Postal Code",
+      "city": "City",
+      "phoneLandline": "Landline",
+      "phoneMobile": "Mobile",
+      "emailUniversity": "University Email",
+      "emailPrivate": "Private Email",
+      "membershipType": "Type",
+      "membershipStartDate": "Start Date",
+      "membershipEndDate": "End Date",
+      "isHonoraryMember": "Honorary Member",
+      "payment": "Payment Active",
+      "applicationSignaturePlace": "Signature Place",
+      "applicationSignatureDate": "Signature Date",
+      "accountHolder": "Account Holder",
+      "iban": "IBAN",
+      "bic": "BIC",
+      "courseId": "Course",
+      "degree": "Degree",
+      "semester": "Semester",
+      "fieldsMultiselect": "Fields",
+      "messaged": "Messaged",
+      "talkedTo": "Talked To",
+      "briefedAboutClub": "Briefed About Club",
+      "briefedAboutSecurity": "Briefed About Security",
+      "notes": "Notes"
+    },
+    "form": {
+      "title": {
+        "create": "Create New Member",
+        "edit": "Edit Member"
+      },
+      "sections": {
+        "personalInfo": "Personal Information",
+        "address": "Address",
+        "contact": "Contact",
+        "membership": "Membership",
+        "application": "Application",
+        "banking": "Banking (SEPA)",
+        "applicationDetails": "Application Details",
+        "memberStatus": "Member Status",
+        "notes": "Notes"
+      },
+      "membershipNumber": {
+        "placeholderAuto": "Auto-generated",
+        "placeholderExample": "e.g. M001",
+        "hint": "Auto-generated (next in sequence). Edit if needed."
+      },
+      "membershipType": {
+        "placeholder": "Select type",
+        "options": {
+          "regular": "Regular",
+          "supporting": "Supporting",
+          "honorary": "Honorary"
+        }
+      },
+      "iban": {
+        "placeholder": "IBAN (34 characters)",
+        "stored": "Stored: {iban} - leave empty to keep it",
+        "remove": "Remove the stored bank account"
+      },
+      "bic": {
+        "placeholder": "BIC (11 characters)"
+      },
+      "degree": {
+        "placeholder": "e.g. Bachelor, Master"
+      },
+      "course": {
+        "placeholder": "Select a course"
+      },
+      "fieldsMultiselect": {
+        "placeholder": "Select fields"
+      },
+      "notes": {
+        "placeholder": "Additional notes"
+      },
+      "phoneHint": {
+        "createLandline": "Use international format, e.g. +49, +44 or +1. At least one of landline/mobile required.",
+        "createMobile": "Use international format, e.g. +49, +44 or +1"
+      },
+      "phoneSuggestion": "Suggestion: {suggestion}",
+      "errors": {
+        "atLeastOnePhoneRequired": "At least one phone number (mobile or landline) required",
+        "invalidPhoneFormat": "Invalid phone format. Use international format like +49 or +44",
+        "atLeastOneEmailRequired": "At least one email required",
+        "universityEmailRequiredForStudents": "University email required for student members",
+        "invalidEmail": "Invalid email"
+      }
+    },
+    "importDialog": {
+      "title": "Import Members from CSV",
+      "uploadPrompt": "Upload a CSV file with member data",
+      "selectFile": "Select CSV File",
+      "expectedFormat": {
+        "title": "Expected CSV Format:",
+        "required": "Required columns:",
+        "optional": "Optional columns:"
+      },
+      "preview": {
+        "title": "Preview: {count} members will be imported",
+        "skippedRows": "{count} rows will be skipped due to validation errors"
+      },
+      "chooseDifferentFile": "Choose Different File",
+      "warnings": {
+        "title": "Rows that will be skipped:",
+        "rowError": "Row {row}: {message}"
+      },
+      "table": {
+        "columns": {
+          "memberNumber": "Member #",
+          "emailUni": "Email Uni",
+          "startDate": "Start Date",
+          "honorary": "Honorary"
+        }
+      },
+      "importButton": "Import Members",
+      "importButtonWithSkip": "Import {count} Members (Skip {skipCount} Errors)",
+      "errors": {
+        "readFailed": "Failed to read file",
+        "emptyFile": "CSV file is empty or has no data rows",
+        "columnMismatch": "Column count mismatch (expected {expected}, got {got}). Data: \"{preview}...\"",
+        "missingFirstName": "Missing firstName (lastName: \"{name}\")",
+        "missingLastName": "Missing lastName (firstName: \"{name}\")",
+        "missingStartDate": "Missing membershipStartDate (name: \"{name}\")"
+      }
+    },
+    "sepaExportDialog": {
+      "title": "SEPA Lastschrift Export",
+      "vwZweckLabel": "Verwendungszweck (Usage Purpose) *",
+      "vwZweckPlaceholder": "e.g., Mitgliedsbeitrag WiSe2025-26",
+      "vwZweckHint": "Required. Will appear on SEPA mandate.",
+      "betragLabel": "Betrag (Amount in €) *",
+      "betragHint": "Default: 15.00 €",
+      "cutoffLabel": "Folgelastschrift Cutoff Date *",
+      "cutoffHint": "Members with membershipStartDate <= this date go to Folgelastschrift CSV. Newer members go to Erstlastschrift CSV.",
+      "terminatedLabel": "Exclude Terminated Members Before *",
+      "terminatedHint": "Exclude terminated members with membershipEndDate <= this date. Example: set 20/07/2025 to exclude members who terminated on or before that date.",
+      "exportInfo": {
+        "title": "Export Info",
+        "item1": "Honorary members with payment=false are excluded",
+        "item2": "Members without IBAN/BIC are excluded",
+        "item3": "Two CSVs generated: Erstlastschrift & Folgelastschrift",
+        "item4": "Mand-ID format: EXAMPLECLUB + membership number"
+      },
+      "exportButton": "Export SEPA",
+      "errors": {
+        "vwZweckRequired": "Verwendungszweck is required",
+        "betragInvalid": "Betrag must be greater than 0",
+        "cutoffRequired": "Folgelastschrift Cutoff Date is required"
+      }
+    },
+    "linkLdapDialog": {
+      "title": "Link LDAP User",
+      "description": "Link an LDAP user to member: {name}",
+      "searchLabel": "Search LDAP Users",
+      "searchPlaceholder": "Search by username, email, or name...",
+      "suggestionsLabel": "Suggestions",
+      "resultsLabel": "Search Results",
+      "columns": {
+        "username": "Username",
+        "name": "Name",
+        "email": "Email",
+        "action": "Action"
+      },
+      "noResults": "No users found",
+      "selectedUser": {
+        "label": "Selected User",
+        "username": "Username:",
+        "name": "Name:",
+        "email": "Email:"
+      },
+      "linkButton": "Link User",
+      "errors": {
+        "searchFailed": "Failed to search LDAP users",
+        "linkFailed": "Failed to link LDAP user"
+      }
+    },
+    "linkLdapBulkDialog": {
+      "title": "Auto-Link Members to LDAP",
+      "generatingProposals": "Generating proposals...",
+      "membersFound": "{count} members without LDAP links found.",
+      "unmatchedCount": "{count} could not be automatically matched.",
+      "table": {
+        "member": "Member",
+        "proposedUid": "Proposed UID",
+        "selection": "LDAP User Selection",
+        "score": "Score"
+      },
+      "searchPlaceholder": "Search LDAP user...",
+      "searchDifferentPlaceholder": "Search different user...",
+      "matchFound": "Match Found ({score})",
+      "change": "Change",
+      "alternatives": "Alternatives:",
+      "readyToLink": "Ready to link: {linkable} / {total}",
+      "willBeSkipped": "({count} will be skipped)",
+      "allLinked": "All members are already linked to LDAP users!",
+      "linkButton": "Link {count} Member(s)",
+      "notify": {
+        "loadProposalsFailed": "Failed to load link proposals",
+        "linkedSuccess": "Successfully linked {count} member(s) to LDAP",
+        "linkedSuccessWithSkipped": "Successfully linked {count} member(s) to LDAP. {skipped} member(s) skipped (no match selected)",
+        "linkedPartialFailure": "Linked {linked} members, but {failed} failed: {details}",
+        "linkFailed": "Failed to link members",
+        "genericError": "An error occurred",
+        "invalidMemberId": "Invalid member ID: {id}",
+        "noLdapUidForMember": "No LDAP UID for member {name}",
+        "memberErrorDetail": "Member #{id}: {error}"
+      }
+    },
+    "detailDialog": {
+      "title": "Member Details",
+      "createdAt": "Created: {date}",
+      "updatedAt": "Updated: {date}"
+    },
+    "page": {
+      "title": "Members",
+      "actions": {
+        "newMember": "New Member",
+        "importCsv": "Import CSV",
+        "autoLinkLdap": "Auto-Link LDAP",
+        "refresh": "Refresh",
+        "sepaExport": "SEPA Export",
+        "export": "Export",
+        "exportPlain": "Without bank details",
+        "exportWithBankDetails": "With bank details (audited)"
+      },
+      "filter": {
+        "allTypesPlaceholder": "All Types",
+        "searchPlaceholder": "Search",
+        "activeOptions": {
+          "all": "All Members",
+          "active": "Active",
+          "terminated": "Terminated"
+        }
+      },
+      "table": {
+        "empty": "No members found.",
+        "columns": {
+          "membershipNumber": "Membership #",
+          "email": "Email",
+          "start": "Start",
+          "status": "Status",
+          "actions": "Actions"
+        },
+        "status": {
+          "active": "Active",
+          "ended": "Ended {date}"
+        }
+      },
+      "tooltips": {
+        "view": "View Member",
+        "edit": "Edit Member",
+        "terminate": "Terminate Membership",
+        "downloadTermination": "Download Termination Notice",
+        "createLdapUser": "Create LDAP User",
+        "linkLdapUser": "Link LDAP User",
+        "ldapLinked": "LDAP linked: {uid}",
+        "unlinkLdapUser": "Unlink LDAP User",
+        "deleteMember": "Delete Member/User"
+      },
+      "ldapUserCreatedDialog": {
+        "title": "LDAP User Created",
+        "message": "LDAP user created for {name}.",
+        "username": "Username",
+        "tempPassword": "Temporary Password",
+        "hint": "Share the password once. The user should change it after first login."
+      },
+      "terminationDialog": {
+        "title": "Terminate Membership",
+        "message": "Terminate membership for {name}?",
+        "dateLabel": "Termination Date",
+        "confirmButton": "Terminate"
+      },
+      "csv": {
+        "id": "ID",
+        "phoneLandline": "Phone Landline",
+        "phoneMobile": "Phone Mobile",
+        "emailUniversity": "Email University",
+        "emailPrivate": "Email Private",
+        "membershipType": "Membership Type",
+        "membershipStartDate": "Membership Start Date",
+        "membershipEndDate": "Membership End Date",
+        "applicationSignaturePlace": "Application Signature Place",
+        "applicationSignatureDate": "Application Signature Date",
+        "courseId": "Course ID",
+        "ldapUid": "LDAP UID",
+        "createdAt": "Created At",
+        "updatedAt": "Updated At"
+      },
+      "notify": {
+        "memberCreated": "Member created successfully",
+        "memberCreatedWithNumber": "Member created successfully #{number}",
+        "memberCreatedTitle": "Member Created",
+        "memberUpdated": "Member updated successfully",
+        "exportFailed": "Failed to export members",
+        "importedCount": "{count} member(s) imported successfully",
+        "importedLinkedFragment": ", {count} automatically linked to LDAP",
+        "importedUnmatchedFragment": ". {count} member(s) need manual LDAP linking",
+        "importCompleteTitle": "Import Complete",
+        "emptyResponse": "Empty response from server",
+        "noMembersImported": "No members were imported",
+        "importFailed": "Failed to import members",
+        "openBulkLinkHint": "Open \"Auto-Link to LDAP\" to link remaining members",
+        "ldapLinkingTitle": "LDAP Linking",
+        "membershipTerminated": "Membership terminated",
+        "terminationFailed": "Failed to terminate membership",
+        "downloadTerminationFailed": "Failed to download termination notice",
+        "copiedToClipboard": "Copied to clipboard",
+        "copyFailed": "Failed to copy to clipboard",
+        "ldapUnlinked": "LDAP user unlinked",
+        "unlinkFailed": "Failed to unlink LDAP user",
+        "ldapUserCreated": "LDAP user created successfully",
+        "memberDeleted": "Member deleted",
+        "deleteFailed": "Failed to delete member",
+        "ldapUserLinked": "LDAP user {uid} linked successfully",
+        "bulkLinkedSuccess": "Members linked to LDAP successfully",
+        "unexpectedError": "An unexpected error occurred"
+      },
+      "confirm": {
+        "unlinkLdap": {
+          "title": "Unlink LDAP User",
+          "message": "Unlink LDAP user from {name}?"
+        },
+        "createLdapUser": {
+          "title": "Create LDAP User",
+          "message": "Create a new LDAP user for {name}?"
+        },
+        "deleteMember": {
+          "title": "Delete Member/User",
+          "message": "Delete {name} from the database?",
+          "messageWithLdap": "Delete {name} from the database and remove the linked LDAP user?"
+        }
+      },
+      "bulk": {
+        "selected": "No members selected | 1 member selected | {count} members selected",
+        "terminate": "Terminate",
+        "delete": "Delete",
+        "clearSelection": "Clear selection",
+        "notify": {
+          "terminated": "No memberships terminated | 1 membership terminated | {count} memberships terminated",
+          "terminatedSkipped": "{count} skipped (already terminated).",
+          "deleted": "No members deleted | 1 member deleted | {count} members deleted",
+          "deleteFailed": "{count} could not be deleted - see server log for details.",
+          "failed": "Bulk action failed"
+        }
+      }
+    },
+    "bulkDialog": {
+      "terminateTitle": "Terminate Memberships",
+      "deleteTitle": "Delete Members",
+      "terminateMessage": "No membership will be terminated. | 1 membership will be terminated. | {count} memberships will be terminated.",
+      "deleteMessage": "No member will be deleted. | 1 member will be permanently deleted. | {count} members will be permanently deleted.",
+      "cannotUndo": "This cannot be undone.",
+      "ldapWarning": "No linked LDAP user. | This also deletes 1 linked LDAP user. | This also deletes {count} linked LDAP users.",
+      "hiddenWarning": "1 selected member is not visible in the current view (other page or filter). | {count} selected members are not visible in the current view (other page or filter).",
+      "allActiveWarning": "Warning: this is ALL active members!",
+      "skipped": "Skipped (already terminated): {count}",
+      "nothingToDo": "All selected members are already terminated.",
+      "dateLabel": "Termination date",
+      "affectedList": "Affected members",
+      "reviewedLabel": "I have reviewed the list",
+      "confirmLabel": "Type the number to confirm: {count}",
+      "confirmTerminate": "Terminate 1 membership | Terminate {count} memberships",
+      "confirmDelete": "Delete 1 member | Delete {count} members"
+    }
+  }
+}

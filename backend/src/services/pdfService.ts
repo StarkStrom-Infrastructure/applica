@@ -1,0 +1,234 @@
+import PDFDocument from 'pdfkit'
+import { HTTPException } from 'hono/http-exception'
+import { StatusCodes } from 'http-status-codes'
+import { logger } from '../common/logger'
+import { getMemberById } from './memberService'
+import deTermination from '../i18n/locales/de/termination.json'
+import enTermination from '../i18n/locales/en/termination.json'
+import deApplicationPdf from '../i18n/locales/de/applicationPdf.json'
+import enApplicationPdf from '../i18n/locales/en/applicationPdf.json'
+import { getApplicationById } from './membershipApplicationService'
+import { db } from '../db/index'
+import { courses, fields } from '../db/schema'
+import { eq, inArray } from 'drizzle-orm'
+import { interpolate } from '../i18n/interpolate'
+
+export type SupportedLocale = 'en' | 'de'
+
+function formatDate(date: string | Date, dateLocale: string): string {
+  const d = typeof date === 'string' ? new Date(date) : date
+  return d.toLocaleDateString(dateLocale, { day: '2-digit', month: '2-digit', year: 'numeric' })
+}
+
+// Letter copy per locale, loaded from src/i18n/locales/<locale>/termination.json.
+// The German text is the original, legally-reviewed wording. The English text
+// is a best-effort translation of the same legal meaning (Satzung/bylaws
+// reference, retroactive semester billing) - it has NOT been reviewed by
+// anyone with authority over the club's bylaws wording and must not be
+// treated as final without that sign-off.
+type TerminationCopy = {
+  heading: string
+  salutation: string
+  paragraphs: string[]
+  closing: string
+  dateLocale: string
+}
+
+const PDF_COPY: Record<SupportedLocale, TerminationCopy> = {
+  de: deTermination,
+  en: enTermination,
+}
+
+export async function generateTerminationPdf(
+  memberId: number,
+  senderName: string,
+  locale: SupportedLocale = 'de'
+): Promise<Uint8Array<ArrayBuffer>> {
+  const member = await getMemberById(memberId)
+
+  if (!member) {
+    throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Member not found' })
+  }
+
+  if (!member.membershipEndDate) {
+    throw new HTTPException(StatusCodes.CONFLICT, { message: 'Membership is not terminated' })
+  }
+
+  try {
+    const doc = new PDFDocument()
+    const chunks: Buffer[] = []
+    doc.on('data', c => chunks.push(c))
+    const done = new Promise<Buffer>((resolve, reject) => {
+      doc.on('end', () => resolve(Buffer.concat(chunks)))
+      doc.on('error', reject)
+    })
+
+    const copy = PDF_COPY[locale]
+    const recipientName = member.lastName
+    const terminationDate = formatDate(member.membershipEndDate, copy.dateLocale)
+    const issueDate = formatDate(new Date(), copy.dateLocale)
+    const paragraphs = copy.paragraphs.map(p => interpolate(p, { terminationDate }))
+
+    doc.font('Helvetica').fontSize(11).text(issueDate, { align: 'right' })
+    doc.moveDown(2)
+
+    doc.font('Helvetica-Bold').fontSize(13).text(copy.heading)
+    doc.moveDown(1.5)
+
+    doc.font('Helvetica').fontSize(11)
+    doc.text(interpolate(copy.salutation, { name: recipientName }))
+    doc.moveDown()
+
+    for (const paragraph of paragraphs) {
+      doc.text(paragraph, { align: 'justify', lineGap: 2 })
+      doc.moveDown()
+    }
+
+    doc.moveDown()
+    doc.text(copy.closing)
+    doc.moveDown(2)
+    // Prefer the operator who terminated the membership; fall back to the
+    // requesting user for memberships terminated before terminatedBy existed
+    doc.text(member.terminatedBy || senderName)
+    doc.end()
+
+    const pdf = await done
+    logger.info('Termination PDF generated', { memberId, locale })
+    return new Uint8Array(pdf)
+  } catch (err) {
+    logger.error('Failed to generate termination PDF', { err: String(err), memberId })
+    throw new Error('Failed to generate termination PDF', { cause: err })
+  }
+}
+
+const APPLICATION_PDF_COPY: Record<SupportedLocale, typeof deApplicationPdf> = {
+  de: deApplicationPdf,
+  en: enApplicationPdf,
+}
+
+/**
+ * The application as a PDF, for the club's records: the data as submitted,
+ * the four declarations with their timestamps, and the drawn signature.
+ */
+export async function generateApplicationPdf(
+  applicationId: number,
+  locale: SupportedLocale = 'de'
+): Promise<Uint8Array<ArrayBuffer>> {
+  const application = await getApplicationById(applicationId)
+
+  if (!application) {
+    throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Application not found' })
+  }
+
+  const copy = APPLICATION_PDF_COPY[locale]
+  const l = copy.labels
+
+  const [course] = application.courseId
+    ? await db.select({ name: courses.name }).from(courses).where(eq(courses.id, application.courseId)).limit(1)
+    : [undefined]
+  const interestRows = application.fieldIds.length
+    ? await db.select({ name: fields.name }).from(fields).where(inArray(fields.id, application.fieldIds))
+    : []
+
+  try {
+    const doc = new PDFDocument({ size: 'A4', margin: 50 })
+    const chunks: Buffer[] = []
+    doc.on('data', (c) => chunks.push(c))
+    const done = new Promise<Buffer>((resolve, reject) => {
+      doc.on('end', () => resolve(Buffer.concat(chunks)))
+      doc.on('error', reject)
+    })
+
+    const date = (value: string | Date | null): string =>
+      value ? formatDate(value, copy.dateLocale) : '-'
+
+    const section = (title: string): void => {
+      doc.moveDown(0.8)
+      doc.font('Helvetica-Bold').fontSize(12).text(title)
+      doc.moveDown(0.3)
+      doc.font('Helvetica').fontSize(10)
+    }
+
+    // labelWidth: the declarations have long labels and need more room
+    const row = (label: string, value: string | number | null | undefined, labelWidth = 150): void => {
+      const y = doc.y
+      doc.font('Helvetica-Bold').text(label ? `${label}:` : '', 50, y, { width: labelWidth, continued: false })
+      doc.font('Helvetica').text(String(value ?? '-'), 50 + labelWidth + 10, y, { width: 495 - labelWidth - 10 })
+    }
+
+    doc.font('Helvetica-Bold').fontSize(16).text(copy.heading)
+    doc.font('Helvetica').fontSize(9)
+    doc.text(`${l.submittedAt}: ${date(application.createdAt)}   ${l.confirmedAt}: ${date(application.confirmedAt)}`)
+
+    section(copy.sections.person)
+    row(l.firstName, application.firstName)
+    row(l.lastName, application.lastName)
+    row(l.birthDate, date(application.birthDate))
+    row(l.faculty, application.faculty)
+    row(l.studentId, application.studentId)
+
+    section(copy.sections.contact)
+    row(l.address, [application.street, application.houseNumber].filter(Boolean).join(' '))
+    row('', [application.postalCode, application.city].filter(Boolean).join(' '))
+    row(l.phoneMobile, application.phoneMobile)
+    row(l.phoneLandline, application.phoneLandline)
+    row(l.emailPrivate, application.emailPrivate)
+    row(l.emailUniversity, application.emailUniversity)
+
+    section(copy.sections.studies)
+    row(l.course, course?.name)
+    row(l.degree, application.degree)
+    row(l.semester, application.semester)
+    row(l.interests, interestRows.map((f) => f.name).join(', ') || '-')
+
+    section(copy.sections.emergency)
+    row(l.emergencyContact, [application.emergencyContactName, application.emergencyContactPhone].filter(Boolean).join(', ') || '-')
+
+    section(copy.sections.sepa)
+    row(l.recipient, copy.recipientValue)
+    row(l.creditorId, copy.creditorIdValue)
+    row(l.accountHolder, application.accountHolder)
+    row(l.iban, application.iban)
+    row(l.bic, application.bic)
+
+    section(copy.sections.declarations)
+    for (const [key, at] of [
+      ['statutes', application.consentStatutesAt],
+      ['sepa', application.consentSepaAt],
+      ['nda', application.consentNdaAt],
+      ['privacy', application.consentPrivacyAt],
+    ] as const) {
+      row(copy.consents[key], at ? date(at) : '-', 260)
+    }
+
+    doc.moveDown(1)
+    row(l.signedPlaceDate, `${application.signedPlace ?? '-'}, ${date(application.signedAt)}`)
+
+    if (application.signaturePng?.startsWith('data:image/png;base64,')) {
+      doc.moveDown(0.5)
+      doc.font('Helvetica-Bold').fontSize(10).text(`${l.signature}:`, 50)
+      try {
+        const signature = Buffer.from(application.signaturePng.split(',')[1], 'base64')
+        doc.image(signature, 50, doc.y + 4, { fit: [220, 70] })
+        doc.moveDown(5)
+      } catch (err) {
+        // A broken signature must not cost the whole document
+        logger.warn('Signature of the application could not be embedded', {
+          err: String(err),
+          applicationId,
+        })
+        doc.font('Helvetica').fontSize(9).text('-')
+      }
+    }
+
+    doc.font('Helvetica').fontSize(8).text(copy.footer, 50, doc.y, { width: 495 })
+
+    doc.end()
+    const buffer = await done
+    logger.info('Application PDF generated', { applicationId })
+    return new Uint8Array(buffer)
+  } catch (err) {
+    logger.error('Failed to generate application PDF', { err: String(err), applicationId })
+    throw new Error('Failed to generate application PDF', { cause: err })
+  }
+}

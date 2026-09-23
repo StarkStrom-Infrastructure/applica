@@ -1,41 +1,49 @@
 # `Applica` 👥
 
-A full-stack platform for managing user applications, designed for university clubs.
+Membership management for university clubs: a web app for the club's field
+leaders to keep the member list, handle terminations and SEPA direct debits,
+and manage the members' LDAP accounts.
 
-## Development
+## Features
 
-1. Start the required Docker containers with the `dev` profile:
+- Member list with search, filters and a menu of actions per member
+- New members get an LDAP account and a welcome mail automatically
+- Terminations with the statutory end date and a PDF confirmation
+- Bulk termination and deletion, with safeguards against accidents
+- Create, link and unlink LDAP accounts; manage all LDAP users
+- CSV import with automatic LDAP matching, CSV and SEPA direct debit export
+- Login restricted to the LDAP field leader group, audit log of all changes
+- German and English, light and dark mode, WCAG 2.1 AA colors
 
-   ```bash
-   sudo docker-compose --profile dev up -d
-   ```
+## Documentation
 
-2. Run the frontend or backend:
+**[goliathlabs.github.io/applica](https://goliathlabs.github.io/applica/)**
+(source in [`docs/`](docs/))
 
-- **Frontend** (`localhost:3000`):
+- [Features](docs/1-features.md)
+- [Development](docs/2-development.md)
+- [Test stack](docs/3-test-stack.md) - the complete app in Docker, with test data
+- [Configuration](docs/4-configuration.md)
+- [Deployment](docs/5-deployment.md)
+- [Membership application (spec)](docs/6-membership-application.md)
+- [Known issues & TODO](docs/7-todo.md)
 
-  ```bash
-  cd frontend
-  bun install
-  bun run dev
-  ```
+## Quick start
 
-- **Backend** (`localhost:8080/api`):
+Try the complete app locally with Docker:
 
-  ```bash
-  cd backend
-  bun install
-  bun run dev
-  ```
+```bash
+docker compose -f docker-compose.test.yml --env-file .env.test up -d --build
+docker exec applica-backend-test bun run db:migrate
+```
 
-## Production
+Open <http://localhost:3000> and log in with `jdoe` / `test123`. See the
+[test stack docs](docs/3-test-stack.md) for all services and logins.
 
-1. Start the production containers with the `prod` profile:
+## License & Acknowledgments
 
-   ```bash
-   sudo docker-compose --profile prod up -d
-   ```
+Applica is licensed under the [GNU General Public License v3.0](LICENSE).
 
-2. Make sure to configure your `.env` file with your LDAP URL.
+This project is based on [k3dom/applica](https://github.com/k3dom/applica) by [k3dom](https://github.com/k3dom); thank you for the original work. It has since been extended and is maintained independently by GoliathLabs.
 
-This will launch the frontend, backend, and a PostgreSQL database.
+A list of third-party dependencies and their licenses is available in the app under **Avatar menu → About** (generated with `bun run licenses:generate`, see [Development](docs/2-development.md#third-party-licenses)).

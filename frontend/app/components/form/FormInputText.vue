@@ -16,22 +16,25 @@ const kebabName = computed(() => kebabCase(name))
 <template>
   <div class="flex flex-col gap-2">
     <label :for="kebabName">{{ label }}</label>
-    <Textarea
+    <el-input
       v-if="type === 'area'"
       :id="kebabName"
       v-model="value"
+      :name="name"
       v-bind="$attrs"
-      :invalid="!!errorMessage"
+      type="textarea"
+      :class="{ 'is-error': !!errorMessage }"
     />
-    <InputText
+    <el-input
       v-else
       :id="kebabName"
       v-model="value"
+      :name="name"
       v-bind="$attrs"
       :type="type"
-      :invalid="!!errorMessage"
+      :class="{ 'is-error': !!errorMessage }"
     />
-    <small v-if="errorMessage && meta.touched" :id="kebabName + '-help'">
+    <small v-if="errorMessage && meta.touched" :id="kebabName + '-help'" class="text-[--el-color-danger]">
       {{ errorMessage }}
     </small>
   </div>

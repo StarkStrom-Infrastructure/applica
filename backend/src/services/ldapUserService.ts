@@ -1,0 +1,354 @@
+import { Client, Change, Attribute } from 'ldapts'
+import { createHash, randomBytes } from 'crypto'
+import { ldapConfig } from '../ldap'
+import { logger } from '../common/logger'
+import type { LdapUser, LdapUserUpdate, LdapUserFilter } from '../models/ldapUser'
+import { deleteUserFromDatabase, deleteUsersFromDatabase } from '../db/userCleanup'
+import { escapeLdapFilter } from '../common/util'
+
+const PEOPLE_OU = `${ldapConfig.peopleOu},${ldapConfig.baseDn}`
+
+/**
+ * Parse LDAP entry into LdapUser object
+ */
+function parseLdapEntry(entry: any): LdapUser {
+  const objectClass = Array.isArray(entry.objectClass)
+    ? entry.objectClass
+    : entry.objectClass
+      ? [entry.objectClass]
+      : undefined
+  const rawMailEnabled = Array.isArray(entry.mailEnabled) ? entry.mailEnabled[0] : entry.mailEnabled
+  const mailEnabled =
+    typeof rawMailEnabled === 'string'
+      ? rawMailEnabled.toLowerCase() === 'true'
+      : typeof rawMailEnabled === 'boolean'
+        ? rawMailEnabled
+        : undefined
+
+  return {
+    dn: entry.dn || '',
+    uid: Array.isArray(entry.uid) ? entry.uid[0] : entry.uid || '',
+    mail: Array.isArray(entry.mail) ? entry.mail[0] : entry.mail || '',
+    givenName: Array.isArray(entry.givenName) ? entry.givenName[0] : entry.givenName || '',
+    sn: Array.isArray(entry.sn) ? entry.sn[0] : entry.sn || '',
+    cn: Array.isArray(entry.cn) ? entry.cn[0] : entry.cn || '',
+    objectClass,
+    mailEnabled,
+    mobile: Array.isArray(entry.mobile) ? entry.mobile[0] : entry.mobile,
+    gecos: Array.isArray(entry.gecos) ? entry.gecos[0] : entry.gecos,
+    homeDirectory: Array.isArray(entry.homeDirectory) ? entry.homeDirectory[0] : entry.homeDirectory,
+    loginShell: Array.isArray(entry.loginShell) ? entry.loginShell[0] : entry.loginShell,
+    uidNumber: Array.isArray(entry.uidNumber) ? entry.uidNumber[0] : entry.uidNumber,
+    gidNumber: Array.isArray(entry.gidNumber) ? entry.gidNumber[0] : entry.gidNumber,
+  }
+}
+
+/**
+ * Build LDAP filter string from search criteria
+ */
+function buildSearchFilter(filter: LdapUserFilter): string {
+  const filters: string[] = []
+
+  if (filter.uid) {
+    filters.push(`(uid=${escapeLdapFilter(filter.uid)})`)
+  }
+
+  if (filter.mail) {
+    filters.push(`(mail=${escapeLdapFilter(filter.mail)})`)
+  }
+
+  if (filter.search) {
+    const escaped = escapeLdapFilter(filter.search)
+    filters.push(
+      `(|(uid=*${escaped}*)(mail=*${escaped}*)(givenName=*${escaped}*)(sn=*${escaped}*))`
+    )
+  }
+
+  // If no specific filters, get all users
+  if (filters.length === 0) {
+    return '(uid=*)'
+  }
+
+  // Multiple filters are AND'ed together
+  if (filters.length === 1) {
+    return filters[0]
+  }
+
+  return `(&${filters.join('')})`
+}
+
+/**
+ * Hash password using SSHA (Salted SHA-1)
+ * More secure than plain SHA as it includes a random salt
+ */
+export function hashPassword(password: string): string {
+  const salt = randomBytes(16)
+  const hash = createHash('sha1').update(password).update(salt).digest()
+  const ssha = Buffer.concat([hash, salt])
+  return `{SSHA}${ssha.toString('base64')}`
+}
+
+/**
+ * Search for LDAP users
+ */
+export async function searchLdapUsers(client: Client, filter: LdapUserFilter): Promise<LdapUser[]> {
+  const searchFilter = buildSearchFilter(filter)
+
+  const { searchEntries } = await client.search(PEOPLE_OU, {
+    scope: 'sub',
+    filter: searchFilter,
+    attributes: [
+      'dn',
+      'uid',
+      'mail',
+      'givenName',
+      'sn',
+      'cn',
+      'objectClass',
+      'mailEnabled',
+      'mobile',
+      'gecos',
+      'homeDirectory',
+      'loginShell',
+      'uidNumber',
+      'gidNumber',
+    ],
+    sizeLimit: filter.limit || 100,
+  })
+
+  return searchEntries.map(parseLdapEntry)
+}
+
+/**
+ * Get a single LDAP user by UID
+ */
+export async function getLdapUserByUid(client: Client, uid: string): Promise<LdapUser | null> {
+  const { searchEntries } = await client.search(PEOPLE_OU, {
+    scope: 'sub',
+    filter: `(uid=${escapeLdapFilter(uid)})`,
+    attributes: [
+      'dn',
+      'uid',
+      'mail',
+      'givenName',
+      'sn',
+      'cn',
+      'objectClass',
+      'mailEnabled',
+      'mobile',
+      'gecos',
+      'homeDirectory',
+      'loginShell',
+      'uidNumber',
+      'gidNumber',
+    ],
+  })
+
+  if (searchEntries.length === 0) {
+    return null
+  }
+
+  return parseLdapEntry(searchEntries[0])
+}
+
+/**
+ * Update LDAP user attributes
+ */
+export async function updateLdapUser(
+  client: Client,
+  uid: string,
+  update: Partial<LdapUserUpdate>
+): Promise<LdapUser> {
+  // First get the user to verify they exist
+  const user = await getLdapUserByUid(client, uid)
+  if (!user) {
+    throw new Error(`User with uid ${uid} not found`)
+  }
+
+  const changes: Change[] = []
+
+  const toValues = (value: any): any[] => (Array.isArray(value) ? value : [value])
+
+  const addReplace = (attr: string, value: any): void => {
+    changes.push(
+      new Change({
+        operation: 'replace',
+        modification: new Attribute({ type: attr, values: toValues(value) }),
+      })
+    )
+  }
+
+  const addDelete = (attr: string): void => {
+    changes.push(
+      new Change({
+        operation: 'delete',
+        modification: new Attribute({ type: attr, values: [] }),
+      })
+    )
+  }
+
+  if (update.mail) {
+    addReplace('mail', update.mail)
+  }
+
+  if (update.givenName) {
+    addReplace('givenName', update.givenName)
+  }
+
+  if (update.sn) {
+    addReplace('sn', update.sn)
+  }
+
+  // Update mobile (can be removed if empty/null)
+  if ('mobile' in update) {
+    if (update.mobile === null || update.mobile === '') {
+      if (user.mobile) {
+        addDelete('mobile')
+      }
+    } else {
+      addReplace('mobile', update.mobile)
+    }
+  }
+
+  if (typeof update.mailEnabled === 'boolean') {
+    const existing = Array.isArray(user.objectClass)
+      ? user.objectClass
+      : user.objectClass
+        ? [user.objectClass]
+        : []
+    const hasMailClass = existing.includes('PostfixBookMailAccount')
+
+    if (update.mailEnabled) {
+      if (!hasMailClass) {
+        addReplace('objectClass', [...existing, 'PostfixBookMailAccount'])
+      }
+      addReplace('mailEnabled', 'TRUE')
+    } else if (hasMailClass) {
+      addReplace('mailEnabled', 'FALSE')
+    }
+  }
+
+  // Update password if provided
+  if (update.userPassword) {
+    addReplace('userPassword', hashPassword(update.userPassword))
+  }
+
+  // Update common name based on given and surname
+  if (update.givenName || update.sn) {
+    const firstName = update.givenName || user.givenName
+    const lastName = update.sn || user.sn
+    const dnLower = user.dn.toLowerCase()
+    if (dnLower.startsWith('cn=')) {
+      logger.warn('Skipping cn update for entry with cn RDN', {
+        uid,
+        dn: user.dn,
+      })
+    } else {
+      addReplace('cn', `${firstName} ${lastName}`)
+    }
+  }
+
+  if (changes.length > 0) {
+    await client.modify(user.dn, changes)
+  }
+
+  const changedAttributes = changes
+    .map((c: any) => Object.keys(c.modification || {})[0])
+    .filter(Boolean)
+
+  logger.info(`User ${uid} updated`, { modifications: changedAttributes })
+
+  // Fetch and return updated user
+  const updatedUser = await getLdapUserByUid(client, uid)
+  if (!updatedUser) {
+    throw new Error(`Failed to fetch updated user ${uid}`)
+  }
+
+  return updatedUser
+}
+/**
+ * Delete LDAP user by UID and clean up database records
+ */
+export async function deleteLdapUser(client: Client, uid: string): Promise<void> {
+  const user = await getLdapUserByUid(client, uid)
+  if (!user) {
+    throw new Error(`User with uid ${uid} not found`)
+  }
+
+  // Delete from LDAP
+  await client.del(user.dn)
+  logger.info(`User ${uid} deleted from LDAP`, { dn: user.dn })
+
+  // Clean up database records
+  await deleteUserFromDatabase(user.mail)
+}
+
+/**
+ * Delete LDAP user by UID without touching database records
+ */
+export async function deleteLdapUserOnly(client: Client, uid: string): Promise<void> {
+  const user = await getLdapUserByUid(client, uid)
+  if (!user) {
+    throw new Error(`User with uid ${uid} not found`)
+  }
+
+  await client.del(user.dn)
+  logger.info(`User ${uid} deleted from LDAP`, { dn: user.dn })
+}
+
+/**
+ * Delete multiple LDAP users and clean up database records
+ * Returns detailed report of successes and failures
+ */
+export async function deleteLdapUsersBatch(
+  client: Client,
+  uids: string[]
+): Promise<{ successful: string[]; failed: Array<{ uid: string; error: string }> }> {
+  const successful: string[] = []
+  const failed: Array<{ uid: string; error: string }> = []
+  const users: LdapUser[] = []
+
+  // Fetch all users first and collect errors
+  for (const uid of uids) {
+    try {
+      const user = await getLdapUserByUid(client, uid)
+      if (user) {
+        users.push(user)
+      } else {
+        failed.push({ uid, error: 'User not found' })
+      }
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err)
+      failed.push({ uid, error })
+    }
+  }
+
+  // Delete from LDAP
+  for (const user of users) {
+    try {
+      await client.del(user.dn)
+      successful.push(user.uid)
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err)
+      failed.push({ uid: user.uid, error })
+      logger.warn(`Failed to delete user ${user.uid} from LDAP`, { err: error })
+    }
+  }
+
+  // Clean up database records for successful deletions
+  const emails = users
+    .filter((u) => successful.includes(u.uid))
+    .map((u) => u.mail)
+
+  if (emails.length > 0) {
+    await deleteUsersFromDatabase(emails)
+  }
+
+  logger.info(`Batch delete completed`, {
+    total: uids.length,
+    successful: successful.length,
+    failed: failed.length,
+  })
+
+  return { successful, failed }
+}

@@ -1,0 +1,56 @@
+import { z } from 'zod'
+
+/**
+ * LDAP User attributes that can be read from LDAP
+ */
+export const LdapUserSchema = z.object({
+  dn: z.string().describe('Distinguished Name'),
+  uid: z.string().describe('Username - NOT editable'),
+  mail: z.string().min(3).refine((val) => val.includes('@'), 'Invalid email'),
+  givenName: z.string(),
+  sn: z.string().describe('Surname'),
+  cn: z.string().describe('Common Name'),
+  objectClass: z.array(z.string()).optional(),
+  mailEnabled: z.boolean().optional(),
+  mobile: z.string().optional(),
+  gecos: z.string().optional(),
+  homeDirectory: z.string().optional(),
+  loginShell: z.string().optional(),
+  uidNumber: z.string().optional(),
+  gidNumber: z.string().optional(),
+})
+
+export type LdapUser = z.infer<typeof LdapUserSchema>
+
+/**
+ * LDAP User update payload - only certain fields are editable
+ */
+export const LdapUserUpdateSchema = z.object({
+  mail: z.string().min(3).refine((val) => val.includes('@'), 'Invalid email address'),
+  givenName: z.string().min(1, 'First name required'),
+  sn: z.string().min(1, 'Last name required'),
+  mobile: z.string().optional().nullable(),
+  userPassword: z.string().min(8, 'Password must be at least 8 characters').optional(),
+  mailEnabled: z.boolean().optional(),
+})
+
+export type LdapUserUpdate = z.infer<typeof LdapUserUpdateSchema>
+
+/**
+ * Search filters for querying LDAP users
+ */
+export const LdapUserFilterSchema = z.object({
+  search: z.string().optional().describe('Search in uid, mail, givenName, sn'),
+  mail: z.string().email().optional(),
+  uid: z.string().optional(),
+  limit: z.coerce.number().int().positive().max(10000).default(1000),
+})
+
+export type LdapUserFilter = z.infer<typeof LdapUserFilterSchema>
+
+/**
+ * Batch operation payload
+ */
+export const LdapUserBatchDeleteSchema = z.object({
+  uids: z.array(z.string()).min(1, 'At least one user must be selected').max(50, 'Maximum 50 users at once'),
+})

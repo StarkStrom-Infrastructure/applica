@@ -1,0 +1,84 @@
+<script setup lang="ts">
+/**
+ * Signature field of the membership application, built on signature_pad
+ * (MIT): smoothing, pen pressure and high-DPI canvases, so the signature
+ * stays sharp in the generated PDF. The value is a PNG data URL.
+ */
+import SignaturePad from 'signature_pad'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
+
+const props = withDefaults(
+  // modelValue is only written (v-model), but needs a default to stay optional
+  defineProps<{ modelValue?: string; height?: number }>(),
+  { modelValue: '', height: 180 }
+)
+const emit = defineEmits<{ (e: 'update:modelValue', value: string): void }>()
+
+const { t } = useI18n()
+const canvas = ref<HTMLCanvasElement | null>(null)
+const isEmpty = ref(true)
+let pad: SignaturePad | null = null
+
+/**
+ * The canvas needs its pixel size set for the device's pixel ratio.
+ * Resizing clears the drawing, so the current signature is restored after.
+ */
+function resize(): void {
+  const el = canvas.value
+  if (!el || !pad) return
+
+  const data = pad.toData()
+  const ratio = Math.max(window.devicePixelRatio || 1, 1)
+  el.width = el.offsetWidth * ratio
+  el.height = props.height * ratio
+  el.getContext('2d')?.scale(ratio, ratio)
+  pad.clear()
+  if (data.length > 0) {
+    pad.fromData(data)
+  }
+}
+
+function clear(): void {
+  pad?.clear()
+  isEmpty.value = true
+  emit('update:modelValue', '')
+}
+
+onMounted(() => {
+  if (!canvas.value) return
+
+  pad = new SignaturePad(canvas.value, {
+    // Follows the theme, so the signature stays visible in dark mode
+    penColor: getComputedStyle(canvas.value).color || '#000',
+    backgroundColor: 'rgba(0,0,0,0)',
+  })
+  pad.addEventListener('endStroke', () => {
+    isEmpty.value = pad?.isEmpty() ?? true
+    emit('update:modelValue', isEmpty.value ? '' : (pad?.toDataURL('image/png') ?? ''))
+  })
+  resize()
+  window.addEventListener('resize', resize)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', resize)
+  pad?.off()
+})
+</script>
+
+<template>
+  <div class="space-y-2">
+    <canvas
+      ref="canvas"
+      class="w-full rounded border border-solid border-surface-border bg-surface-card touch-none cursor-crosshair"
+      :style="{ height: `${height}px` }"
+      :aria-label="t('application.signature.label')"
+    />
+    <div class="flex items-center justify-between">
+      <small class="text-text-secondary">{{ t('application.signature.hint') }}</small>
+      <el-button text :disabled="isEmpty" @click.prevent="clear">
+        {{ t('application.signature.clear') }}
+      </el-button>
+    </div>
+  </div>
+</template>

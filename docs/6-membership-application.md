@@ -1,0 +1,191 @@
+# Membership application (spec)
+
+Status: **implemented**. This page stays as the description of how the
+feature works.
+
+The paper form has three pages: membership data, SEPA direct debit mandate,
+and a non-disclosure plus privacy declaration - four signature fields in
+total.
+
+The form itself is not kept in this repository - ask the board for the
+current draft.
+
+## Goal
+
+An applicant fills in the form on a public page, confirms their email
+address, and the application appears in the portal. A field leader reviews
+it and accepts it, which creates the member exactly as creating one by hand
+does today, including the LDAP account and the welcome mail.
+
+## Data model
+
+### New table `membership_applications`
+
+Holds the application until it is accepted or deleted. Field names mirror
+`members` so accepting is a plain copy.
+
+| Group | Columns |
+| --- | --- |
+| Person | `first_name`, `last_name`, `birth_date`, `faculty`, `student_id` |
+| Address | `street`, `house_number`, `postal_code`, `city` |
+| Contact | `phone_landline`, `phone_mobile`, `email_university`, `email_private` |
+| Studies | `course_id`, `degree`, `semester`, fields of interest (join table `membership_application_fields`) |
+| Emergency contact | `emergency_contact_name`, `emergency_contact_phone` |
+| SEPA | `account_holder`, `iban_encrypted`, `bic_encrypted` |
+| Signature | `signature_png` (data URL of the drawn signature), `signed_place`, `signed_at` |
+| Consents | `consent_statutes_at`, `consent_sepa_at`, `consent_nda_at`, `consent_privacy_at` (timestamps, NULL = not given) |
+| Process | `status`, `confirmation_token_hash`, `confirmed_at`, `rejection_reason`, `reviewed_by`, `reviewed_at`, `member_id`, `submitted_ip`, `created_at`, `updated_at` |
+
+`status`: `unconfirmed` → `pending` → `accepted` | `rejected`.
+
+### Changes to `members`
+
+- `emergency_contact_name`, `emergency_contact_phone` - the paper form asks
+  for them, the member record has nowhere to put them
+- `iban`/`bic` become encrypted columns (see below)
+- `application_id` - which application a member came from
+
+## Encryption of bank details
+
+IBAN and BIC are encrypted at rest, in the applications table and in
+`members`.
+
+- **How:** AES-256-GCM (`node:crypto`), one key from the environment
+  (`DATA_ENCRYPTION_KEY`, 32 bytes base64). Stored as
+  `<iv>:<ciphertext>:<tag>`, base64 each.
+- **Back up the key** together with the database. Without it the stored
+  IBANs are lost.
+- **Where it is decrypted:** the application detail view, and
+  `GET /members/bank-details` - the one way to the readable IBANs of members,
+  used by the SEPA export and by the CSV export that deliberately includes
+  them. Every call is written to the audit log. Everything else (member list,
+  member detail, normal CSV export) only ever shows `DE89 **** 3000`.
+- **Editing a member:** the form never receives the real IBAN, so an empty
+  field means "keep what is stored"; a checkbox removes a stored account.
+- **Migration:** at startup the backend encrypts bank details that are still
+  in the old plaintext columns and empties those. It is idempotent and runs
+  until the columns are dropped in a later release. Without
+  `DATA_ENCRYPTION_KEY` the backend refuses to start in production, so no one
+  silently writes plaintext.
+- **Key rotation:** a second variable `DATA_ENCRYPTION_KEY_OLD` lets the
+  migration script re-encrypt; not needed for the first version.
+
+## Flow
+
+1. **Fill in** - public page `/mitgliedsantrag`, in steps: person → address
+   and contact → studies and interests → emergency contact → SEPA →
+   declarations → review. The data lives in the browser until it is sent.
+2. **Sign** - the applicant draws their signature once on a canvas. It is
+   shown again at each of the four declarations, each with its own checkbox
+   (statutes, SEPA mandate, NDA, privacy). Each checkbox stores its own
+   timestamp.
+3. **Send** - `POST /api/membership-applications` stores the application as
+   `unconfirmed` and sends a mail with a confirmation link
+   (`?token=…`, valid 7 days).
+4. **Confirm** - `GET /api/membership-applications/confirm?token=…` sets the
+   status to `pending`, mails the applicant a copy of the application as a
+   PDF, and notifies the board.
+5. **Review** - a field leader opens the application in the portal and
+   accepts or rejects it.
+6. **Accept** - creates the member through the existing service, including
+   membership number, LDAP account and welcome mail. The start date follows
+   the statutes (see below). The application keeps `status = accepted` and
+   the `member_id`.
+7. **Reject** - with a reason, which is sent to the applicant.
+
+### Start date and probation
+
+The business year runs 1 October to 30 September, and membership starts
+after a three-month probation period. The dialog proposes the date from
+those rules and stays editable, like the termination dialog does today.
+
+## API
+
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| `POST` | `/membership-applications` | public | submit |
+| `GET` | `/membership-applications/confirm` | public (token) | confirm the email address |
+| `GET` | `/membership-applications` | field leader | list |
+| `GET` | `/membership-applications/:id` | field leader | detail, including signature |
+| `GET` | `/membership-applications/:id/pdf` | field leader | the application as a PDF |
+| `POST` | `/membership-applications/:id/accept` | field leader | create the member |
+| `POST` | `/membership-applications/:id/reject` | field leader | reject with a reason |
+| `DELETE` | `/membership-applications/:id` | field leader | delete |
+
+The two public endpoints are the first ones reachable without a login, so:
+
+- a stricter rate limit than the global 60/minute (e.g. 5 submissions per IP
+  per hour, 20 confirmation attempts)
+- a honeypot field plus a minimum fill-in time against bots
+- the body size limit that already exists, lowered for these routes
+- the confirmation token only as a hash in the database, compared in
+  constant time
+- every submission in the audit log, with a shortened IP
+
+## Portal
+
+New page **Applications**, built like the members page: table with status,
+name, date and a burger menu (view, PDF, accept, reject, delete). The detail
+dialog shows all data, the signature and the four consents with their
+timestamps. The header has a badge with the number of pending applications.
+
+Accepting opens a dialog with the proposed start date; rejecting asks for
+the reason that goes into the mail.
+
+## Mails
+
+| Trigger | To | Content |
+| --- | --- | --- |
+| Submitted | applicant | confirmation link |
+| Confirmed | applicant | copy of the application as a PDF |
+| Confirmed | board (`SMTP_REPLY_TO` or its own address) | notice of a new application |
+| Accepted | applicant | the existing welcome mail with the LDAP account |
+| Rejected | applicant | reason |
+
+## Data protection
+
+- The form shows the privacy declaration of the paper form (page 3) and
+  links to it.
+- Only the fields of the paper form are asked for; the emergency contact
+  and the landline stay optional.
+- **Retention:** unconfirmed applications are deleted after 14 days,
+  rejected ones after 180 days (`APPLICATION_UNCONFIRMED_DAYS` /
+  `APPLICATION_REJECTED_DAYS`). A job in the backend runs at startup and
+  then daily.
+- Accepted applications keep the signature and the consents as evidence of
+  the mandate; they are deleted with the member.
+
+## Legal notes
+
+⚠️ **The SEPA mandate is the weak spot.** A direct debit mandate has to be
+signed by the account holder. Fully electronic, it is only beyond doubt with
+a qualified electronic signature; a signature drawn in a browser is weaker
+evidence. If a member objects to a debit, the club bears the risk. That is
+the deliberate decision here, for a smooth application process - the board
+should know about it.
+
+Two ways to reduce it later, if it ever matters: hand in the generated PDF
+signed on paper, or have the first debit confirmed in writing.
+
+⚠️ The NDA is a contractual declaration. Whether a drawn signature is
+enough is for the board to decide; the data model keeps signature and
+timestamp either way.
+
+## Open questions
+
+- Where do board notifications go - `SMTP_REPLY_TO` or a separate address?
+- Should applications be visible to every field leader, or only to the
+  board?
+- Faculty: fixed list from the form (mechanical engineering, electrical
+  engineering, computer science, business, design, other) or free text, as
+  `members.faculty` is today?
+- Do we want a captcha if the honeypot turns out not to be enough?
+
+## Implementation stages
+
+1. ✅ Database, encryption, API, mails, public form (without the portal page)
+2. ✅ Portal page with accept/reject, application PDF, badge in the header
+3. ✅ Retention, and migration of the existing IBANs in `members`
+
+`deleteExpiredUnconfirmed()` already exists in the service but isn't wired
+into the cleanup job yet (stage 3).

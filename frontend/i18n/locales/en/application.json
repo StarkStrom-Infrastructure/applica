@@ -1,0 +1,167 @@
+{
+  "application": {
+    "title": "Membership application",
+    "intro": "This form applies for membership of Musterverein e.V. After submitting you get an email with a confirmation link - your application only reaches us after that.",
+    "steps": {
+      "person": "Person & contact",
+      "studies": "Studies & interests",
+      "sepa": "SEPA mandate",
+      "declarations": "Declarations"
+    },
+    "fields": {
+      "firstName": "First name",
+      "lastName": "Last name",
+      "birthDate": "Date of birth",
+      "faculty": "Faculty",
+      "facultyOther": "Faculty (please specify)",
+      "studentId": "Student ID",
+      "street": "Street",
+      "houseNumber": "House number",
+      "postalCode": "Postal code",
+      "city": "City",
+      "phoneMobile": "Mobile phone",
+      "phoneLandline": "Landline (optional)",
+      "emailUniversity": "University email (optional)",
+      "emailPrivate": "Private email",
+      "course": "Course of study",
+      "degree": "Degree",
+      "semester": "Semester",
+      "interests": "Fields of interest (optional)",
+      "emergencyContactName": "Emergency contact: name (optional)",
+      "emergencyContactPhone": "Emergency contact: phone (optional)",
+      "accountHolder": "Account holder",
+      "iban": "IBAN",
+      "bic": "BIC",
+      "signedPlace": "Place"
+    },
+    "faculties": {
+      "mechanical": "Mechanical engineering",
+      "electrical": "Electrical engineering",
+      "computerScience": "Computer science",
+      "business": "Business",
+      "design": "Design",
+      "other": "Other"
+    },
+    "emergencyHint": "Who should we contact in case of an accident?",
+    "sepa": {
+      "title": "SEPA direct debit mandate",
+      "text": "I authorise Musterverein e.V. to collect payments from my account by direct debit. At the same time I instruct my bank to honour the direct debits drawn on my account by Musterverein e.V.",
+      "refundHint": "Note: within eight weeks of the debit date I can request a refund of the amount debited. The terms agreed with my bank apply.",
+      "creditorId": "Creditor ID: DE98ZZZ09999999999",
+      "recipient": "Payee: Musterverein e.V."
+    },
+    "consents": {
+      "statutes": "I accept the goals and the statutes of Musterverein e.V.",
+      "statutesHint": "Membership runs for one business year (1 October to 30 September) and is extended by another one unless terminated in time. Leaving is only possible at the end of a business year with three months' notice. Membership starts after a three-month probation period.",
+      "sepa": "I grant the SEPA direct debit mandate above.",
+      "nda": "I commit to confidentiality.",
+      "ndaHint": "I commit to Musterverein e.V. to keep confidential, without time limit, all information, concepts, business matters and personal data of the club, its sponsors and its members made accessible to me in connection with my tasks.",
+      "privacy": "I have read the privacy declaration and agree to it.",
+      "privacyHint": "On joining, the club collects: name, first name, date of birth, student ID, faculty, university email address, postal address, phone numbers, private email address and bank details. This data is processed and stored as part of the membership."
+    },
+    "signature": {
+      "label": "Signature",
+      "hint": "Sign with a mouse, pen or finger",
+      "clear": "Clear"
+    },
+    "actions": {
+      "back": "Back",
+      "next": "Next",
+      "submit": "Submit application"
+    },
+    "submitted": {
+      "title": "Almost there",
+      "text": "We sent an email to {email}. Please confirm your address in it - your application only reaches us after that.",
+      "spamHint": "No email? Please check your spam folder as well."
+    },
+    "confirmed": {
+      "okTitle": "Application confirmed",
+      "okText": "Thank you! Your membership application has reached us. We'll be in touch once it has been reviewed.",
+      "invalidTitle": "Invalid link",
+      "invalidText": "This confirmation link is invalid, expired or has already been used. Please submit your application again.",
+      "backToForm": "To the form"
+    },
+    "errors": {
+      "required": "Please fill this in",
+      "consentRequired": "Required",
+      "signatureRequired": "Please sign",
+      "submitFailed": "The application could not be submitted."
+    },
+    "portal": {
+      "title": "Membership applications",
+      "filterStatus": "Status",
+      "status": {
+        "unconfirmed": "Unconfirmed",
+        "pending": "Pending",
+        "accepted": "Accepted",
+        "rejected": "Rejected"
+      },
+      "columns": {
+        "name": "Name",
+        "email": "Email",
+        "submitted": "Received",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "empty": "No applications",
+      "actions": {
+        "view": "View application",
+        "pdf": "Download as PDF",
+        "accept": "Accept",
+        "reject": "Reject",
+        "delete": "Delete application",
+        "refresh": "Refresh"
+      },
+      "detail": {
+        "title": "Membership application",
+        "sections": {
+          "person": "Person",
+          "contact": "Contact",
+          "studies": "Studies",
+          "emergency": "Emergency contact",
+          "sepa": "SEPA mandate",
+          "consents": "Declarations",
+          "process": "Review"
+        },
+        "signature": "Signature",
+        "notGiven": "not given",
+        "memberCreated": "Member created: #{id}",
+        "rejectedWith": "Rejected with reason: {reason}",
+        "reviewedBy": "Reviewed by {name} on {date}",
+        "unconfirmedHint": "The email address has not been confirmed yet. The application can only be accepted after that.",
+        "labels": {
+          "address": "Address",
+          "emailUniversity": "University email",
+          "phoneLandline": "Landline",
+          "emergencyContactName": "Name",
+          "emergencyContactPhone": "Phone"
+        }
+      },
+      "acceptDialog": {
+        "title": "Accept application",
+        "message": "A member will be created for {name} - including the LDAP account and the welcome email.",
+        "startDateLabel": "Membership starts on",
+        "startDateHint": "Defaults to today, like creating a member by hand. The statutes add a three-month probation period.",
+        "confirm": "Create member"
+      },
+      "rejectDialog": {
+        "title": "Reject application",
+        "message": "{name} gets an email with the reason.",
+        "reasonLabel": "Reason",
+        "reasonRequired": "Please give a reason",
+        "confirm": "Reject"
+      },
+      "confirmDelete": {
+        "title": "Delete application",
+        "message": "Permanently delete the application of {name}? This cannot be undone."
+      },
+      "notify": {
+        "accepted": "Member {number} created",
+        "rejected": "Application rejected",
+        "deleted": "Application deleted",
+        "actionFailed": "Action failed",
+        "downloadFailed": "The PDF could not be loaded"
+      }
+    }
+  }
+}

@@ -1,0 +1,60 @@
+site_name: Applica
+site_description: Membership management for university clubs
+strict: true
+repo_name: GoliathLabs/applica
+repo_url: https://github.com/GoliathLabs/applica
+site_url: https://goliathlabs.github.io/applica/
+edit_uri: edit/master/docs/
+
+nav:
+  - Home: index.md
+  - Features: 1-features.md
+  - Development: 2-development.md
+  - Test stack: 3-test-stack.md
+  - Configuration: 4-configuration.md
+  - Deployment: 5-deployment.md
+  - Membership application (spec): 6-membership-application.md
+  - Known issues & TODO: 7-todo.md
+
+theme:
+  name: material
+  icon:
+    logo: material/account-group-outline
+  features:
+    - content.code.copy
+    - navigation.instant
+  palette:
+    # Palette toggle for automatic mode
+    - media: "(prefers-color-scheme)"
+      toggle:
+        icon: material/brightness-auto
+        name: Switch to light mode
+
+    # Palette toggle for light mode
+    - media: "(prefers-color-scheme: light)"
+      primary: deep orange
+      accent: deep orange
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+
+    # Palette toggle for dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: deep orange
+      accent: deep orange
+      toggle:
+        icon: material/brightness-4
+        name: Switch to system preference
+
+markdown_extensions:
+  - admonition
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - tables
+  - toc:
+      permalink: " ¶"
+
+plugins:
+  - search

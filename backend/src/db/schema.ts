@@ -6,8 +6,10 @@ import {
   pgTable,
   serial,
   varchar,
+  text,
   timestamp,
   primaryKey,
+  date,
 } from 'drizzle-orm/pg-core'
 
 // `courses` table
@@ -19,7 +21,7 @@ export const courses = pgTable('courses', {
 })
 
 export const coursesRelations = relations(courses, ({ many }) => ({
-  applications: many(applications),
+  members: many(members),
 }))
 
 // `fields` table
@@ -31,56 +33,205 @@ export const fields = pgTable('fields', {
 })
 
 export const fieldsRelations = relations(fields, ({ many }) => ({
-  applications: many(applicationsFields),
+  members: many(memberFields),
 }))
 
-// `applications` table
-export const applicationStatus = pgEnum('applicationstatus', [
-  'pending',
-  'accepted',
-  'declined',
+
+// `members` table - Mitgliederverzeichnis
+export const membershipType = pgEnum('membershiptype', [
+  'regular',
+  'supporting',
+  'honorary',
 ])
 
-export const applications = pgTable('applications', {
+export const members = pgTable('members', {
   id: serial('id').primaryKey(),
+  membershipNumber: varchar('membership_number', { length: 50 }).unique(),
+  
+  // Persönliche Daten
   firstName: varchar('first_name', { length: 100 }).notNull(),
   lastName: varchar('last_name', { length: 100 }).notNull(),
-  email: varchar('email', { length: 255 }).notNull(),
-  phone: varchar('phone', { length: 50 }),
-  courseId: integer('course_id')
-    .notNull()
-    .references(() => courses.id),
-  semester: integer('semester'),
+  birthDate: date('birth_date'),
+  faculty: varchar('faculty', { length: 255 }),
+  studentId: varchar('student_id', { length: 50 }),
+  
+  // Adresse
+  street: varchar('street', { length: 255 }),
+  houseNumber: varchar('house_number', { length: 20 }),
+  postalCode: varchar('postal_code', { length: 20 }),
+  city: varchar('city', { length: 100 }),
+  
+  // Kontakt
+  phoneLandline: varchar('phone_landline', { length: 50 }),
+  phoneMobile: varchar('phone_mobile', { length: 50 }),
+  emailUniversity: varchar('email_university', { length: 255 }),
+  emailPrivate: varchar('email_private', { length: 255 }),
+  
+  // Mitgliedschaft
+  membershipType: membershipType('membership_type').notNull().default('regular'),
+  isHonoraryMember: boolean('is_honorary_member').default(false),
+  membershipStartDate: date('membership_start_date').notNull(),
+  membershipEndDate: date('membership_end_date'), // NULL = aktiv
+  terminatedBy: varchar('terminated_by', { length: 200 }), // Name des Bearbeiters der Kündigung
+  
+  // Antragsdaten
+  applicationSignaturePlace: varchar('application_signature_place', { length: 255 }),
+  applicationSignatureDate: date('application_signature_date'),
+  
+  // Anwendung-spezifische Felder (aus Applications)
+  courseId: integer('course_id').references(() => courses.id),
   degree: varchar('degree', { length: 50 }),
-  experience: varchar('experience'),
-  status: applicationStatus('status').notNull().default('pending'),
+  semester: integer('semester'),
   messaged: boolean('messaged').default(false),
-  talked: boolean('talked').default(false),
-  clubBriefed: boolean('club_briefed').default(false),
-  securityBriefed: boolean('security_briefed').default(false),
-  information: varchar('information'),
-  created: timestamp('created').notNull().defaultNow(),
+  talkedTo: boolean('talked_to').default(false),
+  briefedAboutClub: boolean('briefed_about_club').default(false),
+  briefedAboutSecurity: boolean('briefed_about_security').default(false),
+  
+  // Banking (SEPA) - verschlüsselt (siehe common/crypto.ts).
+  // iban/bic sind die alten Klartext-Spalten: der Start verschlüsselt und
+  // leert diese Spalten; entfernt werden die Spalten in einem späteren Release.
+  accountHolder: varchar('account_holder', { length: 255 }),
+  iban: varchar('iban', { length: 34 }),
+  bic: varchar('bic', { length: 11 }),
+  ibanEncrypted: varchar('iban_encrypted', { length: 500 }),
+  bicEncrypted: varchar('bic_encrypted', { length: 500 }),
+  
+  // Notfallkontakt (aus dem Mitgliedsantrag)
+  emergencyContactName: varchar('emergency_contact_name', { length: 200 }),
+  emergencyContactPhone: varchar('emergency_contact_phone', { length: 50 }),
+
+  // Verknüpfungen
+  ldapUid: varchar('ldap_uid', { length: 255 }), // Optional: LDAP User
+  
+  // Zahlung
+  payment: boolean('payment').default(true), // Optional payment flag (e.g., honorary member opt-out for SEPA)
+  
+  // Metadaten
+  notes: varchar('notes', { length: 2000 }),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 })
 
-export const applicationsRelations = relations(
-  applications,
-  ({ one, many }) => ({
-    course: one(courses, {
-      fields: [applications.courseId],
-      references: [courses.id],
-    }),
-    fields: many(applicationsFields),
+// `members_fields` table - junction table for members and fields
+export const memberFields = pgTable(
+  'members_fields',
+  {
+    memberId: integer('member_id')
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    fieldId: integer('field_id')
+      .notNull()
+      .references(() => fields.id, { onDelete: 'cascade' }),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.memberId, t.fieldId] }),
   })
 )
 
-// `applications_fields` table
-export const applicationsFields = pgTable(
-  'applications_fields',
+export const memberFieldsRelations = relations(memberFields, ({ one }) => ({
+  member: one(members, {
+    fields: [memberFields.memberId],
+    references: [members.id],
+  }),
+  field: one(fields, {
+    fields: [memberFields.fieldId],
+    references: [fields.id],
+  }),
+}))
+
+export const membersRelations = relations(members, ({ one, many }) => ({
+  course: one(courses, {
+    fields: [members.courseId],
+    references: [courses.id],
+  }),
+  fields: many(memberFields),
+}))
+
+// Status eines Mitgliedsantrags:
+// unconfirmed -> E-Mail-Adresse noch nicht bestätigt (Double Opt-in)
+// pending     -> bestätigt, wartet auf Bearbeitung
+// accepted    -> Mitglied wurde angelegt (memberId gesetzt)
+// rejected    -> abgelehnt (rejectionReason)
+export const membershipApplicationStatus = pgEnum('membership_application_status', [
+  'unconfirmed',
+  'pending',
+  'accepted',
+  'rejected',
+])
+
+// `membership_applications` table - Anträge aus dem öffentlichen Formular.
+// Die Spalten spiegeln `members`, damit das Annehmen einer Kopie entspricht.
+export const membershipApplications = pgTable('membership_applications', {
+  id: serial('id').primaryKey(),
+
+  // Persönliche Daten
+  firstName: varchar('first_name', { length: 100 }).notNull(),
+  lastName: varchar('last_name', { length: 100 }).notNull(),
+  birthDate: date('birth_date'),
+  faculty: varchar('faculty', { length: 255 }),
+  studentId: varchar('student_id', { length: 50 }),
+
+  // Adresse
+  street: varchar('street', { length: 255 }),
+  houseNumber: varchar('house_number', { length: 20 }),
+  postalCode: varchar('postal_code', { length: 20 }),
+  city: varchar('city', { length: 100 }),
+
+  // Kontakt
+  phoneLandline: varchar('phone_landline', { length: 50 }),
+  phoneMobile: varchar('phone_mobile', { length: 50 }),
+  emailUniversity: varchar('email_university', { length: 255 }),
+  emailPrivate: varchar('email_private', { length: 255 }).notNull(),
+
+  // Studium
+  courseId: integer('course_id').references(() => courses.id),
+  degree: varchar('degree', { length: 50 }),
+  semester: integer('semester'),
+
+  // Notfallkontakt
+  emergencyContactName: varchar('emergency_contact_name', { length: 200 }),
+  emergencyContactPhone: varchar('emergency_contact_phone', { length: 50 }),
+
+  // SEPA - verschlüsselt (siehe common/crypto.ts)
+  accountHolder: varchar('account_holder', { length: 255 }),
+  ibanEncrypted: varchar('iban_encrypted', { length: 500 }),
+  bicEncrypted: varchar('bic_encrypted', { length: 500 }),
+
+  // Unterschrift (PNG, Data-URL) und Ort/Datum der Unterzeichnung
+  signaturePng: text('signature_png'),
+  signedPlace: varchar('signed_place', { length: 255 }),
+  signedAt: date('signed_at'),
+
+  // Einwilligungen - NULL = nicht erteilt
+  consentStatutesAt: timestamp('consent_statutes_at'),
+  consentSepaAt: timestamp('consent_sepa_at'),
+  consentNdaAt: timestamp('consent_nda_at'),
+  consentPrivacyAt: timestamp('consent_privacy_at'),
+
+  // Ablauf
+  status: membershipApplicationStatus('status').notNull().default('unconfirmed'),
+  confirmationTokenHash: varchar('confirmation_token_hash', { length: 64 }),
+  confirmationExpiresAt: timestamp('confirmation_expires_at'),
+  confirmedAt: timestamp('confirmed_at'),
+  rejectionReason: varchar('rejection_reason', { length: 2000 }),
+  reviewedBy: varchar('reviewed_by', { length: 200 }),
+  reviewedAt: timestamp('reviewed_at'),
+  memberId: integer('member_id').references(() => members.id, { onDelete: 'set null' }),
+
+  // Gekürzte IP des Absenders (Missbrauchsabwehr, siehe services/membershipApplicationService.ts)
+  submittedIp: varchar('submitted_ip', { length: 45 }),
+
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+})
+
+// Interessensgebiete eines Antrags (wie `members_fields`)
+export const membershipApplicationFields = pgTable(
+  'membership_application_fields',
   {
     applicationId: integer('application_id')
       .notNull()
-      .references(() => applications.id, { onDelete: 'cascade' }),
+      .references(() => membershipApplications.id, { onDelete: 'cascade' }),
     fieldId: integer('field_id')
       .notNull()
       .references(() => fields.id, { onDelete: 'cascade' }),
@@ -90,16 +241,14 @@ export const applicationsFields = pgTable(
   })
 )
 
-export const applicatoinsFieldsRelations = relations(
-  applicationsFields,
-  ({ one }) => ({
-    application: one(applications, {
-      fields: [applicationsFields.applicationId],
-      references: [applications.id],
-    }),
-    field: one(fields, {
-      fields: [applicationsFields.fieldId],
-      references: [fields.id],
-    }),
-  })
-)
+export const membershipApplicationsRelations = relations(membershipApplications, ({ one, many }) => ({
+  course: one(courses, {
+    fields: [membershipApplications.courseId],
+    references: [courses.id],
+  }),
+  member: one(members, {
+    fields: [membershipApplications.memberId],
+    references: [members.id],
+  }),
+  fields: many(membershipApplicationFields),
+}))

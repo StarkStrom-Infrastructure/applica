@@ -1,0 +1,17 @@
+{
+  "confirmation": {
+    "subject": "Please confirm your membership application",
+    "text": "\n    Hello {firstName},\n\n    thank you for your membership application at Musterverein e.V.\n\n    Please confirm your email address with the link below. Your application\n    only reaches us after that:\n\n    {confirmationLink}\n\n    The link is valid for {validDays} days. If you did not apply, simply\n    ignore this email - without a confirmation we delete the data\n    automatically.\n\n    Best regards\n    Your Musterverein e.V.\n  ",
+    "html": "<p>Hello {safeFirstName},</p>\n  <p>thank you for your membership application at Musterverein e.V.</p>\n  <p>Please confirm your email address. Your application only reaches us after that:</p>\n  <p><a href=\"{confirmationLink}\" style=\"background-color: #fa6e00; color: #232323; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block; font-weight: bold;\">Confirm application</a></p>\n  <p>The link is valid for {validDays} days. If you did not apply, simply ignore this email - without a confirmation we delete the data automatically.</p>\n  <p>Best regards,<br/>Your Musterverein e.V.</p>"
+  },
+  "boardNotification": {
+    "subject": "New membership application: {firstName} {lastName}",
+    "text": "\n    A new membership application has arrived.\n\n    Name: {firstName} {lastName}\n    Email: {email}\n    Received: {submittedAt}\n\n    Open in the portal: {portalLink}\n  ",
+    "html": "<p>A new membership application has arrived.</p>\n  <ul>\n    <li><strong>Name:</strong> {safeFirstName} {safeLastName}</li>\n    <li><strong>Email:</strong> {safeEmail}</li>\n    <li><strong>Received:</strong> {submittedAt}</li>\n  </ul>\n  <p><a href=\"{portalLink}\">Open in the portal</a></p>"
+  },
+  "rejected": {
+    "subject": "Your membership application",
+    "text": "\n    Hello {firstName},\n\n    thank you for your interest in Musterverein e.V. Unfortunately we\n    cannot accept your membership application.\n\n    Reason: {reason}\n\n    If you have any questions, just reply to this email.\n\n    Best regards\n    Your Musterverein e.V.\n  ",
+    "html": "<p>Hello {safeFirstName},</p>\n  <p>thank you for your interest in Musterverein e.V. Unfortunately we cannot accept your membership application.</p>\n  <p><strong>Reason:</strong> {safeReason}</p>\n  <p>If you have any questions, just reply to this email.</p>\n  <p>Best regards,<br/>Your Musterverein e.V.</p>"
+  }
+}

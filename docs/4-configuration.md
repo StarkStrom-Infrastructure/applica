@@ -1,0 +1,122 @@
+# Configuration
+
+Both apps are configured with environment variables. In production they come
+from the `.env` file next to `docker-compose.yml` - start from
+[`.env.example`](https://github.com/GoliathLabs/applica/blob/master/.env.example).
+
+## Backend
+
+### Database
+
+| Variable | Description |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection URL. `docker-compose.yml` builds it from `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`, which also configure the Postgres container. |
+
+### LDAP
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `LDAP_URL` | required | `ldap://` or `ldaps://` URL of the directory |
+| `LDAP_BASE_DN` | required | Base DN, e.g. `dc=example,dc=com` |
+| `LDAP_ADMIN_DN` | `cn=admin,<LDAP_BASE_DN>` | DN the backend binds as |
+| `LDAP_ADMIN_PASSWORD` | required | Password of `LDAP_ADMIN_DN` |
+| `LDAP_LEADER_DN` | required | Group (`posixGroup` with `memberUid`) whose members may log in |
+| `LDAP_PEOPLE_OU` | `ou=people` | Where new user accounts are created, relative to the base DN |
+| `LDAP_DEFAULT_GROUPS` | empty | Semicolon-separated group DNs new users are added to |
+| `LDAP_START_TLS` | `false` | Upgrade an `ldap://` connection with STARTTLS. In production either this or an `ldaps://` URL is required, otherwise the backend logs an error at startup. |
+| `LDAP_OP_TIMEOUT` | `5000` | Timeout of LDAP operations in ms |
+
+### Membership applications
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `DATA_ENCRYPTION_KEY` | required | 32 bytes base64 (`openssl rand -base64 32`). Encrypts the bank details of applications. **Back this key up**: without it the stored IBANs can't be read any more. A missing or malformed key stops the backend in production. |
+| `PUBLIC_API_BASE_URL` | `http://localhost:8080/api` | Public address of this API - the confirmation link in the application mail points here |
+| `SMTP_BOARD_EMAIL` | `SMTP_REPLY_TO` | Where notifications about new applications go |
+| `APPLICATION_UNCONFIRMED_DAYS` | `14` | After how many days an application whose email was never confirmed is deleted |
+| `APPLICATION_REJECTED_DAYS` | `180` | After how many days a rejected application is deleted |
+
+### Login
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `AUTH_MODE` | `ldap` | `ldap` = password login only, `oidc` = single sign-on only, `both` = the login page offers both |
+| `OIDC_ISSUER` | required for OIDC | Issuer URL of the provider, e.g. `https://idp.example.org/application/o/applica/` |
+| `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | required for OIDC | Credentials of the application in the provider |
+| `OIDC_REDIRECT_URI` | required for OIDC | Must point at this API: `https://api.example.org/api/auth/oidc/callback` |
+| `OIDC_SCOPE` | `openid profile email` | Requested scopes |
+| `OIDC_USERNAME_CLAIM` | `preferred_username` | The claim that holds the LDAP username. It has to match the uid, because the field leader group is still checked in LDAP. |
+| `OIDC_ALLOW_INSECURE` | `false` | Allows `http` to the provider. Only for the test stack. |
+| `COOKIE_DOMAIN` | unset | Domain for the login cookie the backend sets after an SSO login. Needed when the portal and the API run on different subdomains, e.g. `.example.org`. |
+
+Misconfigured OIDC stops the backend at startup instead of at the first
+login attempt.
+
+### Authentication and CORS
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `JWT_SECRET` | required in production | Secret for the login tokens. Without it the backend exits in production. |
+| `FRONTEND_ORIGIN` | `http://localhost:3000` | Allowed CORS origin(s), comma-separated |
+| `ALLOW_NO_ORIGIN` | `true` | Accept requests without an `Origin` header (curl, server-to-server). Set to `false` to allow browsers only. |
+
+### Mail
+
+Used for the welcome mail to new members.
+
+| Variable | Description |
+| --- | --- |
+| `SMTP_HOST`, `SMTP_PORT` | SMTP server. Port 465 uses implicit TLS. |
+| `SMTP_USER`, `SMTP_PASS` | Login. Leave `SMTP_USER` empty for relays without authentication. |
+| `SMTP_FROM_NAME`, `SMTP_FROM_EMAIL`, `SMTP_REPLY_TO` | Sender and reply address |
+
+## Frontend
+
+| Variable | Description |
+| --- | --- |
+| `NUXT_PUBLIC_API_BASE_URL` | Public URL of the backend API, as the browser reaches it, e.g. `https://api.example.org/api`. `docker-compose.yml` sets it from `PUBLIC_API_BASE_URL`. |
+| `NUXT_API_BASE_URL` | Optional. API URL for requests the frontend server makes itself (server-side rendering), when the public URL isn't reachable from there - e.g. `http://backend:8080/api` inside Docker. Defaults to the public URL. |
+| `NUXT_PUBLIC_IMPRINT_URL`, `NUXT_PUBLIC_PRIVACY_URL` | Imprint and privacy policy of the club, shown in the footer and on the application form. Required by law once the form is public; a link that isn't configured is left out. `docker-compose.yml` sets them from `IMPRINT_URL` / `PRIVACY_URL`. |
+
+## Deployment
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `IMAGE_TAG` | `latest` | Image tag `docker-compose.yml` pulls: a release version (`1.2.3`, `1.2`, `1`), `latest` for `master`, or a short commit SHA - see [Deployment](5-deployment.md) |
+
+## Single sign-on with Authentik
+
+Only *authentication* moves to the identity provider. Who may use the portal
+is still decided by the LDAP field leader group, checked on every request -
+so removing someone from that group locks them out immediately, exactly as
+with the password login. Two-factor authentication, recovery and enrolment
+live in Authentik; the portal never sees a password.
+
+In Authentik:
+
+1. **Create a provider:** Applications → Providers → *OAuth2/OpenID Provider*
+   - Client type: Confidential
+   - Redirect URI: `https://<api-host>/api/auth/oidc/callback` (exactly the
+     value of `OIDC_REDIRECT_URI`)
+   - Signing key: the usual certificate
+2. **Create an application** for it and note its slug; the issuer is then
+   `https://<authentik-host>/application/o/<slug>/`
+3. **Enforce two-factor authentication** with an authentication flow that
+   requires a second factor - this is where it is configured, not in this
+   app.
+4. **The username has to match the LDAP uid.** Authentik sends it as
+   `preferred_username`; if yours differs, set `OIDC_USERNAME_CLAIM`.
+
+Then in the portal's `.env`:
+
+```bash
+AUTH_MODE=both          # or oidc, once everyone has an account
+OIDC_ISSUER=https://idp.example.org/application/o/applica/
+OIDC_CLIENT_ID=...
+OIDC_CLIENT_SECRET=...
+OIDC_REDIRECT_URI=https://api.example.org/api/auth/oidc/callback
+COOKIE_DOMAIN=.example.org   # only if portal and API are on different subdomains
+```
+
+Start with `AUTH_MODE=both`, check that the SSO login works for everyone,
+then switch to `oidc` to turn the password login off.

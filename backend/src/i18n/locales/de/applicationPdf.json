@@ -1,0 +1,47 @@
+{
+  "heading": "Mitgliedsantrag",
+  "sections": {
+    "person": "Persönliche Daten",
+    "contact": "Kontakt",
+    "studies": "Studium",
+    "emergency": "Notfallkontakt",
+    "sepa": "SEPA-Lastschriftmandat",
+    "declarations": "Erklärungen"
+  },
+  "labels": {
+    "firstName": "Vorname",
+    "lastName": "Nachname",
+    "birthDate": "Geburtsdatum",
+    "faculty": "Fakultät",
+    "studentId": "Matrikelnummer",
+    "address": "Anschrift",
+    "phoneMobile": "Telefon Mobil",
+    "phoneLandline": "Telefon Festnetz",
+    "emailUniversity": "E-Mail Hochschule",
+    "emailPrivate": "E-Mail Privat",
+    "course": "Studiengang",
+    "degree": "Abschluss",
+    "semester": "Semester",
+    "interests": "Interessensgebiete",
+    "emergencyContact": "Notfallkontakt",
+    "accountHolder": "Kontoinhaber",
+    "iban": "IBAN",
+    "bic": "BIC",
+    "creditorId": "Gläubiger-ID",
+    "recipient": "Zahlungsempfänger",
+    "signature": "Unterschrift",
+    "signedPlaceDate": "Ort, Datum",
+    "submittedAt": "Eingegangen",
+    "confirmedAt": "E-Mail bestätigt"
+  },
+  "consents": {
+    "statutes": "Satzung und Ziele anerkannt",
+    "sepa": "SEPA-Lastschriftmandat erteilt",
+    "nda": "Verschwiegenheit zugesichert",
+    "privacy": "Datenschutzerklärung zur Kenntnis genommen"
+  },
+  "creditorIdValue": "DE98ZZZ09999999999",
+  "recipientValue": "Musterverein e.V.",
+  "footer": "Online über das Mitgliederportal gestellt. Die Unterschrift wurde digital erfasst.",
+  "dateLocale": "de-DE"
+}

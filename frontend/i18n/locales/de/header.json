@@ -1,0 +1,21 @@
+{
+  "header": {
+    "nav": {
+      "members": "Mitglieder",
+      "ldap": "LDAP",
+      "applications": "Anträge"
+    },
+    "colorMode": {
+      "toLight": "Zu hellem Modus wechseln",
+      "toDark": "Zu dunklem Modus wechseln",
+      "toggle": "Farbmodus umschalten"
+    },
+    "locale": {
+      "toggle": "Sprache wechseln"
+    },
+    "menu": {
+      "about": "Über",
+      "logout": "Abmelden"
+    }
+  }
+}

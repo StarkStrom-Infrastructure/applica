@@ -1,0 +1,21 @@
+{
+  "header": {
+    "nav": {
+      "members": "Members",
+      "ldap": "LDAP",
+      "applications": "Applications"
+    },
+    "colorMode": {
+      "toLight": "Switch to light mode",
+      "toDark": "Switch to dark mode",
+      "toggle": "Toggle color mode"
+    },
+    "locale": {
+      "toggle": "Switch language"
+    },
+    "menu": {
+      "about": "About",
+      "logout": "Logout"
+    }
+  }
+}

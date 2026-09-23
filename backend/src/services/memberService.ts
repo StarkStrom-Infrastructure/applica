@@ -1,0 +1,919 @@
+import { db } from '../db/index'
+import { members, memberFields } from '../db/schema'
+import { eq, or, ilike, isNull, and, sql, desc, inArray } from 'drizzle-orm'
+import type {
+  RawMember,
+  InsertMemberType,
+  InsertMemberImportType,
+  UpdateMemberType,
+  MemberFilterType,
+} from '../models/member'
+import type { LdapUserUpdate } from '../models/ldapUser'
+import { logger } from '../common/logger'
+import { HTTPException } from 'hono/http-exception'
+import { StatusCodes } from 'http-status-codes'
+import { useAuditLog } from './auditLog'
+import { sendEmail } from './emailService'
+import { getLdapClient, safeUnbind, ldapConfig } from '../ldap'
+import { Client, Change, Attribute } from 'ldapts'
+import * as ldapUserService from './ldapUserService'
+import { normalizeSpecialCharacters, randomPassword } from '../common/util'
+import { encrypt, decryptSafe, maskIban } from '../common/crypto'
+
+type CreateLdapUserOptions = {
+  failSilently?: boolean
+}
+
+/**
+ * Bank details are encrypted at rest. Everything that leaves this service
+ * goes through here: the list and the detail view only ever carry a masked
+ * IBAN, the readable one is handed out by getBankDetails() alone.
+ */
+export type MemberWithMaskedBank = Omit<RawMember, 'iban' | 'bic' | 'ibanEncrypted' | 'bicEncrypted'> & {
+  ibanMasked: string | null
+  bic: string | null
+}
+
+/** What LDAP matching and user creation need of a member */
+export type MemberIdentity = Pick<
+  RawMember,
+  'id' | 'firstName' | 'lastName' | 'emailUniversity' | 'emailPrivate' | 'ldapUid' | 'membershipNumber'
+>
+
+function toMaskedMember(member: RawMember): MemberWithMaskedBank {
+  const { iban, bic, ibanEncrypted, bicEncrypted, ...rest } = member
+  return {
+    ...rest,
+    // iban/bic are the old plaintext columns, still filled until the
+    // startup migration has run
+    ibanMasked: maskIban(decryptSafe(ibanEncrypted) ?? iban),
+    bic: decryptSafe(bicEncrypted) ?? bic,
+  }
+}
+
+/** Splits incoming bank details into the encrypted columns */
+function withEncryptedBankDetails<T extends Record<string, unknown>>(data: T): T {
+  const result: Record<string, unknown> = { ...data }
+
+  if ('iban' in data) {
+    result['ibanEncrypted'] = data['iban'] ? encrypt(String(data['iban'])) : null
+    result['iban'] = null
+  }
+
+  if ('bic' in data) {
+    result['bicEncrypted'] = data['bic'] ? encrypt(String(data['bic'])) : null
+    result['bic'] = null
+  }
+
+  return result as T
+}
+
+/**
+ * The readable bank details, for the SEPA export and the CSV export that
+ * deliberately includes them. Every call is audited by the route.
+ */
+export async function getBankDetails(): Promise<
+  Array<{ id: number; membershipNumber: string | null; accountHolder: string | null; iban: string | null; bic: string | null }>
+> {
+  const rows = await db
+    .select({
+      id: members.id,
+      membershipNumber: members.membershipNumber,
+      accountHolder: members.accountHolder,
+      iban: members.iban,
+      bic: members.bic,
+      ibanEncrypted: members.ibanEncrypted,
+      bicEncrypted: members.bicEncrypted,
+    })
+    .from(members)
+
+  return rows.map((row) => ({
+    id: row.id,
+    membershipNumber: row.membershipNumber,
+    accountHolder: row.accountHolder,
+    iban: decryptSafe(row.ibanEncrypted) ?? row.iban,
+    bic: decryptSafe(row.bicEncrypted) ?? row.bic,
+  }))
+}
+
+/**
+ * One-off migration at startup: encrypts bank details that are still in the
+ * old plaintext columns and empties those. Idempotent, so it can run on
+ * every start until the columns are dropped in a later release.
+ */
+export async function encryptPlaintextBankDetails(): Promise<number> {
+  const rows = await db
+    .select({ id: members.id, iban: members.iban, bic: members.bic })
+    .from(members)
+    .where(or(sql`${members.iban} is not null`, sql`${members.bic} is not null`))
+
+  for (const row of rows) {
+    await db
+      .update(members)
+      .set({
+        ibanEncrypted: row.iban ? encrypt(row.iban) : undefined,
+        bicEncrypted: row.bic ? encrypt(row.bic) : undefined,
+        iban: null,
+        bic: null,
+      })
+      .where(eq(members.id, row.id))
+  }
+
+  if (rows.length > 0) {
+    logger.info('Bank details of existing members encrypted', { count: rows.length })
+  }
+
+  return rows.length
+}
+
+/**
+ * Generate next membership number by finding the highest numeric membership number
+ */
+async function generateMembershipNumber(): Promise<string> {
+  try {
+    const allMembers = await db.select({ membershipNumber: members.membershipNumber }).from(members)
+    
+    // Extract numeric membership numbers
+    const numbers = allMembers
+      .map(m => m.membershipNumber)
+      .filter((m): m is string => m !== null && /^\d+$/.test(m))
+      .map(m => parseInt(m, 10))
+    
+    const maxNumber = numbers.length > 0 ? Math.max(...numbers) : 0
+    return String(maxNumber + 1)
+  } catch (err) {
+    logger.warn('Failed to generate membership number, using timestamp', { err })
+    return String(Date.now() % 1000000)
+  }
+}
+
+/**
+ * Get the next suggested membership number (exported for API use)
+ */
+export async function getNextMembershipNumber(): Promise<string> {
+  return generateMembershipNumber()
+}
+
+/**
+ * Get all members with optional filtering
+ */
+export async function getMembers(filter?: MemberFilterType): Promise<MemberWithMaskedBank[]> {
+  try {
+    let query = db.select().from(members).$dynamic()
+
+    // Apply filters
+    const conditions = []
+
+    if (filter?.search) {
+      const searchTerm = `%${filter.search}%`
+      conditions.push(
+        or(
+          ilike(members.firstName, searchTerm),
+          ilike(members.lastName, searchTerm),
+          ilike(members.emailUniversity, searchTerm),
+          ilike(members.emailPrivate, searchTerm),
+          ilike(members.studentId, searchTerm)
+        )
+      )
+    }
+
+    if (filter?.membershipType) {
+      conditions.push(eq(members.membershipType, filter.membershipType))
+    }
+
+    if (filter?.isHonoraryMember !== undefined) {
+      conditions.push(eq(members.isHonoraryMember, filter.isHonoraryMember))
+    }
+
+    if (filter?.isActive !== undefined) {
+      if (filter.isActive) {
+        conditions.push(isNull(members.membershipEndDate))
+      } else {
+        conditions.push(sql`${members.membershipEndDate} IS NOT NULL`)
+      }
+    }
+
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions))
+    }
+
+    const result = await query
+      .limit(filter?.limit || 50)
+      .orderBy(desc(members.membershipNumber), desc(members.id), members.lastName, members.firstName)
+
+    logger.info('Members fetched', { count: result.length, filter })
+    return result.map(toMaskedMember)
+  } catch (err) {
+    logger.error('Failed to fetch members', { err, filter })
+    throw new Error('Failed to fetch members', { cause: err })
+  }
+}
+
+/**
+ * Get a single member by ID
+ */
+export async function getMemberById(id: number): Promise<MemberWithMaskedBank | null> {
+  try {
+    const result = await db.select().from(members).where(eq(members.id, id)).limit(1)
+
+    if (result.length === 0) {
+      return null
+    }
+
+    logger.info('Member fetched by ID', { id })
+    return toMaskedMember(result[0])
+  } catch (err) {
+    logger.error('Failed to fetch member by ID', { err, id })
+    throw new Error('Failed to fetch member', { cause: err })
+  }
+}
+
+/**
+ * Get a member by LDAP UID
+ */
+export async function getMemberByLdapUid(ldapUid: string): Promise<MemberWithMaskedBank | null> {
+  try {
+    const result = await db
+      .select()
+      .from(members)
+      .where(eq(members.ldapUid, ldapUid))
+      .limit(1)
+
+    if (result.length === 0) {
+      return null
+    }
+
+    logger.info('Member fetched by LDAP UID', { ldapUid })
+    return toMaskedMember(result[0])
+  } catch (err) {
+    logger.error('Failed to fetch member by LDAP UID', { err, ldapUid })
+    throw new Error('Failed to fetch member', { cause: err })
+  }
+}
+
+/**
+ * Create a new member
+ */
+export async function createMember(data: InsertMemberType, locale: 'en' | 'de' = 'de'): Promise<MemberWithMaskedBank> {
+  const { fields: fieldIds, ...memberData } = data as any
+  const hasExplicitMembershipNumber = Boolean(memberData.membershipNumber?.trim())
+  const maxAttempts = hasExplicitMembershipNumber ? 1 : 3
+
+  let lastError: unknown
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      // Auto-generate membershipNumber if not provided or if we need a retry after a collision
+      if (!memberData.membershipNumber || attempt > 1) {
+        memberData.membershipNumber = await generateMembershipNumber()
+      }
+
+      // Create the member - bank details go into the encrypted columns
+      const result = await db.insert(members).values(withEncryptedBankDetails(memberData)).returning()
+      const newMember = result[0]
+
+      // Link fields if provided
+      if (fieldIds && Array.isArray(fieldIds) && fieldIds.length > 0) {
+        await linkMemberFields(newMember.id, fieldIds)
+      }
+
+      // Create LDAP user automatically
+      const { uid: ldapUid } = await createLdapUser(newMember)
+
+      // Update member with LDAP UID if creation was successful
+      if (ldapUid) {
+        await db
+          .update(members)
+          .set({ ldapUid, updatedAt: new Date() })
+          .where(eq(members.id, newMember.id))
+
+        // Send welcome email with password recovery link
+        const emailAddress = newMember.emailPrivate || newMember.emailUniversity
+        if (emailAddress) {
+          try {
+            await sendEmail(emailAddress, ldapUid, locale)
+            logger.info('Welcome email sent', { memberId: newMember.id, email: emailAddress, ldapUid })
+          } catch (emailErr) {
+            logger.error('Failed to send welcome email', { err: emailErr, memberId: newMember.id, email: emailAddress })
+            // Don't fail member creation if email fails
+          }
+        }
+      }
+
+      logger.info('Member created', { id: newMember.id, name: `${memberData.firstName} ${memberData.lastName}`, ldapUid })
+      return toMaskedMember({ ...newMember, ldapUid })
+    } catch (err: any) {
+      lastError = err
+
+      const isMembershipNumberConflict =
+        err?.code === '23505' &&
+        err?.constraint_name === 'members_membership_number_unique'
+
+      if (isMembershipNumberConflict && !hasExplicitMembershipNumber && attempt < maxAttempts) {
+        logger.warn('Membership number collision during member creation, retrying', {
+          attempt,
+          membershipNumber: memberData.membershipNumber,
+          firstName: memberData.firstName,
+          lastName: memberData.lastName,
+        })
+        continue
+      }
+
+      if (isMembershipNumberConflict && hasExplicitMembershipNumber) {
+        logger.warn('Explicit membership number already exists', {
+          membershipNumber: memberData.membershipNumber,
+          firstName: memberData.firstName,
+          lastName: memberData.lastName,
+        })
+        throw new HTTPException(StatusCodes.CONFLICT, {
+          message: `Membership number ${memberData.membershipNumber} already exists`,
+        })
+      }
+
+      logger.error('Failed to create member', { err, data })
+      throw new Error('Failed to create member', { cause: err })
+    }
+  }
+
+  logger.error('Failed to create member after retries', { err: lastError, data })
+  throw new Error('Failed to create member', { cause: lastError })
+}
+
+/**
+ * Bulk create members from CSV import with data cleaning and validation
+ */
+export async function bulkCreateMembersFromImport(data: InsertMemberImportType[]): Promise<MemberWithMaskedBank[]> {
+  try {
+    if (data.length === 0) {
+      return []
+    }
+
+    const cleanedData: InsertMemberType[] = []
+    const errors: { row: number; error: string }[] = []
+    const recordsNeedingNumbers: number[] = [] // Track indices that need membership numbers
+
+    // Phase 1: Validate and clean data
+    for (let i = 0; i < data.length; i++) {
+      const record = data[i]
+      try {
+        // Validate date fields are in correct format before processing
+        if (record.birthDate && !isValidDateFormat(record.birthDate)) {
+          throw new Error(`Invalid birthDate format: "${record.birthDate}" (expected YYYY-MM-DD)`)
+        }
+        if (record.applicationSignatureDate && !isValidDateFormat(record.applicationSignatureDate)) {
+          throw new Error(`Invalid applicationSignatureDate format: "${record.applicationSignatureDate}" (expected YYYY-MM-DD)`)
+        }
+        if (record.membershipStartDate && !isValidDateFormat(record.membershipStartDate)) {
+          throw new Error(`Invalid membershipStartDate format: "${record.membershipStartDate}" (expected YYYY-MM-DD)`)
+        }
+        
+        // Apply data cleaning
+        const cleaned: any = {
+          ...record,
+          // Clean phone numbers - remove invalid characters but keep the value
+          phoneLandline: record.phoneLandline ? cleanPhoneNumber(record.phoneLandline) : null,
+          phoneMobile: record.phoneMobile ? cleanPhoneNumber(record.phoneMobile) : null,
+          // Ensure dates are null if empty
+          birthDate: record.birthDate ? record.birthDate : null,
+          applicationSignatureDate: record.applicationSignatureDate ? record.applicationSignatureDate : null,
+        }
+
+        // Track records that need membership numbers
+        if (!cleaned.membershipNumber) {
+          recordsNeedingNumbers.push(cleanedData.length)
+        }
+
+        cleanedData.push(cleaned)
+      } catch (err) {
+        const errorMessage = err instanceof Error ? err.message : String(err)
+        errors.push({ row: i + 1, error: `${record.firstName || '?'} ${record.lastName || '?'}: ${errorMessage}` })
+        logger.warn(`Failed to clean data for row ${i + 1}`, { error: errorMessage, data: data[i] })
+      }
+    }
+
+    if (cleanedData.length === 0) {
+      const errorSummary = errors.map(e => e.error).join('; ')
+      throw new Error(`All ${data.length} rows failed validation: ${errorSummary}`)
+    }
+
+    // Phase 2: Generate missing membership numbers (once, not in a loop to avoid race conditions)
+    if (recordsNeedingNumbers.length > 0) {
+      // Start above numbers already present in the CSV too, otherwise a file
+      // mixing numbered and unnumbered rows collides and the insert fails
+      const csvNumbers = cleanedData
+        .map((m) => m.membershipNumber)
+        .filter((m): m is string => typeof m === 'string' && /^\d+$/.test(m))
+        .map((m) => parseInt(m, 10))
+      let nextNumber = String(Math.max(Number(await generateMembershipNumber()), ...csvNumbers.map((n) => n + 1)))
+      for (const idx of recordsNeedingNumbers) {
+        cleanedData[idx].membershipNumber = nextNumber
+        nextNumber = String(Number(nextNumber) + 1)
+      }
+    }
+
+    // Phase 3: Insert cleaned data - bank details encrypted like everywhere else
+    const result = await db
+      .insert(members)
+      .values(cleanedData.map((row) => withEncryptedBankDetails(row as Record<string, unknown>)) as typeof cleanedData)
+      .returning()
+
+    logger.info('Members imported from CSV', { 
+      imported: result.length, 
+      failed: errors.length,
+      total: data.length
+    })
+
+    if (errors.length > 0) {
+      logger.warn('Some rows failed during CSV import', { errors })
+    }
+
+    return result.map(toMaskedMember)
+  } catch (err) {
+    logger.error('Failed to bulk create members from import', { err, count: data.length })
+    throw new Error(`CSV import failed: ${err instanceof Error ? err.message : String(err)}`, { cause: err })
+  }
+}
+
+/**
+ * Validate date format (YYYY-MM-DD)
+ */
+function isValidDateFormat(dateStr: string | null | undefined): boolean {
+  if (!dateStr) return true // null/empty is ok
+  if (typeof dateStr !== 'string') return false
+  
+  const trimmed = dateStr.trim()
+  if (!trimmed) return true // empty is ok
+  
+  // Check YYYY-MM-DD format
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return false
+  }
+  
+  // Validate actual date values
+  const [, month, day] = trimmed.split('-').map(Number)
+  if (month < 1 || month > 12 || day < 1 || day > 31) {
+    return false
+  }
+  
+  return true
+}
+
+/**
+ * Clean phone number - accepts flexible formats and normalizes them
+ */
+function cleanPhoneNumber(phone: string): string | null {
+  if (!phone || typeof phone !== 'string') return null
+  
+  const cleaned = phone.trim()
+  if (!cleaned) return null
+  
+  // If it already starts with +49, keep it as-is
+  if (cleaned.startsWith('+49')) {
+    return cleaned
+  }
+  
+  // If it starts with 0, replace with +49
+  if (cleaned.startsWith('0')) {
+    return '+49' + cleaned.substring(1)
+  }
+  
+  // Otherwise, keep as-is and let the database handle it
+  // (might be a different country code or format)
+  return cleaned
+}
+
+/**
+ * Update a member
+ */
+export async function updateMember(
+  id: number,
+  data: UpdateMemberType
+): Promise<MemberWithMaskedBank> {
+  let client
+  try {
+    const existing = await db
+      .select()
+      .from(members)
+      .where(eq(members.id, id))
+      .limit(1)
+
+    if (existing.length === 0) {
+      throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Member not found' })
+    }
+
+    const currentMember = existing[0]
+    const mergedMember = { ...currentMember, ...data }
+
+    if (currentMember.ldapUid) {
+      const ldapUpdate: Partial<LdapUserUpdate> = {}
+
+      if ('firstName' in data && mergedMember.firstName) {
+        ldapUpdate.givenName = mergedMember.firstName
+      }
+
+      if ('lastName' in data && mergedMember.lastName) {
+        ldapUpdate.sn = mergedMember.lastName
+      }
+
+      if ('emailPrivate' in data || 'emailUniversity' in data) {
+        const mail = mergedMember.emailUniversity || mergedMember.emailPrivate
+        if (mail) {
+          ldapUpdate.mail = mail
+        }
+      }
+
+      if ('phoneMobile' in data || 'phoneLandline' in data) {
+        const phone = mergedMember.phoneMobile || mergedMember.phoneLandline || ''
+        ldapUpdate.mobile = phone
+      }
+
+      if (Object.keys(ldapUpdate).length > 0) {
+        client = await getLdapClient()
+        try {
+          await ldapUserService.updateLdapUser(client, currentMember.ldapUid, ldapUpdate)
+          logger.info('LDAP user synced from member update', {
+            id,
+            ldapUid: currentMember.ldapUid,
+            fields: Object.keys(ldapUpdate),
+          })
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err)
+          logger.warn('LDAP sync failed during member update', {
+            id,
+            ldapUid: currentMember.ldapUid,
+            err: message,
+          })
+          throw new HTTPException(StatusCodes.BAD_REQUEST, {
+            message: `LDAP update failed: ${message}`,
+          })
+        }
+      }
+    }
+
+    const result = await db
+      .update(members)
+      .set({ ...withEncryptedBankDetails(data), updatedAt: new Date() })
+      .where(eq(members.id, id))
+      .returning()
+
+    if (result.length === 0) {
+      throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Member not found' })
+    }
+
+    logger.info('Member updated', { id, data })
+    return toMaskedMember(result[0])
+  } catch (err) {
+    logger.error('Failed to update member', { err, id, data })
+    if (err instanceof HTTPException) {
+      throw err
+    }
+    throw new Error('Failed to update member', { cause: err })
+  } finally {
+    await safeUnbind(client)
+  }
+}
+
+/**
+ * Delete a member (soft delete by setting membershipEndDate)
+ */
+export async function terminateMembership(
+  id: number,
+  endDate: string,
+  terminatedBy?: string
+): Promise<MemberWithMaskedBank> {
+  try {
+    const result = await db
+      .update(members)
+      .set({ membershipEndDate: endDate, terminatedBy, updatedAt: new Date() })
+      .where(eq(members.id, id))
+      .returning()
+
+    if (result.length === 0) {
+      throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Member not found' })
+    }
+
+    logger.info('Membership terminated', { id, endDate })
+    return toMaskedMember(result[0])
+  } catch (err) {
+    logger.error('Failed to terminate membership', { err, id, endDate })
+    if (err instanceof HTTPException) throw err
+    throw new Error('Failed to terminate membership', { cause: err })
+  }
+}
+
+/**
+ * Terminate several memberships at once. Members that are already
+ * terminated (or don't exist) are left untouched and reported as skipped,
+ * so a bulk action can never overwrite an existing end date.
+ */
+export async function bulkTerminateMemberships(
+  ids: number[],
+  endDate: string,
+  terminatedBy?: string
+): Promise<{ terminated: MemberWithMaskedBank[]; skippedIds: number[] }> {
+  try {
+    const terminated = await db
+      .update(members)
+      .set({ membershipEndDate: endDate, terminatedBy, updatedAt: new Date() })
+      .where(and(inArray(members.id, ids), isNull(members.membershipEndDate)))
+      .returning()
+
+    const terminatedIds = new Set(terminated.map((m) => m.id))
+    const skippedIds = ids.filter((id) => !terminatedIds.has(id))
+
+    logger.info('Memberships terminated in bulk', { count: terminated.length, skipped: skippedIds.length, endDate })
+    return { terminated: terminated.map(toMaskedMember), skippedIds }
+  } catch (err) {
+    logger.error('Failed to bulk terminate memberships', { err, count: ids.length, endDate })
+    throw new Error('Failed to bulk terminate memberships', { cause: err })
+  }
+}
+
+/**
+ * Hard delete a member (only for data cleanup)
+ */
+export async function deleteMember(id: number): Promise<void> {
+  let client
+  try {
+    const existing = await db.select().from(members).where(eq(members.id, id)).limit(1)
+
+    if (existing.length === 0) {
+      throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Member not found' })
+    }
+
+    const member = existing[0]
+
+    if (member.ldapUid) {
+      client = await getLdapClient()
+      await ldapUserService.deleteLdapUserOnly(client, member.ldapUid)
+    }
+
+    const result = await db.delete(members).where(eq(members.id, id)).returning()
+
+    if (result.length === 0) {
+      throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Member not found' })
+    }
+
+    logger.info('Member deleted', { id, ldapUid: member.ldapUid || null })
+  } catch (err) {
+    logger.error('Failed to delete member', { err, id })
+    if (err instanceof HTTPException) throw err
+    throw new Error('Failed to delete member', { cause: err })
+  } finally {
+    await safeUnbind(client)
+  }
+}
+
+/**
+ * Get active members count
+ */
+export async function getActiveMembersCount(): Promise<number> {
+  try {
+    const result = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(members)
+      .where(isNull(members.membershipEndDate))
+
+    return Number(result[0].count)
+  } catch (err) {
+    logger.error('Failed to get active members count', { err })
+    throw new Error('Failed to get active members count', { cause: err })
+  }
+}
+/**
+ * Generate a unique LDAP username from member name
+ * Format: first letter of firstname + lastname (lowercase)
+ * Examples: ahehl, ahehl1, ahehl2 if collisions exist
+ */
+function generateLdapUid(firstName: string, lastName: string): string {
+  const normalizedFirstName = normalizeSpecialCharacters(firstName)
+  const normalizedLastName = normalizeSpecialCharacters(lastName)
+  const firstLetter = normalizedFirstName.charAt(0).toLowerCase()
+  const lastNameLower = normalizedLastName.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const base = `${firstLetter}${lastNameLower}`.substring(0, 32)
+  return base
+}
+
+/** * Add user to LDAP groups by adding memberUid attribute
+ */
+async function addUserToGroups(client: Client, uid: string, groupDns: string[]): Promise<void> {
+  for (const groupDn of groupDns) {
+    try {
+      const change = new Change({
+        operation: 'add',
+        modification: new Attribute({
+          type: 'memberUid',
+          values: [uid],
+        }),
+      })
+      await client.modify(groupDn, change)
+      logger.info('Added user to group', { uid, groupDn })
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err)
+      // Don't fail user creation if group addition fails
+      logger.warn('Failed to add user to group', { uid, groupDn, error })
+    }
+  }
+}
+
+/** * Create LDAP user for a new member
+ */
+async function createLdapUser(
+  member: MemberIdentity,
+  options: CreateLdapUserOptions = {}
+): Promise<{ uid: string; password: string }> {
+  let client
+  const failSilently = options.failSilently !== false
+  try {
+    // Generate LDAP UID
+    let uid = generateLdapUid(member.firstName, member.lastName)
+    
+    // Get LDAP client
+    client = await getLdapClient()
+
+    // Check if UID already exists
+    const existingUser = await ldapUserService.getLdapUserByUid(client, uid)
+    if (existingUser) {
+      // Try with a suffix
+      let counter = 1
+      while (counter < 100) {
+        const newUid = `${uid}${counter}`
+        const check = await ldapUserService.getLdapUserByUid(client, newUid)
+        if (!check) {
+          uid = newUid
+          break
+        }
+        counter++
+      }
+    }
+
+    // Generate uidNumber based on current date (yyyymmdd format)
+    // If that's taken, increment until finding available number
+    const now = new Date()
+    const year = now.getFullYear()
+    const month = String(now.getMonth() + 1).padStart(2, '0')
+    const day = String(now.getDate()).padStart(2, '0')
+    const baseUidNumber = parseInt(`${year}${month}${day}`, 10)
+    
+    // Get all existing uidNumbers to check for collisions
+    const allUsers = await ldapUserService.searchLdapUsers(client, { limit: 1000 })
+    const existingUidNumbers = new Set(
+      allUsers
+        .map(u => parseInt(u.uidNumber || '0', 10))
+        .filter(n => !isNaN(n))
+    )
+    
+    // Find next available uidNumber by incrementing if needed
+    let newUidNumber = baseUidNumber
+    while (existingUidNumbers.has(newUidNumber)) {
+      newUidNumber++
+    }
+
+    // Generate temporary password
+    const tempPassword = randomPassword()
+
+    // Create user in LDAP
+    const cn = `${member.firstName} ${member.lastName}`
+    const gecos = normalizeSpecialCharacters(cn).replace(/[^A-Za-z0-9 ._-]/g, '')
+    const dn = `uid=${uid},${ldapConfig.peopleOu},${ldapConfig.baseDn}`
+    
+    const userEntry = {
+      cn,
+      uid,
+      givenName: member.firstName,
+      sn: member.lastName,
+      gecos,
+      mail: member.emailUniversity || member.emailPrivate || `${uid}@example.com`,
+      uidNumber: String(newUidNumber),
+      gidNumber: '500', // members group
+      homeDirectory: `/home/users/${uid}`,
+      loginShell: '/bin/false',
+      objectClass: ['inetOrgPerson', 'posixAccount', 'top'],
+      userPassword: ldapUserService.hashPassword(tempPassword),
+    }
+
+    await client.add(dn, userEntry)
+    
+    // Add user to default groups if configured
+    if (ldapConfig.defaultGroups.length > 0) {
+      await addUserToGroups(client, uid, ldapConfig.defaultGroups)
+    }
+    
+    logger.info('LDAP user created', { uid, memberId: member.id, email: member.emailUniversity || member.emailPrivate, groups: ldapConfig.defaultGroups })
+    
+    return { uid, password: tempPassword }
+  } catch (err) {
+    const error = err instanceof Error ? err.message : String(err)
+    logger.warn('Failed to create LDAP user', { err: error, memberId: member.id })
+    if (!failSilently) {
+      throw new Error('Failed to create LDAP user', { cause: err })
+    }
+    // Don't throw - allow member creation even if LDAP fails
+    return { uid: '', password: '' }
+  } finally {
+    await safeUnbind(client)
+  }
+}
+
+/**
+ * Create and link an LDAP user for an existing member
+ */
+export async function createAndLinkLdapUserForMember(memberId: number, operatorUid = 'system'): Promise<{ uid: string; password: string }> {
+  const member = await getMemberById(memberId)
+
+  if (!member) {
+    throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Member not found' })
+  }
+
+  if (member.ldapUid) {
+    throw new Error('Member already has an LDAP user')
+  }
+
+  const result = await createLdapUser(member, { failSilently: false })
+
+  if (!result.uid) {
+    throw new Error('Failed to create LDAP user')
+  }
+
+  await linkLdapUser(memberId, result.uid)
+
+  const { logLdapUserCreated } = useAuditLog()
+  logLdapUserCreated(result.uid, operatorUid)
+
+  return result
+}
+
+/**
+ * Link fields to a member
+ */
+async function linkMemberFields(memberId: number, fieldIds: number[]): Promise<void> {
+  try {
+    if (fieldIds.length === 0) {
+      return
+    }
+
+    // Delete existing links
+    await db.delete(memberFields).where(eq(memberFields.memberId, memberId))
+
+    // Insert new links
+    const links = fieldIds.map(fieldId => ({
+      memberId,
+      fieldId,
+    }))
+
+    await db.insert(memberFields).values(links)
+
+    logger.info('Member fields linked', { memberId, count: fieldIds.length })
+  } catch (err) {
+    logger.error('Failed to link member fields', { err, memberId, fieldIds })
+    throw new Error('Failed to link member fields', { cause: err })
+  }
+}
+
+/**
+ * Link LDAP user to existing member
+ */
+export async function linkLdapUser(memberId: number, ldapUid: string): Promise<MemberWithMaskedBank> {
+  try {
+    const result = await db
+      .update(members)
+      .set({ ldapUid, updatedAt: new Date() })
+      .where(eq(members.id, memberId))
+      .returning()
+
+    if (result.length === 0) {
+      throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Member not found' })
+    }
+
+    logger.info('LDAP user linked to member', { memberId, ldapUid })
+    return toMaskedMember(result[0])
+  } catch (err) {
+    logger.error('Failed to link LDAP user', { err, memberId, ldapUid })
+    if (err instanceof HTTPException) throw err
+    throw new Error('Failed to link LDAP user', { cause: err })
+  }
+}
+
+/**
+ * Unlink LDAP user from member
+ */
+export async function unlinkLdapUser(memberId: number): Promise<MemberWithMaskedBank> {
+  try {
+    const result = await db
+      .update(members)
+      .set({ ldapUid: null, updatedAt: new Date() })
+      .where(eq(members.id, memberId))
+      .returning()
+
+    if (result.length === 0) {
+      throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Member not found' })
+    }
+
+    logger.info('LDAP user unlinked from member', { memberId })
+    return toMaskedMember(result[0])
+  } catch (err) {
+    logger.error('Failed to unlink LDAP user', { err, memberId })
+    if (err instanceof HTTPException) throw err
+    throw new Error('Failed to unlink LDAP user', { cause: err })
+  }
+}

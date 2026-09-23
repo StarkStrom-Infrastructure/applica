@@ -1,0 +1,167 @@
+{
+  "application": {
+    "title": "Mitgliedsantrag",
+    "intro": "Mit diesem Formular beantragst du die Mitgliedschaft bei Musterverein e.V. Nach dem Absenden bekommst du eine E-Mail mit einem Bestätigungslink – erst danach geht dein Antrag bei uns ein.",
+    "steps": {
+      "person": "Person & Kontakt",
+      "studies": "Studium & Interessen",
+      "sepa": "SEPA-Mandat",
+      "declarations": "Erklärungen"
+    },
+    "fields": {
+      "firstName": "Vorname",
+      "lastName": "Nachname",
+      "birthDate": "Geburtsdatum",
+      "faculty": "Fakultät",
+      "facultyOther": "Fakultät (bitte angeben)",
+      "studentId": "Matrikelnummer",
+      "street": "Straße",
+      "houseNumber": "Hausnummer",
+      "postalCode": "Postleitzahl",
+      "city": "Wohnort",
+      "phoneMobile": "Telefon Mobil",
+      "phoneLandline": "Telefon Festnetz (optional)",
+      "emailUniversity": "E-Mail Hochschule (optional)",
+      "emailPrivate": "E-Mail Privat",
+      "course": "Studiengang",
+      "degree": "Abschluss",
+      "semester": "Semester",
+      "interests": "Interessensgebiete (optional)",
+      "emergencyContactName": "Notfallkontakt: Name (optional)",
+      "emergencyContactPhone": "Notfallkontakt: Telefon (optional)",
+      "accountHolder": "Name des Kontoinhabers",
+      "iban": "IBAN",
+      "bic": "BIC",
+      "signedPlace": "Ort"
+    },
+    "faculties": {
+      "mechanical": "Maschinenbau",
+      "electrical": "Elektrotechnik",
+      "computerScience": "Informatik",
+      "business": "Wirtschaft",
+      "design": "Gestaltung",
+      "other": "Sonstiges"
+    },
+    "emergencyHint": "Wer soll z. B. bei einem Unfall verständigt werden?",
+    "sepa": {
+      "title": "SEPA-Lastschriftmandat",
+      "text": "Ich ermächtige den Musterverein e.V., Zahlungen von meinem Konto mittels Lastschrift einzuziehen. Zugleich weise ich mein Kreditinstitut an, die vom Musterverein e.V. auf mein Konto gezogenen Lastschriften einzulösen.",
+      "refundHint": "Hinweis: Ich kann innerhalb von acht Wochen, beginnend mit dem Belastungsdatum, die Erstattung des belasteten Betrages verlangen. Es gelten dabei die mit meinem Kreditinstitut vereinbarten Bedingungen.",
+      "creditorId": "Gläubiger-ID: DE98ZZZ09999999999",
+      "recipient": "Zahlungsempfänger: Musterverein e.V."
+    },
+    "consents": {
+      "statutes": "Ich erkenne die Ziele und die Satzung des Musterverein e.V. an.",
+      "statutesHint": "Die Mitgliedschaft gilt für ein Geschäftsjahr (1. Oktober bis 30. September) und verlängert sich um ein weiteres Geschäftsjahr, sofern nicht fristgerecht gekündigt wird. Ein Austritt ist nur zum Ende eines Geschäftsjahres mit einer Frist von 3 Monaten möglich. Die Mitgliedschaft beginnt nach einer dreimonatigen Probezeit.",
+      "sepa": "Ich erteile das oben stehende SEPA-Lastschriftmandat.",
+      "nda": "Ich verpflichte mich zur Verschwiegenheit.",
+      "ndaHint": "Ich verpflichte mich gegenüber dem Musterverein e.V., über sämtliche mir im Zusammenhang mit meinen Aufgaben zugänglich gemachten Informationen, Konzepte, Geschäftsvorgänge sowie personenbezogenen Daten des Vereins, seiner Sponsoren und seiner Mitglieder unbefristet Stillschweigen zu bewahren.",
+      "privacy": "Ich habe die Datenschutzerklärung zur Kenntnis genommen und bin einverstanden.",
+      "privacyHint": "Der Verein erhebt mit dem Beitritt folgende Daten: Name, Vorname, Geburtsdatum, Matrikelnummer, Fakultät, Hochschul-E-Mail-Adresse, Anschrift, Telefonnummern, private E-Mail-Adresse und Kontodaten. Diese Daten werden im Rahmen der Mitgliedschaft verarbeitet und gespeichert."
+    },
+    "signature": {
+      "label": "Unterschrift",
+      "hint": "Mit Maus, Stift oder Finger unterschreiben",
+      "clear": "Löschen"
+    },
+    "actions": {
+      "back": "Zurück",
+      "next": "Weiter",
+      "submit": "Antrag absenden"
+    },
+    "submitted": {
+      "title": "Fast geschafft",
+      "text": "Wir haben dir eine E-Mail an {email} geschickt. Bitte bestätige darin deine Adresse – erst danach geht dein Antrag bei uns ein.",
+      "spamHint": "Keine E-Mail bekommen? Schau bitte auch im Spam-Ordner nach."
+    },
+    "confirmed": {
+      "okTitle": "Antrag bestätigt",
+      "okText": "Danke! Dein Mitgliedsantrag ist bei uns eingegangen. Wir melden uns, sobald er bearbeitet wurde.",
+      "invalidTitle": "Link ungültig",
+      "invalidText": "Dieser Bestätigungslink ist ungültig, abgelaufen oder wurde bereits verwendet. Stelle deinen Antrag bitte erneut.",
+      "backToForm": "Zum Formular"
+    },
+    "errors": {
+      "required": "Bitte ausfüllen",
+      "consentRequired": "Erforderlich",
+      "signatureRequired": "Bitte unterschreiben",
+      "submitFailed": "Antrag konnte nicht abgesendet werden."
+    },
+    "portal": {
+      "title": "Mitgliedsanträge",
+      "filterStatus": "Status",
+      "status": {
+        "unconfirmed": "Unbestätigt",
+        "pending": "Offen",
+        "accepted": "Angenommen",
+        "rejected": "Abgelehnt"
+      },
+      "columns": {
+        "name": "Name",
+        "email": "E-Mail",
+        "submitted": "Eingegangen",
+        "status": "Status",
+        "actions": "Aktionen"
+      },
+      "empty": "Keine Anträge vorhanden",
+      "actions": {
+        "view": "Antrag ansehen",
+        "pdf": "Als PDF herunterladen",
+        "accept": "Annehmen",
+        "reject": "Ablehnen",
+        "delete": "Antrag löschen",
+        "refresh": "Aktualisieren"
+      },
+      "detail": {
+        "title": "Mitgliedsantrag",
+        "sections": {
+          "person": "Person",
+          "contact": "Kontakt",
+          "studies": "Studium",
+          "emergency": "Notfallkontakt",
+          "sepa": "SEPA-Mandat",
+          "consents": "Erklärungen",
+          "process": "Bearbeitung"
+        },
+        "signature": "Unterschrift",
+        "notGiven": "nicht erteilt",
+        "memberCreated": "Mitglied angelegt: #{id}",
+        "rejectedWith": "Abgelehnt mit Begründung: {reason}",
+        "reviewedBy": "Bearbeitet von {name} am {date}",
+        "unconfirmedHint": "Die E-Mail-Adresse wurde noch nicht bestätigt. Der Antrag kann erst danach angenommen werden.",
+        "labels": {
+          "address": "Anschrift",
+          "emailUniversity": "E-Mail Hochschule",
+          "phoneLandline": "Telefon Festnetz",
+          "emergencyContactName": "Name",
+          "emergencyContactPhone": "Telefon"
+        }
+      },
+      "acceptDialog": {
+        "title": "Antrag annehmen",
+        "message": "Für {name} wird ein Mitglied angelegt – inklusive LDAP-Benutzer und Willkommens-E-Mail.",
+        "startDateLabel": "Mitgliedschaft beginnt am",
+        "startDateHint": "Standard ist heute – wie beim manuellen Anlegen. Laut Satzung folgt eine dreimonatige Probezeit.",
+        "confirm": "Mitglied anlegen"
+      },
+      "rejectDialog": {
+        "title": "Antrag ablehnen",
+        "message": "{name} bekommt eine E-Mail mit der Begründung.",
+        "reasonLabel": "Begründung",
+        "reasonRequired": "Bitte eine Begründung angeben",
+        "confirm": "Ablehnen"
+      },
+      "confirmDelete": {
+        "title": "Antrag löschen",
+        "message": "Antrag von {name} endgültig löschen? Das kann nicht rückgängig gemacht werden."
+      },
+      "notify": {
+        "accepted": "Mitglied {number} angelegt",
+        "rejected": "Antrag abgelehnt",
+        "deleted": "Antrag gelöscht",
+        "actionFailed": "Aktion fehlgeschlagen",
+        "downloadFailed": "PDF konnte nicht geladen werden"
+      }
+    }
+  }
+}

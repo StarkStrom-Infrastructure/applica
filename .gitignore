@@ -1,0 +1,8 @@
+.qodo
+
+# MkDocs build output
+site/
+
+# Documents like the membership application form - they belong in the club's
+# document storage, not in a public repository
+*.pdf

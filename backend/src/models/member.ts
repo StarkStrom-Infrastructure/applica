@@ -1,0 +1,215 @@
+import { z } from 'zod'
+import { createInsertSchema } from 'drizzle-zod'
+import { members } from '../db/schema'
+
+const BaseSchema = createInsertSchema(members)
+
+/**
+ * Validate international phone number format.
+ * Accepts: +49123456789, +44 20 1234 5678, +1 (555) 123-4567
+ */
+const phoneValidator = z.union([
+  z
+    .string()
+    .trim()
+    .refine((value) => /^\+\d[\d\s\-()]+$/.test(value) && value.replace(/\D/g, '').length >= 8, {
+      message: 'Invalid phone format. Use international format like +49 or +44',
+    }),
+  z.null()
+]).optional()
+
+const trimmedNullableString = z.union([z.string().trim(), z.null()]).optional()
+
+// Schema for creating a new member
+export const InsertMember = BaseSchema.pick({
+  membershipNumber: true,
+  firstName: true,
+  lastName: true,
+  birthDate: true,
+  faculty: true,
+  studentId: true,
+  street: true,
+  houseNumber: true,
+  postalCode: true,
+  city: true,
+  phoneLandline: true,
+  phoneMobile: true,
+  emailUniversity: true,
+  emailPrivate: true,
+  membershipType: true,
+  isHonoraryMember: true,
+  membershipStartDate: true,
+  membershipEndDate: true,
+  applicationSignaturePlace: true,
+  applicationSignatureDate: true,
+  accountHolder: true,
+  iban: true,
+  bic: true,
+  ldapUid: true,
+  notes: true,
+  courseId: true,
+  degree: true,
+  semester: true,
+  messaged: true,
+  talkedTo: true,
+  briefedAboutClub: true,
+  briefedAboutSecurity: true,
+  emergencyContactName: true,
+  emergencyContactPhone: true,
+}).extend({
+  membershipNumber: z.union([z.string().trim(), z.null()]).optional(),
+  firstName: z.string().trim().min(1, 'First name required'),
+  lastName: z.string().trim().min(1, 'Last name required'),
+  faculty: trimmedNullableString,
+  studentId: trimmedNullableString,
+  street: trimmedNullableString,
+  houseNumber: trimmedNullableString,
+  postalCode: trimmedNullableString,
+  city: trimmedNullableString,
+  membershipStartDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)'),
+  birthDate: z.union([z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)'), z.null()]).optional(),
+  applicationSignatureDate: z.union([z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)'), z.null()]).optional(),
+  membershipType: z.enum(['regular', 'supporting', 'honorary']).default('regular'),
+  isHonoraryMember: z.boolean().default(false),
+  emailPrivate: z.union([z.string().trim().email('Invalid email'), z.null()]).optional(),
+  emailUniversity: z.union([z.string().trim().email('Invalid email'), z.null()]).optional(),
+  applicationSignaturePlace: trimmedNullableString,
+  accountHolder: trimmedNullableString,
+  // A masked value (DE89****3000) means the form sent back what it was
+  // shown - never write that over a real IBAN
+  iban: z
+    .union([z.string().trim().refine((v) => !v.includes('*'), 'IBAN must not contain *'), z.null()])
+    .optional(),
+  bic: trimmedNullableString,
+  ldapUid: trimmedNullableString,
+  notes: trimmedNullableString,
+  phoneLandline: phoneValidator,
+  phoneMobile: phoneValidator,
+  emergencyContactName: trimmedNullableString,
+  emergencyContactPhone: phoneValidator,
+  courseId: z.number().int().positive().optional(),
+  degree: z.union([z.string().trim().max(50), z.null()]).optional(),
+  semester: z.number().int().optional(),
+  messaged: z.boolean().default(false).optional(),
+  talkedTo: z.boolean().default(false).optional(),
+  briefedAboutClub: z.boolean().default(false).optional(),
+  briefedAboutSecurity: z.boolean().default(false).optional(),
+  // Additional field for client-side data, not stored directly in members table
+  fields: z.array(z.number().int().positive()).optional(),
+})
+
+// Schema for updating a member
+export const UpdateMember = BaseSchema.partial().pick({
+  membershipNumber: true,
+  firstName: true,
+  lastName: true,
+  birthDate: true,
+  faculty: true,
+  studentId: true,
+  street: true,
+  houseNumber: true,
+  postalCode: true,
+  city: true,
+  phoneLandline: true,
+  phoneMobile: true,
+  emailUniversity: true,
+  emailPrivate: true,
+  membershipType: true,
+  isHonoraryMember: true,
+  payment: true,
+  membershipStartDate: true,
+  membershipEndDate: true,
+  applicationSignaturePlace: true,
+  applicationSignatureDate: true,
+  accountHolder: true,
+  iban: true,
+  bic: true,
+  ldapUid: true,
+  notes: true,
+  courseId: true,
+  degree: true,
+  semester: true,
+  messaged: true,
+  talkedTo: true,
+  briefedAboutClub: true,
+  briefedAboutSecurity: true,
+  emergencyContactName: true,
+  emergencyContactPhone: true,
+}).extend({
+  membershipNumber: z.string().trim().min(1, 'Membership number required').optional(),
+  firstName: z.string().trim().min(1, 'First name required').optional(),
+  lastName: z.string().trim().min(1, 'Last name required').optional(),
+  faculty: trimmedNullableString,
+  studentId: trimmedNullableString,
+  street: trimmedNullableString,
+  houseNumber: trimmedNullableString,
+  postalCode: trimmedNullableString,
+  city: trimmedNullableString,
+  membershipStartDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)').optional(),
+  membershipEndDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)').optional().nullable(),
+  birthDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)').optional().nullable(),
+  applicationSignatureDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)').optional().nullable(),
+  membershipType: z.enum(['regular', 'supporting', 'honorary']).optional(),
+  emailPrivate: z.union([z.string().trim().email('Invalid email'), z.null()]).optional(),
+  emailUniversity: z.union([z.string().trim().email('Invalid email'), z.null()]).optional(),
+  applicationSignaturePlace: trimmedNullableString,
+  accountHolder: trimmedNullableString,
+  iban: z
+    .union([z.string().trim().refine((v) => !v.includes('*'), 'IBAN must not contain *'), z.null()])
+    .optional(),
+  bic: trimmedNullableString,
+  ldapUid: trimmedNullableString,
+  notes: trimmedNullableString,
+  phoneLandline: phoneValidator,
+  phoneMobile: phoneValidator,
+  emergencyContactName: trimmedNullableString,
+  emergencyContactPhone: phoneValidator,
+  courseId: z.number().int().positive().optional(),
+  degree: z.union([z.string().trim().max(50), z.null()]).optional(),
+  semester: z.number().int().optional(),
+  messaged: z.boolean().optional(),
+  talkedTo: z.boolean().optional(),
+  briefedAboutClub: z.boolean().optional(),
+  briefedAboutSecurity: z.boolean().optional(),
+})
+
+// Schema for filtering members
+export const MemberFilter = z.object({
+  search: z.string().optional(),
+  membershipType: z.enum(['regular', 'supporting', 'honorary']).optional(),
+  isActive: z.union([
+    z.boolean(),
+    z.string().transform(val => val === 'true')
+  ]).optional(), // membershipEndDate IS NULL
+  isHonoraryMember: z.union([
+    z.boolean(),
+    z.string().transform(val => val === 'true')
+  ]).optional(),
+  limit: z.coerce.number().int().positive().max(5000).default(50).optional(),
+})
+
+export const DeleteMember = z.object({
+  id: z.coerce.number().int().positive(),
+})
+
+export type RawMember = typeof members.$inferSelect
+export type InsertMemberType = z.infer<typeof InsertMember>
+export type UpdateMemberType = z.infer<typeof UpdateMember>
+export type MemberFilterType = z.infer<typeof MemberFilter>
+
+// Relaxed schema for CSV imports - no strict validation
+export const InsertMemberImport = InsertMember.extend({
+  // Allow any email format in CSV imports
+  emailPrivate: z.string().optional().nullable(),
+  emailUniversity: z.string().optional().nullable(),
+  // Allow flexible phone formats in CSV imports
+  phoneLandline: z.string().optional().nullable(),
+  phoneMobile: z.string().optional().nullable(),
+  // Allow flexible date formats in CSV imports (will be parsed separately)
+  birthDate: z.string().optional().nullable(),
+  applicationSignatureDate: z.string().optional().nullable(),
+  membershipStartDate: z.string().optional(),
+  membershipEndDate: z.string().optional().nullable(),
+})
+
+export type InsertMemberImportType = z.infer<typeof InsertMemberImport>

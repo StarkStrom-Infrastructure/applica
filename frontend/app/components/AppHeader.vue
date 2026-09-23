@@ -1,6 +1,14 @@
 <script setup lang="ts">
+// Explicit import needed here: Nuxt's utils/ auto-import resolves these as
+// plain JS bindings (fine for the `:icon="IconXxx"` prop pattern used
+// elsewhere), but using them as template tags (<IconMoon />) requires the
+// SFC compiler to see them as local imports to resolve them as components.
+import { IconMoon, IconSunny } from '~/utils/icons'
+
 const userStore = useUserStore()
-const menu = useTemplateRef('menu')
+const route = useRoute()
+const colorMode = useColorMode()
+const { t, locale, setLocale } = useI18n()
 
 const initials = computed(
   () =>
@@ -10,36 +18,122 @@ const initials = computed(
       .join('') ?? ''
 )
 
-const menuItems = ref([
-  {
-    label: 'Logout',
-    icon: 'pi pi-sign-out',
-    command: (): void => {
-      userStore.logout()
-      navigateTo('/login')
-    },
-  },
+const isDark = computed(() => colorMode.value === 'dark')
+
+const applicationsStore = useMembershipApplicationsStore()
+
+const navItems = computed(() => [
+  { path: '/members', label: t('header.nav.members') },
+  { path: '/membership-applications', label: t('header.nav.applications'), badge: applicationsStore.pendingCount },
+  { path: '/ldap-users', label: t('header.nav.ldap') },
 ])
 
-function onMenuClick(event: Event): void {
-  menu.value?.toggle(event)
+// The badge shows how many applications are waiting; refreshed when the
+// header mounts, i.e. on every full page load
+onMounted(() => {
+  if (userStore.isLoggedIn) {
+    applicationsStore.fetchPendingCount()
+  }
+})
+
+function toggleColorMode(): void {
+  colorMode.preference = isDark.value ? 'light' : 'dark'
+}
+
+function toggleLocale(): void {
+  setLocale(locale.value === 'de' ? 'en' : 'de')
+}
+
+function onMenuCommand(command: 'about' | 'logout'): void {
+  if (command === 'logout') {
+    userStore.logout()
+    navigateTo('/login')
+  } else {
+    navigateTo('/about')
+  }
 }
 </script>
 <template>
-  <Toolbar>
-    <template #start>
-      <span>Applica</span>
-    </template>
-    <template #end>
-      <Avatar
-        class="cursor-pointer"
-        type="button"
-        :label="initials"
-        aria-haspopup="true"
-        aria-controls="overlay_menu"
-        @click="onMenuClick"
-      />
-      <Menu ref="menu" :model="menuItems" popup />
-    </template>
-  </Toolbar>
+  <div class="flex items-center justify-between px-4 py-3 text-white app-header-gradient">
+    <div class="flex items-center gap-6">
+      <span class="flex items-center gap-2 font-bold text-lg tracking-tight">
+        <i class="i-mdi-account-group-outline text-2xl text-brand" />
+        Applica
+      </span>
+      <div class="hidden md:flex gap-2">
+        <button
+          v-for="item in navItems"
+          :key="item.path"
+          type="button"
+          class="px-3 py-1.5 rounded-md text-sm font-medium transition-colors cursor-pointer border-none outline-none"
+          :class="route.path === item.path
+            ? 'bg-brand text-brand-text'
+            : 'bg-transparent text-white/85 hover:bg-white/15 hover:text-white'"
+          @click="navigateTo(item.path)"
+        >
+          {{ item.label }}
+          <span
+            v-if="item.badge"
+            class="ml-1 px-1.5 rounded-full bg-brand text-brand-text text-xs font-bold"
+          >{{ item.badge }}</span>
+        </button>
+      </div>
+    </div>
+    <div class="flex items-center gap-1">
+      <el-tooltip :content="t('header.locale.toggle')">
+        <button
+          type="button"
+          :aria-label="t('header.locale.toggle')"
+          class="h-9 px-2 rounded-full flex items-center justify-center text-white/90 hover:bg-white/15 transition-colors cursor-pointer border-none outline-none bg-transparent text-sm font-semibold"
+          @click="toggleLocale"
+        >
+          {{ locale.toUpperCase() }}
+        </button>
+      </el-tooltip>
+      <el-tooltip :content="isDark ? t('header.colorMode.toLight') : t('header.colorMode.toDark')">
+        <button
+          type="button"
+          :aria-label="t('header.colorMode.toggle')"
+          class="w-9 h-9 rounded-full flex items-center justify-center text-white/90 hover:bg-white/15 transition-colors cursor-pointer border-none outline-none bg-transparent"
+          @click="toggleColorMode"
+        >
+          <!-- ClientOnly: colorMode.value is deliberately left unresolved
+               (unknown: true) during SSR - the real preference (cookie or
+               system) is only known once the client plugin runs, so reading
+               isDark for SSR output would always mismatch on hydration. -->
+          <ClientOnly>
+            <IconSunny v-if="isDark" class="w-5 h-5" />
+            <IconMoon v-else class="w-5 h-5" />
+            <template #fallback>
+              <span class="w-5 h-5 block" />
+            </template>
+          </ClientOnly>
+        </button>
+      </el-tooltip>
+      <el-dropdown trigger="click" class="ml-2" @command="onMenuCommand">
+        <el-avatar class="cursor-pointer !bg-brand !text-brand-text font-semibold" :size="36">
+          {{ initials }}
+        </el-avatar>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item command="about" :icon="IconInfoCircle">
+              {{ t('header.menu.about') }}
+            </el-dropdown-item>
+            <el-dropdown-item command="logout" :icon="IconSignOut">
+              {{ t('header.menu.logout') }}
+            </el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
+    </div>
+  </div>
 </template>
+
+<style scoped>
+/* Dark bar with a brand-orange accent: white text on the orange itself
+   would only reach 2.9:1 (WCAG AA needs 4.5:1) */
+.app-header-gradient {
+  background: var(--app-header-bg);
+  border-bottom: 3px solid var(--app-brand);
+}
+</style>

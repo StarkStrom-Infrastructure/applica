@@ -1,0 +1,28 @@
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: monthly }
+
+  - package-ecosystem: bun
+    directory: /backend
+    schedule: { interval: monthly }
+
+  - package-ecosystem: bun
+    directory: /frontend
+    schedule: { interval: monthly }
+    ignore:
+      # unocss >= 66.10 breaks the Docker build (bun runtime) - see docs/7-todo.md
+      - dependency-name: "unocss"
+        versions: [">=66.10.0"]
+      - dependency-name: "@unocss/*"
+        versions: [">=66.10.0"]
+
+  - package-ecosystem: pip
+    directory: /
+    schedule: { interval: monthly }

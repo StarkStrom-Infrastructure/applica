@@ -1,0 +1,127 @@
+export type Member = {
+  id: number
+  membershipNumber: string | null
+  firstName: string
+  lastName: string
+  birthDate: string | null
+  faculty: string | null
+  studentId: string | null
+  street: string | null
+  houseNumber: string | null
+  postalCode: string | null
+  city: string | null
+  phoneLandline: string | null
+  phoneMobile: string | null
+  emergencyContactName?: string | null
+  emergencyContactPhone?: string | null
+  emailUniversity: string | null
+  emailPrivate: string | null
+  membershipType: 'regular' | 'supporting' | 'honorary'
+  isHonoraryMember: boolean
+  membershipStartDate: string
+  membershipEndDate: string | null
+  applicationSignaturePlace: string | null
+  applicationSignatureDate: string | null
+  accountHolder: string | null
+  /** Only masked: the real IBAN is only handed out by /members/bank-details */
+  ibanMasked: string | null
+  bic: string | null
+  ldapUid: string | null
+  payment: boolean
+  notes: string | null
+  courseId: number | null
+  degree: string | null
+  semester: number | null
+  messaged: boolean
+  talkedTo: boolean
+  briefedAboutClub: boolean
+  briefedAboutSecurity: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export type MemberCreate = {
+  membershipNumber?: string | null
+  firstName: string
+  lastName: string
+  birthDate?: string | null
+  faculty?: string | null
+  studentId?: string | null
+  street?: string | null
+  houseNumber?: string | null
+  postalCode?: string | null
+  city?: string | null
+  phoneLandline?: string | null
+  phoneMobile?: string | null
+  emailUniversity?: string | null
+  emailPrivate?: string | null
+  membershipType: 'regular' | 'supporting' | 'honorary'
+  isHonoraryMember?: boolean
+  membershipStartDate: string
+  membershipEndDate?: string | null
+  applicationSignaturePlace?: string | null
+  applicationSignatureDate?: string | null
+  accountHolder?: string | null
+  iban?: string | null
+  bic?: string | null
+  ldapUid?: string | null
+  payment?: boolean
+  notes?: string | null
+  courseId?: number
+  degree?: string | null
+  semester?: number
+  messaged?: boolean
+  talkedTo?: boolean
+  briefedAboutClub?: boolean
+  briefedAboutSecurity?: boolean
+  fields?: number[]
+}
+
+export type MemberUpdate = {
+  membershipNumber?: string | null
+  firstName?: string
+  lastName?: string
+  birthDate?: string | null
+  faculty?: string | null
+  studentId?: string | null
+  street?: string | null
+  houseNumber?: string | null
+  postalCode?: string | null
+  city?: string | null
+  phoneLandline?: string | null
+  phoneMobile?: string | null
+  emailUniversity?: string | null
+  emailPrivate?: string | null
+  membershipType?: 'regular' | 'supporting' | 'honorary'
+  isHonoraryMember?: boolean
+  membershipStartDate?: string
+  membershipEndDate?: string | null
+  applicationSignaturePlace?: string | null
+  applicationSignatureDate?: string | null
+  accountHolder?: string | null
+  iban?: string | null
+  bic?: string | null
+  ldapUid?: string | null
+  payment?: boolean
+  notes?: string | null
+  courseId?: number
+  degree?: string | null
+  semester?: number
+  messaged?: boolean
+  talkedTo?: boolean
+  briefedAboutClub?: boolean
+  briefedAboutSecurity?: boolean
+  fields?: number[]
+}
+
+export type MemberFilter = {
+  search?: string
+  membershipType?: 'regular' | 'supporting' | 'honorary'
+  isActive?: boolean
+  isHonoraryMember?: boolean
+  limit?: number
+}
+
+export type MemberStats = {
+  activeMembers: number
+}

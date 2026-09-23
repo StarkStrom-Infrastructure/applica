@@ -1,0 +1,161 @@
+services:
+  frontend:
+    build:
+      context: ./frontend
+    container_name: applica-frontend-test
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
+    environment:
+      - NUXT_PUBLIC_API_BASE_URL=http://localhost:8080/api
+      # SSR requests run inside the container, where localhost isn't the backend
+      - NUXT_API_BASE_URL=http://backend:8080/api
+      # Imprint and privacy policy are required on the public application form
+      - NUXT_PUBLIC_IMPRINT_URL=https://example.org/impressum
+      - NUXT_PUBLIC_PRIVACY_URL=https://example.org/datenschutz
+    networks:
+      - applica-test
+
+  backend:
+    build:
+      context: ./backend
+    container_name: applica-backend-test
+    ports:
+      - "8080:8080"
+    environment:
+      - DATABASE_URL=postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
+      - LDAP_URL=${LDAP_URL:-ldap://your-ldap-server:389}
+      - LDAP_BASE_DN=${LDAP_BASE_DN:-dc=example,dc=com}
+      - LDAP_ADMIN_PASSWORD=${LDAP_ADMIN_PASSWORD:-admin123}
+      - LDAP_LEADER_DN=${LDAP_LEADER_DN:-cn=leaders,ou=groups,dc=example,dc=com}
+      - FRONTEND_ORIGIN=http://localhost:3000
+      - JWT_SECRET=${JWT_SECRET:-dev-secret-change-in-production}
+      - DATA_ENCRYPTION_KEY=${DATA_ENCRYPTION_KEY}
+      - PUBLIC_API_BASE_URL=http://localhost:8080/api
+      # SSO login against the mock provider (see the oidc service)
+      - AUTH_MODE=${AUTH_MODE:-both}
+      - OIDC_ISSUER=${OIDC_ISSUER:-http://oidc.local:8090/applica}
+      - OIDC_CLIENT_ID=${OIDC_CLIENT_ID:-applica-portal}
+      - OIDC_CLIENT_SECRET=${OIDC_CLIENT_SECRET:-test-secret}
+      - OIDC_REDIRECT_URI=${OIDC_REDIRECT_URI:-http://localhost:8080/api/auth/oidc/callback}
+      # The mock provider only speaks http - never set this against a real one
+      - OIDC_ALLOW_INSECURE=true
+      - SMTP_HOST=${SMTP_HOST:-localhost}
+      - SMTP_PORT=${SMTP_PORT:-1025}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASS=${SMTP_PASS:-}
+      - SMTP_FROM_NAME=${SMTP_FROM_NAME:-Applica Test}
+      - SMTP_FROM_EMAIL=${SMTP_FROM_EMAIL:-test@localhost}
+      - SMTP_REPLY_TO=${SMTP_REPLY_TO:-test@localhost}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      openldap:
+        condition: service_started
+    # The mock provider derives its issuer from the host name, so the backend
+    # and the browser have to reach it under the same one (the browser maps
+    # oidc.local to 127.0.0.1, see docs/3-test-stack.md)
+    extra_hosts:
+      - "oidc.local:host-gateway"
+    networks:
+      - applica-test
+
+  postgres:
+    image: postgres:17
+    container_name: applica-postgres-test
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: testpass
+      POSTGRES_DB: applica_test
+    volumes:
+      - postgres_test_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - applica-test
+
+  # Local LDAP server for testing (osixia/openldap v2 - listens on 3890/6360
+  # inside the container). Bootstrap (organization, admin, bootstrap.ldif)
+  # only runs when the volumes are empty: after changing bootstrap.ldif run
+  # `docker compose -f docker-compose.test.yml down -v`.
+  openldap:
+    image: osixia/openldap:2.6.10-alpha
+    container_name: applica-ldap-test
+    hostname: ldap.example.com
+    ports:
+      - "389:3890"
+      - "636:6360"
+    environment:
+      OPENLDAP_BOOTSTRAP_ORGANIZATION: "Test Organization"
+      OPENLDAP_BOOTSTRAP_SUFFIX: "dc=example,dc=com"
+      # nis instead of the default rfc2307bis: bootstrap.ldif (and the
+      # production directory) use structural posixGroup entries with memberUid
+      OPENLDAP_BOOTSTRAP_SCHEMAS: "core.ldif cosine.ldif inetorgperson.ldif nis.ldif"
+      # Password "admin123" (cn=admin,dc=example,dc=com). SSHA instead of the
+      # default ARGON2: the image expands `$...` in env values, which mangles
+      # ARGON2 hashes
+      OPENLDAP_BOOTSTRAP_DATA_ROOT_PASSWORD_HASHED: "{SSHA}Iha1yCr8v27TqHHiKbzOi9P3CaVmaXhlZHNhbHQ="
+    volumes:
+      - ldap_v2_config:/etc/openldap/slapd.d
+      - ldap_v2_data:/var/lib/openldap/openldap-data
+      - ./bootstrap.ldif:/container/services/openldap-bootstrap/assets/ldif/data/custom/10-bootstrap.ldif:ro
+    networks:
+      - applica-test
+
+  # Optional: LDAP Admin UI (login: cn=admin,dc=example,dc=com / admin123)
+  phpldapadmin:
+    image: phpldapadmin/phpldapadmin:2.3.11
+    container_name: applica-ldapadmin-test
+    ports:
+      - "8081:8080"
+    environment:
+      APP_KEY: "base64:M/9WCj1I8QBUQ2ZuLKRODRmk3lqmMnAmQNQQUlfmftc="
+      APP_URL: "http://localhost:8081"
+      LDAP_HOST: openldap
+      LDAP_PORT: "3890"
+      LDAP_BASE_DN: "dc=example,dc=com"
+    depends_on:
+      - openldap
+    networks:
+      - applica-test
+
+  # OIDC provider for testing the SSO login (stands in for Authentik).
+  # Sign in with any username; "jdoe" is the field leader of bootstrap.ldif.
+  oidc:
+    image: ghcr.io/navikt/mock-oauth2-server:2.1.10
+    container_name: applica-oidc-test
+    ports:
+      - "8090:8090"
+    environment:
+      SERVER_PORT: 8090
+      # The issuer has to be reachable under the same address for the browser
+      # and for the backend, so both agree on it
+      # Any issuer path works; the backend uses /applica (see OIDC_ISSUER)
+      JSON_CONFIG: '{"interactiveLogin": true}'
+    networks:
+      - applica-test
+
+  # Optional: Mailcatcher for testing emails
+  mailcatcher:
+    image: schickling/mailcatcher
+    container_name: applica-mail-test
+    ports:
+      - "1080:1080"  # Web UI
+      - "1025:1025"  # SMTP
+    networks:
+      - applica-test
+
+volumes:
+  postgres_test_data:
+  ldap_v2_data:
+  ldap_v2_config:
+
+networks:
+  applica-test:
+    driver: bridge

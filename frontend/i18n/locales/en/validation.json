@@ -1,0 +1,21 @@
+{
+  "validation": {
+    "required": "{field} is required",
+    "invalidFormat": "{field} has an invalid format",
+    "iban": {
+      "required": "IBAN required",
+      "countryUnsupported": "Country not supported",
+      "lengthInvalid": "IBAN length is invalid",
+      "patternInvalid": "IBAN format is invalid",
+      "invalid": "IBAN is invalid"
+    },
+    "email": {
+      "required": "Email required",
+      "invalidFormat": "Invalid email format"
+    },
+    "phone": {
+      "required": "Phone number required",
+      "invalidFormat": "Invalid format. Use +49 with digits, spaces, or hyphens"
+    }
+  }
+}

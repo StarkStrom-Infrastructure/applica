@@ -1,0 +1,21 @@
+{
+  "validation": {
+    "required": "{field} ist erforderlich",
+    "invalidFormat": "{field} hat ein ungültiges Format",
+    "iban": {
+      "required": "IBAN erforderlich",
+      "countryUnsupported": "Land wird nicht unterstützt",
+      "lengthInvalid": "IBAN-Länge ist ungültig",
+      "patternInvalid": "IBAN-Format ist ungültig",
+      "invalid": "IBAN ist ungültig"
+    },
+    "email": {
+      "required": "E-Mail erforderlich",
+      "invalidFormat": "Ungültiges E-Mail-Format"
+    },
+    "phone": {
+      "required": "Telefonnummer erforderlich",
+      "invalidFormat": "Ungültiges Format. Verwende +49 mit Ziffern, Leerzeichen oder Bindestrichen"
+    }
+  }
+}

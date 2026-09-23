@@ -1,0 +1,47 @@
+{
+  "heading": "Membership application",
+  "sections": {
+    "person": "Personal data",
+    "contact": "Contact",
+    "studies": "Studies",
+    "emergency": "Emergency contact",
+    "sepa": "SEPA direct debit mandate",
+    "declarations": "Declarations"
+  },
+  "labels": {
+    "firstName": "First name",
+    "lastName": "Last name",
+    "birthDate": "Date of birth",
+    "faculty": "Faculty",
+    "studentId": "Student ID",
+    "address": "Address",
+    "phoneMobile": "Mobile phone",
+    "phoneLandline": "Landline",
+    "emailUniversity": "University email",
+    "emailPrivate": "Private email",
+    "course": "Course of study",
+    "degree": "Degree",
+    "semester": "Semester",
+    "interests": "Fields of interest",
+    "emergencyContact": "Emergency contact",
+    "accountHolder": "Account holder",
+    "iban": "IBAN",
+    "bic": "BIC",
+    "creditorId": "Creditor ID",
+    "recipient": "Payee",
+    "signature": "Signature",
+    "signedPlaceDate": "Place, date",
+    "submittedAt": "Received",
+    "confirmedAt": "Email confirmed"
+  },
+  "consents": {
+    "statutes": "Statutes and goals accepted",
+    "sepa": "SEPA direct debit mandate granted",
+    "nda": "Confidentiality assured",
+    "privacy": "Privacy declaration acknowledged"
+  },
+  "creditorIdValue": "DE98ZZZ09999999999",
+  "recipientValue": "Musterverein e.V.",
+  "footer": "Submitted online through the member portal. The signature was captured digitally.",
+  "dateLocale": "en-GB"
+}

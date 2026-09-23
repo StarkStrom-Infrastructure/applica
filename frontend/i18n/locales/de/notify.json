@@ -1,0 +1,7 @@
+{
+  "notify": {
+    "api": {
+      "genericError": "Ein Fehler ist aufgetreten: {status}"
+    }
+  }
+}
