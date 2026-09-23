@@ -156,8 +156,11 @@
       "errors": {
         "vwZweckRequired": "Verwendungszweck ist erforderlich",
         "betragInvalid": "Betrag muss größer als 0 sein",
-        "cutoffRequired": "Folgelastschrift-Stichtag ist erforderlich"
-      }
+        "cutoffRequired": "Folgelastschrift-Stichtag ist erforderlich",
+        "cutoffInvalid": "Ungültiges Datum für den Folgelastschrift-Stichtag (Format TT.MM.JJJJ)",
+        "terminatedInvalid": "Ungültiges Datum für den Kündigungs-Stichtag (Format TT.MM.JJJJ)"
+      },
+      "invalidIbans": "Nicht exportiert: 1 Mitglied mit unbrauchbarer IBAN | Nicht exportiert: {count} Mitglieder mit unbrauchbarer IBAN"
     },
     "linkLdapDialog": {
       "title": "LDAP-Benutzer verknüpfen",

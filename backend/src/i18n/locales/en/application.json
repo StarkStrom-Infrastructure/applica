@@ -13,5 +13,11 @@
     "subject": "Your membership application",
     "text": "\n    Hello {firstName},\n\n    thank you for your interest in Musterverein e.V. Unfortunately we\n    cannot accept your membership application.\n\n    Reason: {reason}\n\n    If you have any questions, just reply to this email.\n\n    Best regards\n    Your Musterverein e.V.\n  ",
     "html": "<p>Hello {safeFirstName},</p>\n  <p>thank you for your interest in Musterverein e.V. Unfortunately we cannot accept your membership application.</p>\n  <p><strong>Reason:</strong> {safeReason}</p>\n  <p>If you have any questions, just reply to this email.</p>\n  <p>Best regards,<br/>Your Musterverein e.V.</p>"
+  },
+  "receipt": {
+    "subject": "Your membership application has been accepted",
+    "filename": "membership-application.pdf",
+    "text": "\n    Hello {firstName},\n\n    the board has accepted your membership application - welcome to\n    Musterverein e.V.\n\n    Attached you'll find your application as a PDF, including the\n    declarations you gave and the SEPA direct debit mandate. Please keep it.\n\n    Best regards\n    Your Musterverein e.V.\n  ",
+    "html": "<p>Hello {safeFirstName},</p>\n  <p>the board has accepted your membership application - welcome to Musterverein e.V.</p>\n  <p>Attached you'll find your application as a PDF, including the declarations you gave and the SEPA direct debit mandate. Please keep it.</p>\n  <p>Best regards,<br/>Your Musterverein e.V.</p>"
   }
 }

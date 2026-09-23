@@ -18,6 +18,11 @@ const transporter = nodemailer.createTransport({
     auth: process.env['SMTP_USER']
         ? { user: process.env['SMTP_USER'], pass: getEnv('SMTP_PASS') }
         : undefined,
+    // An unreachable mail server must fail quickly instead of holding a
+    // request open for minutes (nodemailer defaults to 2 minutes)
+    connectionTimeout: Number(process.env['SMTP_TIMEOUT_MS']) || 10_000,
+    greetingTimeout: Number(process.env['SMTP_TIMEOUT_MS']) || 10_000,
+    socketTimeout: Number(process.env['SMTP_TIMEOUT_MS']) || 20_000,
 });
 
 /**
@@ -99,12 +104,73 @@ const frontendBaseUrl = (): string =>
 const apiBaseUrl = (): string =>
     (process.env['PUBLIC_API_BASE_URL'] || 'http://localhost:8080/api').trim().replace(/\/$/, '');
 
+/**
+ * What nodemailer puts on its errors, and what actually helps when mail
+ * doesn't go out: which server was tried, how far it got, and what the
+ * server said. The password is never part of this.
+ */
+const describeMailError = (error: unknown): Record<string, unknown> => {
+    const err = error as {
+        message?: string
+        code?: string
+        errno?: number
+        syscall?: string
+        address?: string
+        port?: number
+        command?: string
+        responseCode?: number
+        response?: string
+    } | null
+
+    return {
+        err: String(error),
+        message: err?.message,
+        // ETIMEDOUT/ECONNREFUSED = never reached it, EAUTH = credentials,
+        // EENVELOPE = sender or recipient rejected
+        code: err?.code,
+        errno: err?.errno,
+        syscall: err?.syscall,
+        // what the SMTP dialogue was doing when it failed (CONN, EHLO, AUTH, ...)
+        command: err?.command,
+        responseCode: err?.responseCode,
+        serverResponse: err?.response,
+        smtp: {
+            host: process.env['SMTP_HOST'],
+            port: process.env['SMTP_PORT'],
+            secure: process.env['SMTP_PORT'] === '465',
+            startedFrom: err?.address ? `${err.address}:${err.port ?? ''}` : undefined,
+            withLogin: Boolean(process.env['SMTP_USER']),
+        },
+    };
+};
+
+/**
+ * Checks at startup whether the mail server can be reached at all, so a
+ * wrong host or blocked port shows up in the log right away instead of on
+ * the first membership application.
+ */
+export const verifyMailServer = async (): Promise<void> => {
+    try {
+        await transporter.verify();
+        logger.info('SMTP server reachable', {
+            host: process.env['SMTP_HOST'],
+            port: process.env['SMTP_PORT'],
+            withLogin: Boolean(process.env['SMTP_USER']),
+        });
+    } catch (error) {
+        logger.error('SMTP server not reachable - mails will fail', describeMailError(error));
+    }
+};
+
+type Attachment = { filename: string; content: Buffer; contentType: string };
+
 const sendMail = async (
     to: string,
     subject: string,
     text: string,
     html: string,
-    context: Record<string, unknown>
+    context: Record<string, unknown>,
+    attachments?: Attachment[]
 ): Promise<SentMessageInfo> => {
     try {
         const info = await transporter.sendMail({
@@ -117,12 +183,13 @@ const sendMail = async (
                 'X-Mailer': 'nodemailer',
                 'Reply-To': getEnv('SMTP_REPLY_TO'),
             },
+            ...(attachments ? { attachments } : {}),
         });
 
         logger.info('Email sent successfully', { to, ...context });
         return info;
     } catch (error) {
-        logger.error('Error sending email', { err: String(error), to, ...context });
+        logger.error('Error sending email', { to, ...context, ...describeMailError(error) });
         throw new Error('Email send failed', { cause: error });
     }
 };
@@ -207,6 +274,33 @@ export const sendApplicationRejectedEmail = async (
         interpolate(copy.text, params),
         interpolate(copy.html, params),
         { kind: 'application-rejected', applicationId: application.id }
+    );
+};
+
+/**
+ * The applicant's own copy, sent once the board has accepted: the signed
+ * application as a PDF, including the SEPA mandate. Sending it only then
+ * keeps personal data away from an address that was never confirmed, and
+ * the applicant receives the version that actually counts.
+ */
+export const sendApplicationReceiptEmail = async (
+    application: { id: number; firstName: string; emailPrivate: string },
+    pdf: Uint8Array,
+    locale: SupportedLocale = 'de'
+): Promise<SentMessageInfo> => {
+    const copy = APPLICATION_COPY[locale].receipt;
+    const params = {
+        firstName: application.firstName,
+        safeFirstName: escapeHtml(application.firstName),
+    };
+
+    return sendMail(
+        application.emailPrivate,
+        copy.subject,
+        interpolate(copy.text, params),
+        interpolate(copy.html, params),
+        { kind: 'application-receipt', applicationId: application.id },
+        [{ filename: copy.filename, content: Buffer.from(pdf), contentType: 'application/pdf' }]
     );
 };
 

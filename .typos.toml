@@ -19,3 +19,6 @@ Ue = "Ue"
 Adresse = "Adresse"
 Interaktive = "Interaktive"
 Technik = "Technik"
+# Paeth: the PNG row filter, named after Alan W. Paeth (backend/src/common/pngInk.ts)
+paeth = "paeth"
+Paeth = "Paeth"

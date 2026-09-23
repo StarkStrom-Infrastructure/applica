@@ -36,6 +36,49 @@ from the `.env` file next to `docker-compose.yml` - start from
 | `APPLICATION_UNCONFIRMED_DAYS` | `14` | After how many days an application whose email was never confirmed is deleted |
 | `APPLICATION_REJECTED_DAYS` | `180` | After how many days a rejected application is deleted |
 
+### Behind a reverse proxy
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `TRUST_PROXY` | `false` | Read the client address from `X-Forwarded-For` instead of the socket |
+
+Every per-IP limit (60 requests a minute overall, 10 login attempts a minute,
+5 applications an hour) is keyed on the client address. `X-Forwarded-For` is
+an ordinary request header that anyone can set, so it is **ignored** unless
+this is on - otherwise those limits could be walked around by sending a
+different value with every request.
+
+Switch it on when the backend sits behind exactly one reverse proxy that sets
+the header itself; the last entry of the chain is then used, because that is
+the one the proxy appended. Leave it off when the backend is reached
+directly.
+
+### Captcha on the application form
+
+The public form is protected by a honeypot field and a rate limit of five
+submissions per IP per hour. A captcha comes on top of that and is off by
+default.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `CAPTCHA_PROVIDER` | `none` | `none`, `altcha` or `turnstile` |
+| `CAPTCHA_HMAC_KEY` | `DATA_ENCRYPTION_KEY` | Signs Altcha challenges. Any secret will do; it needs no backup, an old one only invalidates challenges that are in flight. |
+| `CAPTCHA_ALTCHA_COST` | `2000` | How much work the browser does. About 1-2 seconds on a laptop; raise it to make mass submissions dearer, at the cost of slow phones. |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | required for Turnstile | From the Cloudflare dashboard |
+
+**`altcha`** runs entirely on our own servers: the browser solves a small
+proof-of-work puzzle, nothing is loaded from a third party and no data about
+the visitor leaves the club. It needs no entry in the privacy declaration and
+no consent. It stops scripted mass submissions; it does not stop someone
+paying people to fill in forms.
+
+**`turnstile`** is Cloudflare's and harder to defeat, but the browser loads a
+script from Cloudflare and Cloudflare sees the visitor's IP address. Put that
+in the privacy declaration before switching it on.
+
+A provider without its keys stops the backend at startup, rather than showing
+a form nobody can submit.
+
 ### Login
 
 | Variable | Default | Description |

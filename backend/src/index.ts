@@ -16,8 +16,10 @@ const JWT_SECRET = process.env['JWT_SECRET']
 import { logger as appLogger } from './common/logger'
 import { assertEncryptionKey } from './common/crypto'
 import { encryptPlaintextBankDetails } from './services/memberService'
+import { verifyMailServer } from './services/emailService'
 import { authMode, oidcEnabled, oidcConfig } from './auth/oidc'
 import { startRetentionJob } from './services/retention'
+import { captchaEnabled, captchaProvider, createAltchaChallenge } from './common/captcha'
 
 // Bank details of membership applications are encrypted with this key; a
 // missing or malformed one must fail at startup, not on the first application
@@ -61,6 +63,9 @@ encryptPlaintextBankDetails().catch((err) =>
 // rejected long ago (docs/6-membership-application.md)
 startRetentionJob()
 
+// Reports in the log whether the mail server answers at all
+void verifyMailServer()
+
 // Fail at startup, not at the first login attempt
 if (oidcEnabled()) {
   try {
@@ -72,9 +77,33 @@ if (oidcEnabled()) {
   }
 }
 
+// Same for the captcha in front of the public application form: a provider
+// without its keys must not first show up as a form nobody can submit
+if (captchaEnabled()) {
+  const provider = captchaProvider()
+
+  if (provider === 'turnstile' && !process.env['TURNSTILE_SITE_KEY']) {
+    appLogger.error('CAPTCHA_PROVIDER=turnstile needs TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY')
+    process.exit(1)
+  }
+
+  if (provider === 'altcha') {
+    try {
+      await createAltchaChallenge()
+    } catch (err) {
+      appLogger.error('Altcha captcha is misconfigured', { err: String(err) })
+      process.exit(1)
+    }
+  }
+
+  appLogger.info('Captcha enabled for the public application form', { provider })
+}
+
 const app = new Hono().basePath('/api');
 
 // Limit request body size - increased for CSV imports
+const MAX_BODY_BYTES = 50 * 1024 * 1024
+
 const FRONTEND_ORIGINS = (process.env['FRONTEND_ORIGIN'] || 'http://localhost:3000')
   .split(',')
   .map((s) => s.trim())
@@ -89,7 +118,7 @@ appLogger.info('CORS no-origin requests', { allowed: ALLOW_NO_ORIGIN })
 app.use(
   // attach request id early for correlation
   requestIdMiddleware(),
-  limitBodySize(50 * 1024 * 1024), // 50MB limit for CSV imports
+  limitBodySize(MAX_BODY_BYTES), // 50MB limit for CSV imports
   // Use structured logger middleware that proxies to console
   async (c, next) => {
     // simple request logging
@@ -167,4 +196,8 @@ app.onError((err, c) => {
 export default {
   port: 8080,
   fetch: app.fetch,
+  // Enforced by Bun before a single byte reaches the app. limitBodySize()
+  // only reads Content-Length, which a chunked request simply omits - this
+  // is what actually caps the body.
+  maxRequestBodySize: MAX_BODY_BYTES,
 };

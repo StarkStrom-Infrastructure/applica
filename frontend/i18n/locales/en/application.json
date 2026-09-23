@@ -21,14 +21,14 @@
       "city": "City",
       "phoneMobile": "Mobile phone",
       "phoneLandline": "Landline (optional)",
-      "emailUniversity": "University email (optional)",
+      "emailUniversity": "University email",
       "emailPrivate": "Private email",
       "course": "Course of study",
       "degree": "Degree",
       "semester": "Semester",
       "interests": "Fields of interest (optional)",
-      "emergencyContactName": "Emergency contact: name (optional)",
-      "emergencyContactPhone": "Emergency contact: phone (optional)",
+      "emergencyContactName": "Emergency contact: name",
+      "emergencyContactPhone": "Emergency contact: phone",
       "accountHolder": "Account holder",
       "iban": "IBAN",
       "bic": "BIC",
@@ -51,13 +51,11 @@
       "recipient": "Payee: Musterverein e.V."
     },
     "consents": {
-      "statutes": "I accept the goals and the statutes of Musterverein e.V.",
-      "statutesHint": "Membership runs for one business year (1 October to 30 September) and is extended by another one unless terminated in time. Leaving is only possible at the end of a business year with three months' notice. Membership starts after a three-month probation period.",
-      "sepa": "I grant the SEPA direct debit mandate above.",
-      "nda": "I commit to confidentiality.",
-      "ndaHint": "I commit to Musterverein e.V. to keep confidential, without time limit, all information, concepts, business matters and personal data of the club, its sponsors and its members made accessible to me in connection with my tasks.",
-      "privacy": "I have read the privacy declaration and agree to it.",
-      "privacyHint": "On joining, the club collects: name, first name, date of birth, student ID, faculty, university email address, postal address, phone numbers, private email address and bank details. This data is processed and stored as part of the membership."
+      "intro": "Please read the following declarations and confirm each one. They are recorded in your application together with your signature and the moment you confirmed them. The German wording is the binding one.",
+      "statutes": "Statutes and aims accepted",
+      "sepa": "SEPA direct debit mandate given",
+      "nda": "Non-disclosure declaration given",
+      "privacy": "Privacy declaration acknowledged"
     },
     "signature": {
       "label": "Signature",
@@ -85,7 +83,8 @@
       "required": "Please fill this in",
       "consentRequired": "Required",
       "signatureRequired": "Please sign",
-      "submitFailed": "The application could not be submitted."
+      "submitFailed": "The application could not be submitted.",
+      "captchaRequired": "Please wait for or complete the spam check"
     },
     "portal": {
       "title": "Membership applications",
@@ -162,6 +161,9 @@
         "actionFailed": "Action failed",
         "downloadFailed": "The PDF could not be loaded"
       }
+    },
+    "captcha": {
+      "loadFailed": "The spam check could not be loaded. Please reload the page."
     }
   }
 }

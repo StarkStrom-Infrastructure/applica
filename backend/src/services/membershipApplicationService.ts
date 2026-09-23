@@ -6,6 +6,13 @@ import { StatusCodes } from 'http-status-codes'
 import { logger } from '../common/logger'
 import { encrypt, decryptSafe, maskIban, generateToken, hashToken } from '../common/crypto'
 import { createMember } from './memberService'
+import {
+  DECLARATIONS,
+  DECLARATIONS_VERSION,
+  DECLARATION_ORDER,
+  PRIVACY_NOTE,
+  type DeclarationKey,
+} from '../common/declarations'
 import type { MemberWithMaskedBank } from './memberService'
 import type {
   InsertMembershipApplicationType,
@@ -47,7 +54,7 @@ export async function createApplication(
   data: InsertMembershipApplicationType,
   submittedIp?: string
 ): Promise<{ application: RawMembershipApplication; token: string }> {
-  const { fields: fieldIds, iban, bic, website, consentStatutes, consentSepa, consentNda, consentPrivacy, ...rest } = data
+  const { fields: fieldIds, iban, bic, website, captchaToken, consentStatutes, consentSepa, consentNda, consentPrivacy, ...rest } = data
 
   if (website) {
     // The honeypot is invisible in the form; only bots fill it in
@@ -74,6 +81,8 @@ export async function createApplication(
         consentSepaAt: consentSepa ? now : null,
         consentNdaAt: consentNda ? now : null,
         consentPrivacyAt: consentPrivacy ? now : null,
+        // Which wording was accepted - see common/declarations.ts
+        declarationsVersion: DECLARATIONS_VERSION,
         status: 'unconfirmed',
         confirmationTokenHash: hashToken(token),
         confirmationExpiresAt: expires,
@@ -147,19 +156,42 @@ export async function countOpenApplicationsForEmail(email: string): Promise<numb
 }
 
 /**
- * Reference data the public form needs: courses of study and fields of
- * interest. Public, so it returns nothing but id and name.
+ * Reference data the public form needs: courses of study, fields of interest
+ * and the declarations in their exact wording. Public, so it returns nothing
+ * but id and name for the first two.
+ *
+ * The declarations come from here rather than from the frontend's own
+ * translations on purpose: the form shows the same text the application PDF
+ * later prints, from one source.
  */
 export async function getFormMetadata(): Promise<{
   courses: Array<{ id: number; name: string }>
   fields: Array<{ id: number; name: string }>
+  declarations: {
+    version: string
+    privacyNote: string
+    items: Array<{ key: DeclarationKey; title: string; body: string; confirmation: string }>
+  }
 }> {
   const [courseRows, fieldRows] = await Promise.all([
     db.select({ id: courses.id, name: courses.name }).from(courses).orderBy(courses.name),
     db.select({ id: fields.id, name: fields.name }).from(fields).orderBy(fields.name),
   ])
 
-  return { courses: courseRows, fields: fieldRows }
+  return {
+    courses: courseRows,
+    fields: fieldRows,
+    declarations: {
+      version: DECLARATIONS_VERSION,
+      privacyNote: PRIVACY_NOTE,
+      items: DECLARATION_ORDER.map((key) => ({
+        key,
+        title: DECLARATIONS[key].title,
+        body: DECLARATIONS[key].body,
+        confirmation: DECLARATIONS[key].confirmation,
+      })),
+    },
+  }
 }
 
 /** An application as the portal shows it - the IBAN only masked */

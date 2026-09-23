@@ -35,7 +35,7 @@
         <label class="block text-sm font-semibold mb-2">{{ t('members.sepaExportDialog.cutoffLabel') }}</label>
         <el-date-picker
           v-model="form.folgelastschriftCutoff"
-          format="DD/MM/YY"
+          format="DD.MM.YYYY"
           class="w-full"
         />
         <small class="text-text-secondary">
@@ -47,7 +47,7 @@
         <label class="block text-sm font-semibold mb-2">{{ t('members.sepaExportDialog.terminatedLabel') }}</label>
         <el-date-picker
           v-model="form.terminatedUntil"
-          format="DD/MM/YY"
+          format="DD.MM.YYYY"
           class="w-full"
         />
         <small class="text-text-secondary">
@@ -67,7 +67,19 @@
         </ul>
       </div>
 
-      <small v-if="errorMessage" class="text-red-600 dark:text-red-400">{{ errorMessage }}</small>
+      <small v-if="errorMessage" class="text-[--el-color-danger]">{{ errorMessage }}</small>
+
+      <el-alert
+        v-if="invalidIbanMembers.length"
+        type="warning"
+        :title="t('members.sepaExportDialog.invalidIbans', invalidIbanMembers.length)"
+        :closable="false"
+        show-icon
+      >
+        <ul class="m-0 pl-4 text-sm">
+          <li v-for="entry in invalidIbanMembers" :key="entry">{{ entry }}</li>
+        </ul>
+      </el-alert>
     </div>
 
     <template #footer>
@@ -87,6 +99,7 @@ import * as XLSX from 'xlsx'
 import type { Member } from '~/types/member'
 
 const { t } = useI18n()
+const { validateIbanFormat } = useFormValidation()
 
 type Props = {
   visible?: boolean
@@ -106,6 +119,8 @@ const emit = defineEmits<Emits>()
 
 const exporting = ref(false)
 const errorMessage = ref('')
+/** Members left out of the export because their stored IBAN isn't usable */
+const invalidIbanMembers = ref<string[]>([])
 
 const form = reactive({
   vwZweck: '',
@@ -132,6 +147,7 @@ const fetchBankDetails = async (): Promise<Map<number, BankDetails>> => {
 
 const handleExport = async (): Promise<void> => {
   errorMessage.value = ''
+  invalidIbanMembers.value = []
 
   // Validation
   if (!form.vwZweck?.trim()) {
@@ -149,6 +165,21 @@ const handleExport = async (): Promise<void> => {
     return
   }
 
+  // An unparsable date would make every comparison false and put everyone in
+  // the wrong file, silently
+  const isUsableDate = (value: unknown): boolean =>
+    value instanceof Date && !Number.isNaN(value.getTime())
+
+  if (!isUsableDate(form.folgelastschriftCutoff)) {
+    errorMessage.value = t('members.sepaExportDialog.errors.cutoffInvalid')
+    return
+  }
+
+  if (form.terminatedUntil && !isUsableDate(form.terminatedUntil)) {
+    errorMessage.value = t('members.sepaExportDialog.errors.terminatedInvalid')
+    return
+  }
+
   exporting.value = true
 
   try {
@@ -160,10 +191,20 @@ const handleExport = async (): Promise<void> => {
       bic: bankDetails.get(m.id)?.bic ?? null,
     }))
 
+    // A stored IBAN can be wrong (legacy data, imports): a debit on it would
+    // just bounce, so those members are left out and named
+    const withBrokenIban = membersWithBank.filter(
+      (m) => m.iban && !validateIbanFormat(m.iban).valid
+    )
+    invalidIbanMembers.value = withBrokenIban.map(
+      (m) => `${m.membershipNumber ?? '?'} ${m.lastName}, ${m.firstName}`
+    )
+
     // Filter and categorize members
     const validMembers = membersWithBank.filter(
       (m) =>
         m.iban &&
+        validateIbanFormat(m.iban).valid &&
         m.bic &&
         (m.emailPrivate || m.emailUniversity) &&
         m.membershipNumber &&
@@ -247,7 +288,11 @@ const handleExport = async (): Promise<void> => {
     await new Promise((resolve) => setTimeout(resolve, 200))
     XLSX.writeFile(buildWorkbook(folgelastschrift, 'Folge'), `SEPA-Folgelastschrift-${timestamp}.xlsx`)
 
-    visible.value = false
+    // Stays open when someone was left out, so the list above is read rather
+    // than a silently shorter file being handed to the bank
+    if (invalidIbanMembers.value.length === 0) {
+      visible.value = false
+    }
   } finally {
     exporting.value = false
   }

@@ -6,11 +6,22 @@ and `ghcr.io/goliathlabs/applica-frontend`. The server only pulls them.
 | Tag | Built from | Use |
 | --- | --- | --- |
 | `1.2.3`, `1.2`, `1` | the [release](https://github.com/GoliathLabs/applica/releases) `v1.2.3` | pin a version (recommended) |
-| `latest` | every push to `master` | always the newest state |
+| `latest` | the newest release | follow releases, not every commit |
+| `master` | every push to `master` | the newest state, before it is released |
 | short commit SHA, e.g. `9a5eaff` | every push to `master` and every release | pin an exact build |
 
+A pre-release tag (`v1.2.0-rc1`) publishes its version tags but leaves
+`latest` where it is.
+
 `docker-compose.yml` runs frontend, backend and PostgreSQL behind an existing
-Traefik reverse proxy (external network `proxy`). The LDAP directory is not
+Traefik reverse proxy (external network `proxy`).
+
+⚠️ Set `TRUST_PROXY=true` on the backend. Behind Traefik every request
+arrives from the proxy's address, so without it all members share one
+rate-limit bucket and 60 requests a minute is reached quickly. With it, the
+limits count per member again. Do not set it when the backend is reachable
+directly - the header can then be made up (see
+[Configuration](4-configuration.md#behind-a-reverse-proxy)). The LDAP directory is not
 part of it - the backend connects to the club's existing server.
 
 ## Setup

@@ -1,0 +1,1 @@
+ALTER TABLE "membership_applications" ADD COLUMN "declarations_version" varchar(20);

@@ -7,8 +7,6 @@ import { membershipApplications } from '../db/schema'
  * the request comes from the open internet.
  */
 
-const trimmedNullableString = z.union([z.string().trim(), z.null()]).optional()
-
 const phoneValidator = z
   .string()
   .trim()
@@ -45,7 +43,7 @@ export const InsertMembershipApplication = z.object({
   // Contact - the private address receives the confirmation mail
   phoneLandline: z.union([phoneValidator, z.literal(''), z.null()]).optional(),
   phoneMobile: phoneValidator,
-  emailUniversity: z.union([z.string().trim().email('Invalid email').max(255), z.literal(''), z.null()]).optional(),
+  emailUniversity: z.string().trim().email('Invalid email').max(255),
   emailPrivate: z.string().trim().email('Invalid email').max(255),
 
   // Studies
@@ -54,9 +52,9 @@ export const InsertMembershipApplication = z.object({
   semester: z.number().int().min(1).max(30).optional(),
   fields: z.array(z.number().int().positive()).max(20).optional(),
 
-  // Emergency contact (optional on the paper form)
-  emergencyContactName: trimmedNullableString,
-  emergencyContactPhone: z.union([phoneValidator, z.literal(''), z.null()]).optional(),
+  // Emergency contact - who to call in an accident
+  emergencyContactName: z.string().trim().min(1, 'Emergency contact required').max(200),
+  emergencyContactPhone: phoneValidator,
 
   // SEPA
   accountHolder: z.string().trim().min(1, 'Account holder required').max(255),
@@ -81,6 +79,10 @@ export const InsertMembershipApplication = z.object({
 
   // Spam protection: a field hidden in the form that only bots fill in
   website: z.union([z.literal(''), z.undefined()]).optional(),
+
+  // Solved captcha, when one is configured (see common/captcha.ts). Checked
+  // in the route, not here, because the check is asynchronous.
+  captchaToken: z.string().max(5000).optional(),
 })
 
 export const ConfirmMembershipApplication = z.object({

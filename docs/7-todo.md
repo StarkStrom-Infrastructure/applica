@@ -56,4 +56,7 @@ affects the test stack; production uses an external LDAP server.
 
 ## Untested after the dependency updates of #59
 
-- SEPA export and CSV import (they use `xlsx` and element-plus 2.14.6)
+Both have been checked since:
+
+- SEPA export against the database, 462 stored IBANs (#80)
+- CSV import through the dialog: parsed, imported, audit log written

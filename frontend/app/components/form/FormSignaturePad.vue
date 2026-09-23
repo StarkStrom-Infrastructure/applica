@@ -14,6 +14,9 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ (e: 'update:modelValue', value: string): void }>()
 
+/** The signature ends up on a white page, so it is drawn and stored in black */
+const SIGNATURE_INK = '#000000'
+
 const { t } = useI18n()
 const canvas = ref<HTMLCanvasElement | null>(null)
 const isEmpty = ref(true)
@@ -48,9 +51,16 @@ onMounted(() => {
   if (!canvas.value) return
 
   pad = new SignaturePad(canvas.value, {
-    // Follows the theme, so the signature stays visible in dark mode
-    penColor: getComputedStyle(canvas.value).color || '#000',
+    // Always black on a white pad, in both themes. Following the theme
+    // colour meant a signature drawn in dark mode was stored white on
+    // transparent - invisible on the white page of the application PDF.
+    penColor: SIGNATURE_INK,
     backgroundColor: 'rgba(0,0,0,0)',
+    // Thicker than the library's default (0.5 to 2.5): the canvas is about
+    // four times as wide as the box it gets drawn into on the PDF, so a
+    // thin stroke ends up a hairline there
+    minWidth: 1.2,
+    maxWidth: 3.4,
   })
   pad.addEventListener('endStroke', () => {
     isEmpty.value = pad?.isEmpty() ?? true
@@ -70,7 +80,7 @@ onBeforeUnmount(() => {
   <div class="space-y-2">
     <canvas
       ref="canvas"
-      class="w-full rounded border border-solid border-surface-border bg-surface-card touch-none cursor-crosshair"
+      class="w-full rounded border border-solid border-surface-border bg-white touch-none cursor-crosshair"
       :style="{ height: `${height}px` }"
       :aria-label="t('application.signature.label')"
     />

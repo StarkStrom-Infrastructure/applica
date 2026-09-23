@@ -13,5 +13,11 @@
     "subject": "Dein Mitgliedsantrag",
     "text": "\n    Hallo {firstName},\n\n    danke für dein Interesse an Musterverein e.V. Wir können deinen\n    Mitgliedsantrag leider nicht annehmen.\n\n    Begründung: {reason}\n\n    Bei Rückfragen antworte gerne einfach auf diese E-Mail.\n\n    Viele Grüße\n    Dein Musterverein e.V.\n  ",
     "html": "<p>Hallo {safeFirstName},</p>\n  <p>danke für dein Interesse an Musterverein e.V. Wir können deinen Mitgliedsantrag leider nicht annehmen.</p>\n  <p><strong>Begründung:</strong> {safeReason}</p>\n  <p>Bei Rückfragen antworte gerne einfach auf diese E-Mail.</p>\n  <p>Viele Grüße,<br/>Dein Musterverein e.V.</p>"
+  },
+  "receipt": {
+    "subject": "Dein Mitgliedsantrag wurde angenommen",
+    "filename": "Mitgliedsantrag.pdf",
+    "text": "\n    Hallo {firstName},\n\n    dein Mitgliedsantrag wurde vom Vorstand angenommen – herzlich\n    willkommen bei Musterverein e.V.\n\n    Im Anhang findest du deinen Antrag als PDF, inklusive der erteilten\n    Erklärungen und des SEPA-Lastschriftmandats. Bitte bewahre ihn auf.\n\n    Viele Grüße\n    Dein Musterverein e.V.\n  ",
+    "html": "<p>Hallo {safeFirstName},</p>\n  <p>dein Mitgliedsantrag wurde vom Vorstand angenommen – herzlich willkommen bei Musterverein e.V.</p>\n  <p>Im Anhang findest du deinen Antrag als PDF, inklusive der erteilten Erklärungen und des SEPA-Lastschriftmandats. Bitte bewahre ihn auf.</p>\n  <p>Viele Grüße,<br/>Dein Musterverein e.V.</p>"
   }
 }

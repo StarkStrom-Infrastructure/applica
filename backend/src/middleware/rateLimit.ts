@@ -1,6 +1,7 @@
 import type { Context, Next } from 'hono'
 import { StatusCodes } from 'http-status-codes'
 import { logger } from '../common/logger'
+import { clientIp } from '../common/clientIp'
 
 type Entry = { count: number; reset: number }
 
@@ -34,12 +35,9 @@ export function rateLimit(opts?: { windowMs?: number; max?: number; methods?: st
         }
       }
 
-      // Determine client IP (best-effort)
-      const ip =
-        c.req.header('x-forwarded-for') ||
-        c.req.header('x-real-ip') ||
-        c.req.header('cf-connecting-ip') ||
-        'unknown'
+      // The socket address, not a header the caller can make up - otherwise
+      // every limit here is bypassed by varying X-Forwarded-For
+      const ip = clientIp(c) ?? 'unknown'
 
       const now = Date.now()
       const entry = store.get(ip)

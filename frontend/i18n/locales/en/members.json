@@ -156,8 +156,11 @@
       "errors": {
         "vwZweckRequired": "Verwendungszweck is required",
         "betragInvalid": "Betrag must be greater than 0",
-        "cutoffRequired": "Folgelastschrift Cutoff Date is required"
-      }
+        "cutoffRequired": "Folgelastschrift Cutoff Date is required",
+        "cutoffInvalid": "Invalid date for the recurring-debit cutoff (format DD.MM.YYYY)",
+        "terminatedInvalid": "Invalid date for the termination cutoff (format DD.MM.YYYY)"
+      },
+      "invalidIbans": "Left out: 1 member with an unusable IBAN | Left out: {count} members with an unusable IBAN"
     },
     "linkLdapDialog": {
       "title": "Link LDAP User",

@@ -75,20 +75,19 @@ IBAN and BIC are encrypted at rest, in the applications table and in
 1. **Fill in** - public page `/mitgliedsantrag`, in steps: person → address
    and contact → studies and interests → emergency contact → SEPA →
    declarations → review. The data lives in the browser until it is sent.
-2. **Sign** - the applicant draws their signature once on a canvas. It is
-   shown again at each of the four declarations, each with its own checkbox
-   (statutes, SEPA mandate, NDA, privacy). Each checkbox stores its own
-   timestamp.
+2. **Sign** - the applicant draws their signature once on a canvas. The four
+   declarations (statutes, SEPA mandate, NDA, privacy) are shown in full,
+   each with its own checkbox and its own timestamp.
 3. **Send** - `POST /api/membership-applications` stores the application as
    `unconfirmed` and sends a mail with a confirmation link
    (`?token=…`, valid 7 days).
 4. **Confirm** - `GET /api/membership-applications/confirm?token=…` sets the
-   status to `pending`, mails the applicant a copy of the application as a
-   PDF, and notifies the board.
+   status to `pending` and notifies the board.
 5. **Review** - a field leader opens the application in the portal and
    accepts or rejects it.
 6. **Accept** - creates the member through the existing service, including
-   membership number, LDAP account and welcome mail. The start date follows
+   membership number, LDAP account and welcome mail, and mails the applicant
+   their signed application as a PDF (evidence of the mandate). The start date follows
    the statutes (see below). The application keeps `status = accepted` and
    the `member_id`.
 7. **Reject** - with a reason, which is sent to the applicant.
@@ -117,6 +116,7 @@ The two public endpoints are the first ones reachable without a login, so:
 - a stricter rate limit than the global 60/minute (e.g. 5 submissions per IP
   per hour, 20 confirmation attempts)
 - a honeypot field plus a minimum fill-in time against bots
+- optionally a captcha (`CAPTCHA_PROVIDER`, see the configuration page)
 - the body size limit that already exists, lowered for these routes
 - the confirmation token only as a hash in the database, compared in
   constant time
@@ -137,23 +137,46 @@ the reason that goes into the mail.
 | Trigger | To | Content |
 | --- | --- | --- |
 | Submitted | applicant | confirmation link |
-| Confirmed | applicant | copy of the application as a PDF |
-| Confirmed | board (`SMTP_REPLY_TO` or its own address) | notice of a new application |
+| Confirmed | board (`SMTP_BOARD_EMAIL`, else `SMTP_REPLY_TO`) | notice of a new application |
 | Accepted | applicant | the existing welcome mail with the LDAP account |
+| Accepted | applicant | the signed application as a PDF, as evidence of the mandate |
 | Rejected | applicant | reason |
 
 ## Data protection
 
 - The form shows the privacy declaration of the paper form (page 3) and
   links to it.
-- Only the fields of the paper form are asked for; the emergency contact
-  and the landline stay optional.
+- Only the fields of the paper form are asked for. The landline stays
+  optional; the emergency contact and the university mail address are
+  required, because the club needs both.
 - **Retention:** unconfirmed applications are deleted after 14 days,
   rejected ones after 180 days (`APPLICATION_UNCONFIRMED_DAYS` /
   `APPLICATION_REJECTED_DAYS`). A job in the backend runs at startup and
   then daily.
 - Accepted applications keep the signature and the consents as evidence of
   the mandate; they are deleted with the member.
+
+## The declarations
+
+The wording of the four declarations lives in one place,
+`backend/src/i18n/locales/de/declarations.json`, taken word for word from the
+paper form; `backend/src/common/declarations.ts` is the typed access to it.
+(German text belongs with the other German text, and the spell checker skips
+that directory - `typos` only knows English.) The public form fetches it with the rest of the form metadata and
+shows it in full above each checkbox; the application PDF prints the same
+text next to the moment it was accepted. They cannot drift apart, so the PDF
+is evidence of what the applicant actually agreed to.
+
+`{name}` in the non-disclosure declaration is the blank of the paper form and
+is filled with the applicant's name, in the form and in the PDF alike.
+
+`DECLARATIONS_VERSION` is stored with every application
+(`membership_applications.declarations_version`) and printed on the PDF.
+**Raise it whenever a wording changes**, so a later change does not silently
+rewrite what older applicants accepted.
+
+The declarations are German only; the German wording is the binding one, and
+the English PDF says so.
 
 ## Legal notes
 
@@ -179,7 +202,9 @@ timestamp either way.
 - Faculty: fixed list from the form (mechanical engineering, electrical
   engineering, computer science, business, design, other) or free text, as
   `members.faculty` is today?
-- Do we want a captcha if the honeypot turns out not to be enough?
+- ~~Do we want a captcha if the honeypot turns out not to be enough?~~
+  Answered: `CAPTCHA_PROVIDER` switches one on, Altcha (self-hosted, no third
+  party) or Cloudflare Turnstile. Off by default.
 
 ## Implementation stages
 

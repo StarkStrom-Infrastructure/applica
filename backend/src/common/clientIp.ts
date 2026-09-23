@@ -1,0 +1,48 @@
+import type { Context } from 'hono'
+import { getConnInfo } from 'hono/bun'
+
+/**
+ * The address a request really came from.
+ *
+ * `X-Forwarded-For` and its siblings are just request headers: anyone can
+ * set them to anything. Trusting them blindly means every per-IP limit in
+ * this app can be walked around by sending a different value each time -
+ * including the ten-per-minute limit on the login route, which is what keeps
+ * someone from guessing passwords against LDAP.
+ *
+ * So the socket address is what counts, unless the deployment says it sits
+ * behind a reverse proxy (`TRUST_PROXY=true`). It then takes the *last*
+ * entry of the chain, which is the one the proxy itself appended - the
+ * entries before it come from the client and can be invented.
+ *
+ * This assumes exactly one trusted proxy in front of the backend, which is
+ * how the portal is deployed (see docs/5-deployment.md).
+ */
+export function trustProxy(): boolean {
+  return process.env['TRUST_PROXY'] === 'true'
+}
+
+export function clientIp(c: Context): string | undefined {
+  if (trustProxy()) {
+    const forwarded = c.req.header('x-forwarded-for')
+    if (forwarded) {
+      const chain = forwarded.split(',').map((part) => part.trim()).filter(Boolean)
+      const last = chain[chain.length - 1]
+      if (last) {
+        return last
+      }
+    }
+
+    const direct = c.req.header('x-real-ip') || c.req.header('cf-connecting-ip')
+    if (direct) {
+      return direct.trim()
+    }
+  }
+
+  try {
+    return getConnInfo(c).remote.address
+  } catch {
+    // Not running on Bun (tests): no socket address to be had
+    return undefined
+  }
+}

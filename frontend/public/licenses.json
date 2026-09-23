@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-23T07:46:37.405Z",
+  "generatedAt": "2026-09-23T10:20:45.938Z",
   "frontend": [
     {
       "name": "@antfu/install-pkg",
@@ -2410,6 +2410,13 @@
       "publisher": "Evgeny Poberezkin"
     },
     {
+      "name": "altcha",
+      "version": "3.2.3",
+      "license": "MIT",
+      "repository": "https://github.com/altcha-org/altcha",
+      "publisher": "Daniel Regeci"
+    },
+    {
       "name": "ansi-regex",
       "version": "5.0.1",
       "license": "MIT",
@@ -4242,6 +4249,13 @@
       "license": "MIT",
       "repository": "https://github.com/sindresorhus/has-flag",
       "publisher": "Sindre Sorhus"
+    },
+    {
+      "name": "hash-wasm",
+      "version": "4.12.0",
+      "license": "MIT",
+      "repository": "https://github.com/Daninet/hash-wasm",
+      "publisher": "Dani Biró"
     },
     {
       "name": "hashery",
@@ -8087,6 +8101,13 @@
       "license": "MIT",
       "repository": "https://github.com/DefinitelyTyped/DefinitelyTyped",
       "publisher": null
+    },
+    {
+      "name": "altcha-lib",
+      "version": "2.5.0",
+      "license": "MIT",
+      "repository": "https://github.com/altcha-org/altcha-lib",
+      "publisher": "Daniel Regeci"
     },
     {
       "name": "base64-js",

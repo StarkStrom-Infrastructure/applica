@@ -207,6 +207,8 @@ export const membershipApplications = pgTable('membership_applications', {
   consentSepaAt: timestamp('consent_sepa_at'),
   consentNdaAt: timestamp('consent_nda_at'),
   consentPrivacyAt: timestamp('consent_privacy_at'),
+  // Fassung der Erklärungen, der zugestimmt wurde (common/declarations.ts)
+  declarationsVersion: varchar('declarations_version', { length: 20 }),
 
   // Ablauf
   status: membershipApplicationStatus('status').notNull().default('unconfirmed'),

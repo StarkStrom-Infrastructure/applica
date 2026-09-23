@@ -21,14 +21,14 @@
       "city": "Wohnort",
       "phoneMobile": "Telefon Mobil",
       "phoneLandline": "Telefon Festnetz (optional)",
-      "emailUniversity": "E-Mail Hochschule (optional)",
+      "emailUniversity": "E-Mail Hochschule",
       "emailPrivate": "E-Mail Privat",
       "course": "Studiengang",
       "degree": "Abschluss",
       "semester": "Semester",
       "interests": "Interessensgebiete (optional)",
-      "emergencyContactName": "Notfallkontakt: Name (optional)",
-      "emergencyContactPhone": "Notfallkontakt: Telefon (optional)",
+      "emergencyContactName": "Notfallkontakt: Name",
+      "emergencyContactPhone": "Notfallkontakt: Telefon",
       "accountHolder": "Name des Kontoinhabers",
       "iban": "IBAN",
       "bic": "BIC",
@@ -51,13 +51,11 @@
       "recipient": "Zahlungsempfänger: Musterverein e.V."
     },
     "consents": {
-      "statutes": "Ich erkenne die Ziele und die Satzung des Musterverein e.V. an.",
-      "statutesHint": "Die Mitgliedschaft gilt für ein Geschäftsjahr (1. Oktober bis 30. September) und verlängert sich um ein weiteres Geschäftsjahr, sofern nicht fristgerecht gekündigt wird. Ein Austritt ist nur zum Ende eines Geschäftsjahres mit einer Frist von 3 Monaten möglich. Die Mitgliedschaft beginnt nach einer dreimonatigen Probezeit.",
-      "sepa": "Ich erteile das oben stehende SEPA-Lastschriftmandat.",
-      "nda": "Ich verpflichte mich zur Verschwiegenheit.",
-      "ndaHint": "Ich verpflichte mich gegenüber dem Musterverein e.V., über sämtliche mir im Zusammenhang mit meinen Aufgaben zugänglich gemachten Informationen, Konzepte, Geschäftsvorgänge sowie personenbezogenen Daten des Vereins, seiner Sponsoren und seiner Mitglieder unbefristet Stillschweigen zu bewahren.",
-      "privacy": "Ich habe die Datenschutzerklärung zur Kenntnis genommen und bin einverstanden.",
-      "privacyHint": "Der Verein erhebt mit dem Beitritt folgende Daten: Name, Vorname, Geburtsdatum, Matrikelnummer, Fakultät, Hochschul-E-Mail-Adresse, Anschrift, Telefonnummern, private E-Mail-Adresse und Kontodaten. Diese Daten werden im Rahmen der Mitgliedschaft verarbeitet und gespeichert."
+      "intro": "Bitte lies die folgenden Erklärungen und bestätige sie einzeln. Sie werden mit deiner Unterschrift und dem Zeitpunkt der Bestätigung in deinem Mitgliedsantrag festgehalten.",
+      "statutes": "Satzung und Ziele anerkannt",
+      "sepa": "SEPA-Lastschriftmandat erteilt",
+      "nda": "Verschwiegenheitserklärung abgegeben",
+      "privacy": "Datenschutzerklärung zur Kenntnis genommen"
     },
     "signature": {
       "label": "Unterschrift",
@@ -85,7 +83,8 @@
       "required": "Bitte ausfüllen",
       "consentRequired": "Erforderlich",
       "signatureRequired": "Bitte unterschreiben",
-      "submitFailed": "Antrag konnte nicht abgesendet werden."
+      "submitFailed": "Antrag konnte nicht abgesendet werden.",
+      "captchaRequired": "Bitte die Spam-Prüfung abwarten oder abschließen"
     },
     "portal": {
       "title": "Mitgliedsanträge",
@@ -162,6 +161,9 @@
         "actionFailed": "Aktion fehlgeschlagen",
         "downloadFailed": "PDF konnte nicht geladen werden"
       }
+    },
+    "captcha": {
+      "loadFailed": "Die Spam-Prüfung konnte nicht geladen werden. Bitte die Seite neu laden."
     }
   }
 }

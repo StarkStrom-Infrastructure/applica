@@ -2,12 +2,19 @@ import PDFDocument from 'pdfkit'
 import { HTTPException } from 'hono/http-exception'
 import { StatusCodes } from 'http-status-codes'
 import { logger } from '../common/logger'
+import { blackenPngInk } from '../common/pngInk'
 import { getMemberById } from './memberService'
 import deTermination from '../i18n/locales/de/termination.json'
 import enTermination from '../i18n/locales/en/termination.json'
 import deApplicationPdf from '../i18n/locales/de/applicationPdf.json'
 import enApplicationPdf from '../i18n/locales/en/applicationPdf.json'
 import { getApplicationById } from './membershipApplicationService'
+import {
+  DECLARATIONS,
+  DECLARATION_ORDER,
+  declarationBody,
+  type DeclarationKey,
+} from '../common/declarations'
 import { db } from '../db/index'
 import { courses, fields } from '../db/schema'
 import { eq, inArray } from 'drizzle-orm'
@@ -101,6 +108,14 @@ export async function generateTerminationPdf(
   }
 }
 
+/**
+ * How large the signature is drawn. The canvas is about 730 pixels wide, so
+ * a smaller box here shrinks the stroke to a hairline - at 260pt a signature
+ * was on the page but barely visible.
+ */
+const SIGNATURE_WIDTH = 340
+const SIGNATURE_HEIGHT = 105
+
 const APPLICATION_PDF_COPY: Record<SupportedLocale, typeof deApplicationPdf> = {
   de: deApplicationPdf,
   en: enApplicationPdf,
@@ -142,9 +157,28 @@ export async function generateApplicationPdf(
     const date = (value: string | Date | null): string =>
       value ? formatDate(value, copy.dateLocale) : '-'
 
+    // Consents carry the time as well: for evidence the moment matters
+    const dateTime = (value: Date | null): string =>
+      value
+        ? new Date(value).toLocaleString(copy.dateLocale, {
+            dateStyle: 'short',
+            timeStyle: 'short',
+            timeZone: 'Europe/Berlin',
+          })
+        : '-'
+
+    /** Starts a new page when `height` would not fit below the current line */
+    const ensureSpace = (height: number): void => {
+      if (doc.y + height > doc.page.height - doc.page.margins.bottom) {
+        doc.addPage()
+      }
+    }
+
     const section = (title: string): void => {
       doc.moveDown(0.8)
-      doc.font('Helvetica-Bold').fontSize(12).text(title)
+      // A heading alone at the foot of a page helps nobody
+      ensureSpace(60)
+      doc.font('Helvetica-Bold').fontSize(12).text(title, 50)
       doc.moveDown(0.3)
       doc.font('Helvetica').fontSize(10)
     }
@@ -192,36 +226,81 @@ export async function generateApplicationPdf(
     row(l.bic, application.bic)
 
     section(copy.sections.declarations)
-    for (const [key, at] of [
-      ['statutes', application.consentStatutesAt],
-      ['sepa', application.consentSepaAt],
-      ['nda', application.consentNdaAt],
-      ['privacy', application.consentPrivacyAt],
-    ] as const) {
-      row(copy.consents[key], at ? date(at) : '-', 260)
+    doc.font('Helvetica').fontSize(9).text(copy.declarationsIntro, 50, doc.y, { width: 495 })
+
+    const consentedAt: Record<DeclarationKey, Date | null> = {
+      statutes: application.consentStatutesAt,
+      sepa: application.consentSepaAt,
+      nda: application.consentNdaAt,
+      privacy: application.consentPrivacyAt,
+    }
+    const applicantName = [application.firstName, application.lastName].filter(Boolean).join(' ')
+
+    for (const key of DECLARATION_ORDER) {
+      const declaration = DECLARATIONS[key]
+      const body = declarationBody(key, applicantName)
+
+      // Keep a declaration's heading with at least the start of its text
+      doc.moveDown(0.8)
+      ensureSpace(90)
+      doc.font('Helvetica-Bold').fontSize(10).text(declaration.title, 50, doc.y, { width: 495 })
+      doc.moveDown(0.2)
+      doc.font('Helvetica').fontSize(9).text(body, 50, doc.y, { width: 495, align: 'justify' })
+      doc.moveDown(0.3)
+      doc.font('Helvetica-Bold').fontSize(9).text(declaration.confirmation, 50, doc.y, { width: 495 })
+      doc.font('Helvetica').fontSize(9).text(
+        `${copy.labels.consentedAt}: ${consentedAt[key] ? dateTime(consentedAt[key]) : '-'}`,
+        50,
+        doc.y,
+        { width: 495 }
+      )
     }
 
-    doc.moveDown(1)
+    // Place, date and signature belong together and on one page
+    doc.moveDown(1.2)
+    ensureSpace(SIGNATURE_HEIGHT + 70)
+    doc.font('Helvetica').fontSize(10)
     row(l.signedPlaceDate, `${application.signedPlace ?? '-'}, ${date(application.signedAt)}`)
 
+    doc.moveDown(0.5)
+    doc.font('Helvetica-Bold').fontSize(10).text(`${l.signature}:`, 50, doc.y, { width: 495 })
+
     if (application.signaturePng?.startsWith('data:image/png;base64,')) {
-      doc.moveDown(0.5)
-      doc.font('Helvetica-Bold').fontSize(10).text(`${l.signature}:`, 50)
       try {
-        const signature = Buffer.from(application.signaturePng.split(',')[1], 'base64')
-        doc.image(signature, 50, doc.y + 4, { fit: [220, 70] })
-        doc.moveDown(5)
+        // Recoloured to black: signatures drawn before the pen colour was
+        // fixed followed the page theme and are white in dark mode
+        const signature = blackenPngInk(
+          Buffer.from(application.signaturePng.split(',')[1], 'base64')
+        )
+        const top = doc.y + 4
+        doc.image(signature, 50, top, { fit: [SIGNATURE_WIDTH, SIGNATURE_HEIGHT] })
+        // A line under it, as on the paper form
+        const baseline = top + SIGNATURE_HEIGHT + 4
+        doc
+          .moveTo(50, baseline)
+          .lineTo(50 + SIGNATURE_WIDTH, baseline)
+          .strokeColor('#000000')
+          .lineWidth(0.5)
+          .stroke()
+        doc.y = baseline + 6
       } catch (err) {
         // A broken signature must not cost the whole document
         logger.warn('Signature of the application could not be embedded', {
           err: String(err),
           applicationId,
         })
-        doc.font('Helvetica').fontSize(9).text('-')
+        doc.font('Helvetica').fontSize(9).text('-', 50)
       }
+    } else {
+      doc.font('Helvetica').fontSize(9).text('-', 50)
     }
 
+    doc.moveDown(1)
+    ensureSpace(40)
     doc.font('Helvetica').fontSize(8).text(copy.footer, 50, doc.y, { width: 495 })
+    doc.text(`${copy.labels.declarationsVersion}: ${application.declarationsVersion ?? '-'}`, 50, doc.y, {
+      width: 495,
+    })
 
     doc.end()
     const buffer = await done

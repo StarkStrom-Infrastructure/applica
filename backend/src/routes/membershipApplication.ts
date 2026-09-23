@@ -4,6 +4,8 @@ import { zValidator } from '@hono/zod-validator'
 import { StatusCodes } from 'http-status-codes'
 import { logger } from '../common/logger'
 import { rateLimit } from '../middleware/rateLimit'
+import { limitBodySize } from '../middleware/limitBodySize'
+import { clientIp } from '../common/clientIp'
 import { requireFieldLeader, getOperatorUid } from '../middleware/auth'
 import * as pdfService from '../services/pdfService'
 import { useAuditLog } from '../services/auditLog'
@@ -12,9 +14,11 @@ import {
   InsertMembershipApplication,
   ConfirmMembershipApplication,
 } from '../models/membershipApplication'
+import { createAltchaChallenge, publicCaptchaConfig, verifyCaptcha } from '../common/captcha'
 import {
   sendApplicationConfirmationEmail,
   sendApplicationBoardNotification,
+  sendApplicationReceiptEmail,
   sendApplicationRejectedEmail,
   frontendBaseUrl,
   apiBaseUrl,
@@ -29,19 +33,17 @@ export const app = new Hono()
 
 const CONFIRMATION_VALID_DAYS = 7
 
+// The global limit is 50 MB for CSV imports; nobody needs that to send an
+// application, and this route is the only one open without a login
+const publicBodyLimit = limitBodySize(1024 * 1024)
+
 // At most 5 applications per IP per hour ...
 const submitRateLimit = rateLimit({ windowMs: 60 * 60 * 1000, max: 5, methods: ['POST'] })
 // ... and 20 attempts per hour to guess a confirmation token
 const confirmRateLimit = rateLimit({ windowMs: 60 * 60 * 1000, max: 20, methods: ['GET'] })
-
-function clientIp(c: { req: { header: (name: string) => string | undefined } }): string | undefined {
-  return (
-    c.req.header('x-forwarded-for') ||
-    c.req.header('x-real-ip') ||
-    c.req.header('cf-connecting-ip') ||
-    undefined
-  )
-}
+// Challenges are cheap to hand out but not free: a widget asks for one per
+// visit, a reload gets another
+const challengeRateLimit = rateLimit({ windowMs: 60 * 60 * 1000, max: 60, methods: ['GET'] })
 
 function requestLocale(c: { req: { header: (name: string) => string | undefined } }): 'en' | 'de' {
   return c.req.header('x-locale') === 'en' ? 'en' : 'de'
@@ -52,6 +54,7 @@ function requestLocale(c: { req: { header: (name: string) => string | undefined 
  */
 app.post(
   '/membership-applications',
+  publicBodyLimit,
   submitRateLimit,
   zValidator('json', InsertMembershipApplication, (result, c) => {
     if (result.success) {
@@ -75,6 +78,12 @@ app.post(
     const data = c.req.valid('json')
     const ip = clientIp(c)
 
+    if (!(await verifyCaptcha(data.captchaToken, ip))) {
+      // Said plainly: unlike the duplicate check below, this is something the
+      // applicant can fix by solving the captcha again
+      return c.json({ message: 'Captcha verification failed' }, StatusCodes.BAD_REQUEST)
+    }
+
     // Same answer either way: the form must not reveal who already applied
     const open = await applicationService.countOpenApplicationsForEmail(data.emailPrivate)
     if (open >= 3) {
@@ -85,21 +94,20 @@ app.post(
     const { application, token } = await applicationService.createApplication(data, ip)
 
     const confirmationLink = `${apiBaseUrl()}/membership-applications/confirm?token=${encodeURIComponent(token)}`
-    try {
-      await sendApplicationConfirmationEmail(
-        application.emailPrivate,
-        application.firstName,
-        confirmationLink,
-        CONFIRMATION_VALID_DAYS,
-        requestLocale(c)
-      )
-    } catch (err) {
-      // The application is stored; a failed mail must not lose it
+    // Sent in the background on purpose: the application is stored, and a
+    // slow or unreachable mail server must not hold the form open
+    void sendApplicationConfirmationEmail(
+      application.emailPrivate,
+      application.firstName,
+      confirmationLink,
+      CONFIRMATION_VALID_DAYS,
+      requestLocale(c)
+    ).catch((err) =>
       logger.error('Failed to send application confirmation mail', {
         err: String(err),
         applicationId: application.id,
       })
-    }
+    )
 
     const { logMembershipApplicationSubmitted } = useAuditLog()
     logMembershipApplicationSubmitted(application.id, applicationService.anonymizeIp(ip) || 'unknown')
@@ -127,14 +135,14 @@ app.get(
       return c.redirect(`${frontendBaseUrl()}/mitgliedsantrag/bestaetigt?status=invalid`, StatusCodes.SEE_OTHER)
     }
 
-    try {
-      await sendApplicationBoardNotification(application, requestLocale(c))
-    } catch (err) {
+    // Also in the background: the applicant should see their confirmation
+    // page immediately
+    void sendApplicationBoardNotification(application, requestLocale(c)).catch((err) =>
       logger.error('Failed to notify the board about an application', {
         err: String(err),
         applicationId: application.id,
       })
-    }
+    )
 
     const { logMembershipApplicationConfirmed } = useAuditLog()
     logMembershipApplicationConfirmed(application.id)
@@ -142,6 +150,23 @@ app.get(
     return c.redirect(`${frontendBaseUrl()}/mitgliedsantrag/bestaetigt?status=ok`, StatusCodes.SEE_OTHER)
   }
 )
+
+/**
+ * GET /membership-applications/captcha - which captcha the form should show,
+ * if any (public, no secrets)
+ */
+app.get('/membership-applications/captcha', (c) => {
+  const challengeUrl = `${apiBaseUrl()}/membership-applications/captcha/challenge`
+  return c.json(publicCaptchaConfig(challengeUrl), StatusCodes.OK)
+})
+
+/**
+ * GET /membership-applications/captcha/challenge - a fresh Altcha challenge
+ * (public). Signed and short-lived, so nothing is stored for it.
+ */
+app.get('/membership-applications/captcha/challenge', challengeRateLimit, async (c) => {
+  return c.json(await createAltchaChallenge(), StatusCodes.OK)
+})
 
 /**
  * GET /membership-applications/metadata - courses and fields of interest
@@ -224,6 +249,19 @@ portal.post(
 
     const member = await applicationService.acceptApplication(id, membershipStartDate, reviewedBy, requestLocale(c))
 
+    // The applicant's copy of the signed application, as evidence of the
+    // mandate - generated and sent in the background
+    const locale = requestLocale(c)
+    if (member.emailPrivate) {
+      const recipient = { id, firstName: member.firstName, emailPrivate: member.emailPrivate }
+      void pdfService
+        .generateApplicationPdf(id, locale)
+        .then((pdf) => sendApplicationReceiptEmail(recipient, pdf, locale))
+        .catch((err) =>
+          logger.error('Failed to send the applicant their copy', { err: String(err), applicationId: id })
+        )
+    }
+
     const { logMemberCreated, logMembershipApplicationAccepted } = useAuditLog()
     const operatorUid = getOperatorUid(c)
     logMemberCreated(member.id, member.membershipNumber || '', member.firstName, member.lastName, operatorUid)
@@ -248,11 +286,9 @@ portal.post(
 
     const application = await applicationService.rejectApplication(id, reason, reviewedBy)
 
-    try {
-      await sendApplicationRejectedEmail(application, reason, requestLocale(c))
-    } catch (err) {
+    void sendApplicationRejectedEmail(application, reason, requestLocale(c)).catch((err) =>
       logger.error('Failed to send rejection mail', { err: String(err), applicationId: id })
-    }
+    )
 
     const { logMembershipApplicationRejected } = useAuditLog()
     logMembershipApplicationRejected(id, getOperatorUid(c))

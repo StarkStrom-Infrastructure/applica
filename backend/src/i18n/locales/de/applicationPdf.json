@@ -32,7 +32,9 @@
     "signature": "Unterschrift",
     "signedPlaceDate": "Ort, Datum",
     "submittedAt": "Eingegangen",
-    "confirmedAt": "E-Mail bestätigt"
+    "confirmedAt": "E-Mail bestätigt",
+    "consentedAt": "Zugestimmt am",
+    "declarationsVersion": "Fassung der Erklärungen"
   },
   "consents": {
     "statutes": "Satzung und Ziele anerkannt",
@@ -43,5 +45,6 @@
   "creditorIdValue": "DE98ZZZ09999999999",
   "recipientValue": "Musterverein e.V.",
   "footer": "Online über das Mitgliederportal gestellt. Die Unterschrift wurde digital erfasst.",
-  "dateLocale": "de-DE"
+  "dateLocale": "de-DE",
+  "declarationsIntro": "Die folgenden Erklärungen wurden im Wortlaut angezeigt und einzeln bestätigt. Maßgeblich ist der deutsche Wortlaut."
 }

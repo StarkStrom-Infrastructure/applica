@@ -16,9 +16,41 @@ const notify = useNotification()
 const { isValidEmail, isValidPhone, validateIbanFormat } = useFormValidation()
 const { privacyUrl } = useRuntimeConfig().public
 
-type Metadata = { courses: Array<{ id: number; name: string }>; fields: Array<{ id: number; name: string }> }
+type DeclarationKey = 'statutes' | 'sepa' | 'nda' | 'privacy'
+type Declaration = { key: DeclarationKey; title: string; body: string; confirmation: string }
+type Metadata = {
+  courses: Array<{ id: number; name: string }>
+  fields: Array<{ id: number; name: string }>
+  declarations?: { version: string; privacyNote: string; items: Declaration[] }
+}
 const { data: metadata } = await useAsyncData<Metadata>('application-metadata', () =>
   $api('/membership-applications/metadata')
+)
+
+const declarations = computed<Declaration[]>(() => metadata.value?.declarations?.items ?? [])
+
+/** Maps a declaration to the form field that holds its checkbox */
+const CONSENT_FIELDS = {
+  statutes: 'consentStatutes',
+  sepa: 'consentSepa',
+  nda: 'consentNda',
+  privacy: 'consentPrivacy',
+} as const
+const consentFieldFor = (key: DeclarationKey): (typeof CONSENT_FIELDS)[DeclarationKey] => CONSENT_FIELDS[key]
+
+/**
+ * The non-disclosure declaration has a blank for the name on the paper form;
+ * `{name}` marks it. The backend fills it the same way for the PDF.
+ */
+const declarationText = (declaration: Declaration): string =>
+  declaration.body.replace(
+    '{name}',
+    [form.value.firstName, form.value.lastName].filter(Boolean).join(' ') || '__________'
+  )
+
+/** The mandate is shown where the IBAN is entered, and again as a declaration */
+const sepaMandateText = computed(
+  () => declarations.value.find((d) => d.key === 'sepa')?.body ?? t('application.sepa.text')
 )
 
 const FACULTY_KEYS = ['mechanical', 'electrical', 'computerScience', 'business', 'design', 'other'] as const
@@ -62,6 +94,9 @@ const form = ref({
 
 const step = ref(0)
 const submitting = ref(false)
+/** Empty until the captcha is solved, or when none is configured */
+const captchaToken = ref('')
+const captchaRequired = ref(false)
 const submittedTo = ref('')
 const errors = ref<Record<string, string>>({})
 
@@ -93,7 +128,8 @@ function validateStep(): boolean {
         'postalCode',
         'city',
         'phoneMobile',
-        'emailPrivate'
+        'emailPrivate',
+        'emailUniversity'
       )
     ) {
       return false
@@ -114,8 +150,19 @@ function validateStep(): boolean {
       errors.value = { emailPrivate: t('validation.email.invalidFormat') }
       return false
     }
-    if (form.value.emailUniversity && !isValidEmail(form.value.emailUniversity)) {
+    if (!isValidEmail(form.value.emailUniversity)) {
       errors.value = { emailUniversity: t('validation.email.invalidFormat') }
+      return false
+    }
+    return true
+  }
+
+  if (step.value === 1) {
+    if (!requireFields('emergencyContactName', 'emergencyContactPhone')) {
+      return false
+    }
+    if (!isValidPhone(form.value.emergencyContactPhone)) {
+      errors.value = { emergencyContactPhone: t('validation.phone.invalidFormat') }
       return false
     }
     return true
@@ -140,6 +187,9 @@ function validateStep(): boolean {
     }
     if (!form.value.signaturePng) missing.signaturePng = t('application.errors.signatureRequired')
     if (!form.value.signedPlace.trim()) missing.signedPlace = t('application.errors.required')
+    if (captchaRequired.value && !captchaToken.value) {
+      missing.captchaToken = t('application.errors.captchaRequired')
+    }
     errors.value = missing
     return Object.keys(missing).length === 0
   }
@@ -169,10 +219,8 @@ async function submit(): Promise<void> {
         ...rest,
         faculty: isOtherFaculty.value ? facultyOther : faculty,
         phoneLandline: rest.phoneLandline || undefined,
-        emailUniversity: rest.emailUniversity || undefined,
-        emergencyContactName: rest.emergencyContactName || undefined,
-        emergencyContactPhone: rest.emergencyContactPhone || undefined,
         degree: rest.degree || undefined,
+        captchaToken: captchaToken.value || undefined,
       },
     })
     submittedTo.value = form.value.emailPrivate
@@ -298,7 +346,11 @@ async function submit(): Promise<void> {
             </el-checkbox-group>
           </FormField>
           <div class="grid gap-4 md:grid-cols-2">
-            <FormField :label="t('application.fields.emergencyContactName')" :hint="t('application.emergencyHint')">
+            <FormField
+              :label="t('application.fields.emergencyContactName')"
+              :hint="t('application.emergencyHint')"
+              :error="errors.emergencyContactName"
+            >
               <el-input v-model="form.emergencyContactName" />
             </FormField>
             <FormField :label="t('application.fields.emergencyContactPhone')" :error="errors.emergencyContactPhone">
@@ -309,8 +361,8 @@ async function submit(): Promise<void> {
 
         <template v-else-if="step === 2">
           <h2 class="text-lg font-semibold">{{ t('application.sepa.title') }}</h2>
-          <p class="text-sm">{{ t('application.sepa.text') }}</p>
-          <p class="text-sm text-text-secondary">{{ t('application.sepa.refundHint') }}</p>
+          <!-- Same wording as the declaration further on, from one source -->
+          <p class="text-sm whitespace-pre-line text-justify">{{ sepaMandateText }}</p>
           <p class="text-sm text-text-secondary">
             {{ t('application.sepa.recipient') }} · {{ t('application.sepa.creditorId') }}
           </p>
@@ -328,22 +380,36 @@ async function submit(): Promise<void> {
         </template>
 
         <template v-else>
-          <div class="space-y-4">
-            <FormField :error="errors.consentStatutes" :hint="t('application.consents.statutesHint')">
-              <el-checkbox v-model="form.consentStatutes" :label="t('application.consents.statutes')" />
-            </FormField>
-            <FormField :error="errors.consentSepa">
-              <el-checkbox v-model="form.consentSepa" :label="t('application.consents.sepa')" />
-            </FormField>
-            <FormField :error="errors.consentNda" :hint="t('application.consents.ndaHint')">
-              <el-checkbox v-model="form.consentNda" :label="t('application.consents.nda')" />
-            </FormField>
-            <FormField :error="errors.consentPrivacy" :hint="t('application.consents.privacyHint')">
-              <el-checkbox v-model="form.consentPrivacy" :label="t('application.consents.privacy')" />
-              <a v-if="privacyUrl" class="underline text-sm ml-1" :href="privacyUrl" target="_blank" rel="noopener">
+          <div class="space-y-6">
+            <p class="text-sm text-text-secondary">{{ t('application.consents.intro') }}</p>
+
+            <!--
+              Wording and order come from the backend, which is also what the
+              application PDF prints - the applicant confirms exactly the text
+              that later serves as evidence.
+            -->
+            <div
+              v-for="declaration in declarations"
+              :key="declaration.key"
+              class="border border-border rounded p-4 space-y-3"
+            >
+              <h3 class="font-semibold">{{ declaration.title }}</h3>
+              <p class="text-sm whitespace-pre-line text-justify">{{ declarationText(declaration) }}</p>
+              <FormField :error="errors[consentFieldFor(declaration.key)]">
+                <el-checkbox v-model="form[consentFieldFor(declaration.key)]">
+                  <span class="whitespace-normal">{{ declaration.confirmation }}</span>
+                </el-checkbox>
+              </FormField>
+              <a
+                v-if="declaration.key === 'privacy' && privacyUrl"
+                class="underline text-sm"
+                :href="privacyUrl"
+                target="_blank"
+                rel="noopener"
+              >
                 {{ t('common.legal.privacy') }}
               </a>
-            </FormField>
+            </div>
 
             <div class="grid gap-4 md:grid-cols-2">
               <FormField :label="t('application.fields.signedPlace')" :error="errors.signedPlace">
@@ -357,6 +423,14 @@ async function submit(): Promise<void> {
             </FormField>
           </div>
         </template>
+
+        <div v-if="step === 3" class="pt-2 space-y-1">
+          <FormCaptcha
+            @update:token="captchaToken = $event"
+            @update:required="captchaRequired = $event"
+          />
+          <small v-if="errors.captchaToken" class="text-[--el-color-danger]">{{ errors.captchaToken }}</small>
+        </div>
 
         <div class="flex justify-between pt-2">
           <el-button plain :disabled="step === 0 || submitting" @click="back">
