@@ -20,9 +20,9 @@ export const useAuditLog = (): {
   logLdapUserUpdated: (uid: string, changedFields: string[], operatorUid?: string) => void
   logLdapUserDeleted: (uid: string, operatorUid?: string) => void
   logLdapUserCreated: (uid: string, operatorUid?: string) => void
-  logAuthenticationAttempt: (username: string, success: boolean, reason?: string) => void
+  logAuthenticationAttempt: (username: string, success: boolean, reason?: string, ip?: string) => void
   logPasswordChanged: (username: string, operatorUid?: string) => void
-  logAccessDenied: (username: string, resource: string, reason: string) => void
+  logAccessDenied: (username: string, resource: string, reason: string, ip?: string) => void
   logMembershipApplicationSubmitted: (applicationId: number, anonymizedIp: string) => void
   logMembershipApplicationConfirmed: (applicationId: number) => void
   logMembershipApplicationAccepted: (applicationId: number, memberId: number, operatorUid?: string) => void
@@ -176,12 +176,14 @@ export const useAuditLog = (): {
   const logAuthenticationAttempt = (
     username: string,
     success: boolean,
-    reason?: string
+    reason?: string,
+    ip?: string
   ): void => {
     if (success) {
       logger.info('AUDIT: Authentication successful', {
         action: 'AUTH_SUCCESS',
         username,
+        ip: ip || 'unknown',
         timestamp: new Date().toISOString(),
       })
     } else {
@@ -189,6 +191,7 @@ export const useAuditLog = (): {
         action: 'AUTH_FAILED',
         username,
         reason: reason || 'Unknown',
+        ip: ip || 'unknown',
         timestamp: new Date().toISOString(),
       })
     }
@@ -215,13 +218,15 @@ export const useAuditLog = (): {
   const logAccessDenied = (
     username: string,
     resource: string,
-    reason: string
+    reason: string,
+    ip?: string
   ): void => {
     logger.warn('AUDIT: Access denied', {
       action: 'ACCESS_DENIED',
       username,
       resource,
       reason,
+      ip: ip || 'unknown',
       timestamp: new Date().toISOString(),
     })
   }

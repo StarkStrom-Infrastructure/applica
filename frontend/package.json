@@ -9,6 +9,7 @@
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
     "lint": "eslint .",
+    "test": "bun test",
     "lint:fix": "eslint . --fix",
     "licenses:generate": "node scripts/generate-licenses.mjs"
   },
@@ -23,10 +24,10 @@
     "@unocss/nuxt": "~66.9.2",
     "@vee-validate/nuxt": "^4.15.1",
     "@vee-validate/zod": "^4.15.1",
-    "baseline-browser-mapping": "^2.11.25",
-    "caniuse-lite": "^1.0.30001810",
+    "baseline-browser-mapping": "^2.11.27",
+    "caniuse-lite": "^1.0.30001814",
     "change-case": "^5.4.4",
-    "eslint": "^10.11.0",
+    "eslint": "^10.12.0",
     "license-checker-rseidelsohn": "^5.0.1",
     "ngx-iban-validator": "^1.2.4",
     "nuxt": "^4.5.2",
@@ -41,8 +42,8 @@
   ],
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",
-    "altcha": "^3.2.3",
-    "element-plus": "^2.14.6",
+    "altcha": "^3.3.0",
+    "element-plus": "^2.14.7",
     "pinia": "^4.0.3",
     "signature_pad": "^5.1.4",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"

@@ -23,9 +23,13 @@ jobs:
       fail-fast: false
       matrix:
         image: [backend, frontend]
-    env:
-      IMAGE: ghcr.io/${{ github.repository }}-${{ matrix.image }}:latest
     steps:
+      # An image reference has to be lower case, and github.repository keeps
+      # the owner's spelling - "GoliathLabs". Trivy could not even parse it:
+      # "could not parse reference: ghcr.io/GoliathLabs/applica-backend".
+      - name: The image to scan
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}-${{ matrix.image }}:latest" >> "$GITHUB_ENV"
+
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
         with:
@@ -44,7 +48,7 @@ jobs:
 
       - name: Upload to code scanning
         if: ${{ !github.event.repository.private }}
-        uses: github/codeql-action/upload-sarif@1c5b675653bb5c22dbe9b12b556ec555138e09fd # v4.38.1
+        uses: github/codeql-action/upload-sarif@2892aa5e19bbd11bc0cff5427e3b750a04d9e3c2 # v4.38.2
         with:
           sarif_file: trivy.sarif
           category: trivy-${{ matrix.image }}

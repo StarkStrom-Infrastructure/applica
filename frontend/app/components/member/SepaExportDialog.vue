@@ -97,6 +97,7 @@
 import { computed, ref, reactive } from 'vue'
 import * as XLSX from 'xlsx'
 import type { Member } from '~/types/member'
+import { splitForSepa } from '~/utils/sepaExport'
 
 const { t } = useI18n()
 const { validateIbanFormat } = useFormValidation()
@@ -191,51 +192,14 @@ const handleExport = async (): Promise<void> => {
       bic: bankDetails.get(m.id)?.bic ?? null,
     }))
 
-    // A stored IBAN can be wrong (legacy data, imports): a debit on it would
-    // just bounce, so those members are left out and named
-    const withBrokenIban = membersWithBank.filter(
-      (m) => m.iban && !validateIbanFormat(m.iban).valid
-    )
-    invalidIbanMembers.value = withBrokenIban.map(
-      (m) => `${m.membershipNumber ?? '?'} ${m.lastName}, ${m.firstName}`
-    )
-
-    // Filter and categorize members
-    const validMembers = membersWithBank.filter(
-      (m) =>
-        m.iban &&
-        validateIbanFormat(m.iban).valid &&
-        m.bic &&
-        (m.emailPrivate || m.emailUniversity) &&
-        m.membershipNumber &&
-        m.payment !== false
-    )
-
-    // Filter out non-paying honorary members
-    const payingMembers = validMembers.filter((m) => {
-      if (m.isHonoraryMember && m.payment === false) return false
-      return true
+    // Who goes into which file is decided in app/utils/sepaExport.ts, where
+    // it can be tested without a browser
+    const { erstlastschrift, folgelastschrift, invalidIban } = splitForSepa(membersWithBank, {
+      folgelastschriftCutoff: form.folgelastschriftCutoff,
+      terminatedUntil: form.terminatedUntil,
+      isValidIban: (iban) => validateIbanFormat(iban).valid,
     })
-
-    // Filter by termination date - exclude terminated members BEFORE the cutoff date
-    const activeOrTerminatedWithin = payingMembers.filter((m) => {
-      if (!m.membershipEndDate) return true // Active members
-      if (!form.terminatedUntil) return false // Exclude all terminated if no cutoff
-      // Exclude members who terminated ON or BEFORE the cutoff
-      return new Date(m.membershipEndDate) > form.terminatedUntil
-    })
-
-    // Split by folgelastschrift cutoff
-    const erstlastschrift: Member[] = []
-    const folgelastschrift: Member[] = []
-
-    activeOrTerminatedWithin.forEach((member) => {
-      if (new Date(member.membershipStartDate) <= form.folgelastschriftCutoff!) {
-        folgelastschrift.push(member)
-      } else {
-        erstlastschrift.push(member)
-      }
-    })
+    invalidIbanMembers.value = invalidIban
 
     // Matches the column layout of the existing Ex-Sepa import template (see Folge.xlsx),
     // with 'abw. Kontoinh.' added for members whose account holder differs from their own name.

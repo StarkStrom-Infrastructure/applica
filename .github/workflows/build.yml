@@ -38,6 +38,10 @@ jobs:
         working-directory: ./backend
         run: bunx tsc --noEmit
 
+      - name: Test backend
+        working-directory: ./backend
+        run: bun test
+
       - name: Install frontend dependencies
         working-directory: ./frontend
         run: bun install --frozen-lockfile
@@ -45,6 +49,10 @@ jobs:
       - name: Lint frontend
         working-directory: ./frontend
         run: bun run lint
+
+      - name: Test frontend
+        working-directory: ./frontend
+        run: bun test
 
       - name: Check third-party license notices are up to date
         working-directory: ./frontend
@@ -126,6 +134,10 @@ jobs:
           load: ${{ steps.push.outputs.value != 'true' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          # The release stage runs apt-get upgrade. From the cache, that layer
+          # stays as old as the base image digest, and Debian security fixes
+          # never land (the weekly Trivy run keeps failing on them)
+          no-cache-filters: release
           tags: ${{ steps.meta-backend.outputs.tags }}
           labels: ${{ steps.meta-backend.outputs.labels }}
           build-args: |
@@ -161,6 +173,7 @@ jobs:
           load: ${{ steps.push.outputs.value != 'true' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          no-cache-filters: release
           tags: ${{ steps.meta-frontend.outputs.tags }}
           labels: ${{ steps.meta-frontend.outputs.labels }}
           build-args: |

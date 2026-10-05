@@ -1,0 +1,26 @@
+# Parses the JSON log lines of the applica backend.
+#
+# Install to /etc/crowdsec/parsers/s01-parse/applica.yaml and give the
+# acquisition the label `type: applica` (see docs/5-deployment.md).
+onsuccess: next_stage
+name: applica/applica-backend
+description: "Parse the audit log lines of the applica backend"
+filter: "evt.Parsed.program == 'applica' || evt.Line.Labels.type == 'applica'"
+nodes:
+  - filter: "evt.Line.Raw startsWith '{'"
+    statics:
+      - target: evt.StrTime
+        expression: JsonExtract(evt.Line.Raw, "timestamp")
+      - meta: log_type
+        expression: JsonExtract(evt.Line.Raw, "meta.action")
+      - meta: source_ip
+        expression: JsonExtract(evt.Line.Raw, "meta.ip")
+      - meta: username
+        expression: JsonExtract(evt.Line.Raw, "meta.username")
+      - meta: http_path
+        expression: JsonExtract(evt.Line.Raw, "meta.path")
+statics:
+  - meta: service
+    value: applica
+  - meta: datasource_type
+    expression: evt.Line.Module

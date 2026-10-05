@@ -1,0 +1,10 @@
+# Where CrowdSec reads the applica logs. Install to
+# /etc/crowdsec/acquis.d/applica.yaml.
+#
+# The backend writes JSON to stdout, so the container log is the source.
+# Adjust container_name to match your compose project.
+source: docker
+container_name:
+  - applica-backend
+labels:
+  type: applica

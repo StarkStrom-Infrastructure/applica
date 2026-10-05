@@ -37,13 +37,29 @@ const CONFIRMATION_VALID_DAYS = 7
 // application, and this route is the only one open without a login
 const publicBodyLimit = limitBodySize(1024 * 1024)
 
-// At most 5 applications per IP per hour ...
-const submitRateLimit = rateLimit({ windowMs: 60 * 60 * 1000, max: 5, methods: ['POST'] })
-// ... and 20 attempts per hour to guess a confirmation token
-const confirmRateLimit = rateLimit({ windowMs: 60 * 60 * 1000, max: 20, methods: ['GET'] })
+const HOUR = 60 * 60 * 1000
+
+// Applications per address per hour. The default suits a form reached from
+// the internet; a club where everyone registers from the same wifi should
+// raise it, or list that network in RATE_LIMIT_TRUSTED_NETWORKS.
+const submitRateLimit = rateLimit({
+  windowMs: HOUR,
+  max: Number(process.env['APPLICATION_RATE_LIMIT'] || 5),
+  methods: ['POST'],
+})
+// Attempts per hour to guess a confirmation token
+const confirmRateLimit = rateLimit({
+  windowMs: HOUR,
+  max: Number(process.env['APPLICATION_CONFIRM_RATE_LIMIT'] || 20),
+  methods: ['GET'],
+})
 // Challenges are cheap to hand out but not free: a widget asks for one per
 // visit, a reload gets another
-const challengeRateLimit = rateLimit({ windowMs: 60 * 60 * 1000, max: 60, methods: ['GET'] })
+const challengeRateLimit = rateLimit({
+  windowMs: HOUR,
+  max: Number(process.env['CAPTCHA_CHALLENGE_RATE_LIMIT'] || 60),
+  methods: ['GET'],
+})
 
 function requestLocale(c: { req: { header: (name: string) => string | undefined } }): 'en' | 'de' {
   return c.req.header('x-locale') === 'en' ? 'en' : 'de'
@@ -79,6 +95,12 @@ app.post(
     const ip = clientIp(c)
 
     if (!(await verifyCaptcha(data.captchaToken, ip))) {
+      logger.warn('AUDIT: Captcha rejected', {
+        action: 'CAPTCHA_FAILED',
+        ip: ip || 'unknown',
+        path: '/membership-applications',
+        timestamp: new Date().toISOString(),
+      })
       // Said plainly: unlike the duplicate check below, this is something the
       // applicant can fix by solving the captcha again
       return c.json({ message: 'Captcha verification failed' }, StatusCodes.BAD_REQUEST)

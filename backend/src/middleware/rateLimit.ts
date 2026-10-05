@@ -2,6 +2,7 @@ import type { Context, Next } from 'hono'
 import { StatusCodes } from 'http-status-codes'
 import { logger } from '../common/logger'
 import { clientIp } from '../common/clientIp'
+import { isTrustedAddress } from '../common/trustedNetworks'
 
 type Entry = { count: number; reset: number }
 
@@ -39,6 +40,13 @@ export function rateLimit(opts?: { windowMs?: number; max?: number; methods?: st
       // every limit here is bypassed by varying X-Forwarded-For
       const ip = clientIp(c) ?? 'unknown'
 
+      // A shared address, such as the club wifi on a registration evening,
+      // is one address but many people. Counting them together would lock
+      // out everyone after the first few.
+      if (isTrustedAddress(ip)) {
+        return next()
+      }
+
       const now = Date.now()
       const entry = store.get(ip)
 
@@ -49,6 +57,14 @@ export function rateLimit(opts?: { windowMs?: number; max?: number; methods?: st
         if (entry.count > max) {
           const retryAfter = Math.ceil((entry.reset - now) / 1000)
           const headers = { 'Retry-After': String(retryAfter) }
+          // Carries the address so a log watcher (e.g. CrowdSec) can act on it
+          logger.warn('AUDIT: Rate limit exceeded', {
+            action: 'RATE_LIMITED',
+            ip,
+            path: new URL(c.req.url).pathname,
+            method: c.req.method,
+            timestamp: new Date().toISOString(),
+          })
           return c.json({ message: 'Too many requests' }, StatusCodes.TOO_MANY_REQUESTS, headers)
         }
       }

@@ -1,0 +1,82 @@
+# Scenarios for the applica portal. Install to
+# /etc/crowdsec/scenarios/applica.yaml.
+#
+# They lean on the events the backend writes itself, so they see what a
+# reverse-proxy log cannot: that a login was answered with "wrong password"
+# rather than just a 401, and that a captcha was rejected.
+type: leaky
+name: applica/applica-login-bruteforce
+description: "Someone is guessing passwords against the member portal"
+filter: "evt.Meta.service == 'applica' && evt.Meta.log_type == 'AUTH_FAILED'"
+groupby: evt.Meta.source_ip
+distinct: evt.Meta.username
+capacity: 5
+leakspeed: 10m
+blackhole: 5m
+reprocess: true
+labels:
+  service: applica
+  type: bruteforce
+  remediation: true
+  confidence: 3
+  spoofable: 0
+  behavior: "http:bruteforce"
+---
+type: leaky
+name: applica/applica-login-bruteforce-single-user
+description: "Many failed logins for one account from one address"
+filter: "evt.Meta.service == 'applica' && evt.Meta.log_type == 'AUTH_FAILED'"
+groupby: evt.Meta.source_ip
+capacity: 10
+leakspeed: 5m
+blackhole: 5m
+labels:
+  service: applica
+  type: bruteforce
+  remediation: true
+  confidence: 3
+  spoofable: 0
+  behavior: "http:bruteforce"
+---
+type: leaky
+name: applica/applica-rate-limit-hammering
+description: "Keeps hitting the rate limit instead of backing off"
+filter: "evt.Meta.service == 'applica' && evt.Meta.log_type == 'RATE_LIMITED'"
+groupby: evt.Meta.source_ip
+capacity: 30
+leakspeed: 1m
+blackhole: 10m
+labels:
+  service: applica
+  type: http_dos
+  remediation: true
+  confidence: 2
+  spoofable: 0
+---
+type: leaky
+name: applica/applica-application-form-abuse
+description: "Repeatedly failing the captcha on the public application form"
+filter: "evt.Meta.service == 'applica' && evt.Meta.log_type == 'CAPTCHA_FAILED'"
+groupby: evt.Meta.source_ip
+capacity: 5
+leakspeed: 30m
+blackhole: 30m
+labels:
+  service: applica
+  type: bruteforce
+  remediation: true
+  confidence: 2
+  spoofable: 0
+---
+type: trigger
+name: applica/applica-access-denied
+description: "A valid login without permission for the portal"
+filter: "evt.Meta.service == 'applica' && evt.Meta.log_type == 'ACCESS_DENIED'"
+groupby: evt.Meta.source_ip
+blackhole: 1m
+labels:
+  service: applica
+  type: bruteforce
+  remediation: false
+  confidence: 1
+  spoofable: 0

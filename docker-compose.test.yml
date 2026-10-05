@@ -35,6 +35,12 @@ services:
       - PUBLIC_API_BASE_URL=http://localhost:8080/api
       # Captcha on the public application form: none | altcha | turnstile
       - CAPTCHA_PROVIDER=${CAPTCHA_PROVIDER:-altcha}
+      # The browser tests drive everything from one address; the default of
+      # 60 a minute is for real visitors, not for a test run
+      - RATE_LIMIT_MAX=${RATE_LIMIT_MAX:-1000}
+      - RATE_LIMIT_TRUSTED_NETWORKS=${RATE_LIMIT_TRUSTED_NETWORKS:-}
+      - APPLICATION_RATE_LIMIT=${APPLICATION_RATE_LIMIT:-5}
+      - LOGIN_RATE_LIMIT=${LOGIN_RATE_LIMIT:-10}
       # SSO login against the mock provider (see the oidc service)
       - AUTH_MODE=${AUTH_MODE:-both}
       - OIDC_ISSUER=${OIDC_ISSUER:-http://oidc.local:8090/applica}

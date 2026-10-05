@@ -51,3 +51,52 @@ docker compose up -d
 
 To roll back, set `IMAGE_TAG` to the previous version and run the same two
 commands. The About page of the app shows which version is running.
+
+## CrowdSec
+
+The backend writes its security events as JSON to stdout, each with the
+client address, so CrowdSec can act on what happens inside the application -
+not just on what the reverse proxy sees. A proxy log shows a 401; these lines
+show that a password was wrong, which account was tried, and that a captcha
+was rejected.
+
+Ready-made configuration is in [`deploy/crowdsec/`](https://github.com/GoliathLabs/applica/tree/master/deploy/crowdsec):
+
+```bash
+cp deploy/crowdsec/parsers/s01-parse/applica.yaml /etc/crowdsec/parsers/s01-parse/
+cp deploy/crowdsec/scenarios/applica.yaml         /etc/crowdsec/scenarios/
+cp deploy/crowdsec/acquis.yaml                    /etc/crowdsec/acquis.d/applica.yaml
+systemctl reload crowdsec
+```
+
+Adjust `container_name` in the acquisition to match the compose project.
+
+### Events it reads
+
+| `action` | Written when |
+| --- | --- |
+| `AUTH_FAILED` | a login was refused, with the account that was tried |
+| `AUTH_SUCCESS` | a login worked |
+| `ACCESS_DENIED` | correct password, but not a field leader |
+| `RATE_LIMITED` | a rate limit was hit, with the path |
+| `CAPTCHA_FAILED` | the public application form was submitted without a valid captcha |
+
+### Scenarios
+
+| Scenario | Fires on |
+| --- | --- |
+| `applica-login-bruteforce` | 5 failed logins for *different* accounts from one address in 10 minutes |
+| `applica-login-bruteforce-single-user` | 10 failed logins from one address in 5 minutes |
+| `applica-rate-limit-hammering` | 30 rate-limit hits a minute instead of backing off |
+| `applica-application-form-abuse` | 5 rejected captchas in 30 minutes |
+| `applica-access-denied` | someone with a valid password but no permission (alert only, no ban) |
+
+### Two things to know
+
+⚠️ **`TRUST_PROXY=true` is what makes this useful.** Without it the backend
+logs the proxy's address for every request and CrowdSec would ban the proxy.
+
+These lines carry the full IP address, unlike the membership application
+audit trail, which deliberately keeps only a shortened one. Defending against
+attacks is what the full address is for; it has no other use here, so keep
+the log retention of the container as short as the rest of your setup allows.

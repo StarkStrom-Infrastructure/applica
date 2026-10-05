@@ -43,9 +43,65 @@ Run these before opening a pull request - CI runs the same checks, and
 builds the frontend as part of the Docker image:
 
 ```bash
-cd backend && bun run lint && bunx tsc --noEmit
-cd frontend && bun run lint && bun run build
+cd backend  && bun run lint && bunx tsc --noEmit && bun test
+cd frontend && bun run lint && bun test && bun run build
 ```
+
+## Tests
+
+`bun test` runs them - no test framework to install, it is built into the
+runtime. Tests live next to what they cover, in `__tests__` directories.
+
+```bash
+cd backend && bun test                       # everything
+cd backend && bun test src/common/__tests__  # one directory
+cd backend && bun test --watch               # while working on it
+```
+
+What is covered so far is the code where a mistake is expensive and quiet:
+
+| Area | Why it is tested |
+| --- | --- |
+| `common/crypto` | bank details at rest: round trip, a fresh IV each time, a tampered value refused, masking, confirmation tokens |
+| `common/logger` | that bank details and passwords never reach a log line (the leak from #90) |
+| `common/clientIp` | that `X-Forwarded-For` is ignored unless `TRUST_PROXY` says otherwise (the hole from #84) |
+| `common/util` | LDAP filter escaping - the only defence against filter injection |
+| `common/pngInk` | the signature stays the shape it was, in black (#85) |
+| `utils/sepaExport` | who lands in which debit file, and who is left out (#80) |
+
+Anything needing a database or LDAP is covered by the browser tests below
+rather than here.
+
+### Browser tests
+
+`e2e/` drives the real thing against the [test stack](3-test-stack.md),
+which has to be running:
+
+```bash
+docker compose -f docker-compose.test.yml --env-file .env.test up -d
+cd e2e && bun install && bunx playwright install chromium
+bun run test              # all of it, about 30 seconds
+bun run test:headed       # watch it happen
+bun run report            # the report of the last run
+```
+
+| Spec | What it covers |
+| --- | --- |
+| `membership-application` | the whole way: public form, the declarations in full, signature, captcha, confirmation mail, the board accepting, the masked IBAN, the PDF coming back |
+| `exports` | both CSV exports, the SEPA date format, the split, unusable IBANs named |
+| `accessibility` | contrast on login, application form, members and applications |
+
+The suite signs in once and reuses the session - the login route allows ten
+attempts a minute, and a suite that signs in per test walks into its own
+rate limit.
+
+⚠️ The public form allows five submissions per address per hour. Running
+the suite repeatedly hits that; restart the backend to clear it
+(`docker compose -f docker-compose.test.yml --env-file .env.test restart backend`).
+The test says so when it happens rather than reporting a missing element.
+
+It runs in CI as its own workflow, because starting the stack takes minutes
+where the other checks take seconds.
 
 ## Security and lint workflows
 

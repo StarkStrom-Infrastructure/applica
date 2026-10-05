@@ -153,7 +153,16 @@ app.use(
 )
 
 // Apply rate limiting middleware to all HTTP methods
-app.use('*', rateLimit({ windowMs: 60_000, max: 60 }))
+// Tunable because it depends on the deployment: a club of 500 behind one
+// office NAT needs more headroom than the default, and the browser tests
+// drive the whole portal from a single address
+app.use(
+  '*',
+  rateLimit({
+    windowMs: Number(process.env['RATE_LIMIT_WINDOW_MS'] || 60_000),
+    max: Number(process.env['RATE_LIMIT_MAX'] || 60),
+  })
+)
 
 // The public application routes are mounted first on purpose: the protected
 // sub-apps register their auth middleware on '/*' without a base path, so it

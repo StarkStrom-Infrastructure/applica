@@ -10,6 +10,8 @@
     "allowJs": true,
     // Bundler mode
     "moduleResolution": "bundler",
+    // bun-types carries the `bun:test` module used by the tests
+    "types": ["bun-types"],
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "noEmit": true,

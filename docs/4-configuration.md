@@ -36,6 +36,44 @@ from the `.env` file next to `docker-compose.yml` - start from
 | `APPLICATION_UNCONFIRMED_DAYS` | `14` | After how many days an application whose email was never confirmed is deleted |
 | `APPLICATION_REJECTED_DAYS` | `180` | After how many days a rejected application is deleted |
 
+### Rate limits
+
+Every limit counts per client address.
+
+| Variable | Default | Applies to |
+| --- | --- | --- |
+| `RATE_LIMIT_MAX` | `60` | Requests per window, across the whole API |
+| `RATE_LIMIT_WINDOW_MS` | `60000` | Length of that window in milliseconds |
+| `LOGIN_RATE_LIMIT` | `10` | Login attempts a minute |
+| `APPLICATION_RATE_LIMIT` | `5` | Applications submitted an hour |
+| `APPLICATION_CONFIRM_RATE_LIMIT` | `20` | Confirmation links opened an hour |
+| `CAPTCHA_CHALLENGE_RATE_LIMIT` | `60` | Captcha challenges handed out an hour |
+| `RATE_LIMIT_TRUSTED_NETWORKS` | empty | Addresses and CIDR ranges that skip all of the above |
+
+⚠️ **One address is not one person where members share a network.** At a
+club evening everyone registers from the same wifi: the fifth application
+in an hour would lock out the sixth, and a few people browsing the portal
+at once reach 60 requests a minute between them.
+
+List that network instead of raising every limit:
+
+```env
+RATE_LIMIT_TRUSTED_NETWORKS=203.0.113.0/24,2001:db8:1234::/48
+```
+
+Plain addresses and CIDR ranges, IPv4 and IPv6, separated by commas. An
+entry that cannot be read is logged and ignored, so a typo does not quietly
+exempt everything.
+
+What still applies to a trusted network: the captcha on the public form,
+the limit of three open applications per email address, and every
+permission check. The limiter guards against floods from strangers; it was
+never the only thing between the form and abuse.
+
+⚠️ This needs `TRUST_PROXY=true` behind a reverse proxy, otherwise every
+request carries the proxy's address and listing a member network has no
+effect.
+
 ### Behind a reverse proxy
 
 | Variable | Default | Description |

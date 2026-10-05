@@ -11,6 +11,7 @@ import { sign } from 'hono/jwt'
 import { env } from 'hono/adapter'
 import { rateLimit } from '../middleware/rateLimit'
 import { requireAuth } from '../middleware/auth'
+import { clientIp } from '../common/clientIp'
 import { setCookie, deleteCookie, getCookie } from 'hono/cookie'
 import {
   oidcEnabled,
@@ -31,7 +32,17 @@ const frontendUrl = (): string =>
   (process.env['FRONTEND_ORIGIN'] || 'http://localhost:3000').split(',')[0].trim().replace(/\/$/, '')
 
 // Stricter limit on login to slow down credential brute-forcing
-app.use('/login', rateLimit({ windowMs: 60_000, max: 10, methods: ['POST'] }))
+// Guessing passwords is the thing this stops, so it stays tight. A board
+// sharing one address should be listed in RATE_LIMIT_TRUSTED_NETWORKS
+// rather than have this raised.
+app.use(
+  '/login',
+  rateLimit({
+    windowMs: 60_000,
+    max: Number(process.env['LOGIN_RATE_LIMIT'] || 10),
+    methods: ['POST'],
+  })
+)
 
 /** What the login page needs to know before showing anything */
 app.get('/methods', (c) =>
@@ -194,7 +205,7 @@ app.post('/login', zValidator('json', Login), async (c) => {
     if (groupEntries.length === 0) {
       // Log access denied for audit trail
       const { logAccessDenied } = useAuditLog()
-      logAccessDenied(req.userName, '/auth/login', 'User is not a field leader')
+      logAccessDenied(req.userName, '/auth/login', 'User is not a field leader', clientIp(c))
       
       throw new HTTPException(StatusCodes.FORBIDDEN, {
         message: 'Access denied. Only field leaders can login.',
@@ -203,7 +214,7 @@ app.post('/login', zValidator('json', Login), async (c) => {
 
     // Log successful authentication for audit trail
     const { logAuthenticationAttempt } = useAuditLog()
-    logAuthenticationAttempt(req.userName, true, 'Successful login')
+    logAuthenticationAttempt(req.userName, true, 'Successful login', clientIp(c))
 
     return c.json({
       user: payload,
@@ -214,7 +225,7 @@ app.post('/login', zValidator('json', Login), async (c) => {
       // Log failed authentication for audit trail
       const { logAuthenticationAttempt } = useAuditLog()
       const reason = err.message || 'Unknown error'
-      logAuthenticationAttempt(req.userName, false, reason)
+      logAuthenticationAttempt(req.userName, false, reason, clientIp(c))
       throw err
     }
 
@@ -222,7 +233,7 @@ app.post('/login', zValidator('json', Login), async (c) => {
 
     // Log failed authentication for audit trail
     const { logAuthenticationAttempt } = useAuditLog()
-    logAuthenticationAttempt(req.userName, false, 'LDAP error')
+    logAuthenticationAttempt(req.userName, false, 'LDAP error', clientIp(c))
 
     // For LDAP specific errors we return a generic unauthorized to avoid leaking details
     throw new HTTPException(StatusCodes.UNAUTHORIZED, {
