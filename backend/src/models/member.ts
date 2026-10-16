@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { createInsertSchema } from 'drizzle-zod'
 import { members } from '../db/schema'
+import { isValidPhone, PHONE_FORMAT_MESSAGE } from '../common/phone'
 
 const BaseSchema = createInsertSchema(members)
 
@@ -12,9 +13,7 @@ const phoneValidator = z.union([
   z
     .string()
     .trim()
-    .refine((value) => /^\+\d[\d\s\-()]+$/.test(value) && value.replace(/\D/g, '').length >= 8, {
-      message: 'Invalid phone format. Use international format like +49 or +44',
-    }),
+    .refine(isValidPhone, { message: PHONE_FORMAT_MESSAGE }),
   z.null()
 ]).optional()
 

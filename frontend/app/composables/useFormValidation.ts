@@ -13,6 +13,7 @@ type FormValidation = {
   isValidPhone: (phone: string) => boolean
   suggestPhoneNumber: (phone: string) => string | null
   validateIbanFormat: (iban: string) => { valid: boolean; error?: string }
+  ibanErrorKey: (iban: string) => string | null
   validateEmail: (email: string, required?: boolean) => string
   validatePhone: (phone: string, required?: boolean) => string
 }
@@ -71,29 +72,38 @@ export const useFormValidation = (): FormValidation => {
   }
 
   /**
-   * Validates IBAN format using ngx-iban-validator
-   * Returns detailed error information
+   * What is wrong with an IBAN, as an i18n key - null when it is fine.
+   * Checked with ngx-iban-validator (country, length, pattern, checksum).
    */
-  const validateIbanFormat = (iban: string): { valid: boolean; error?: string } => {
+  const ibanErrorKey = (iban: string): string | null => {
     if (!iban?.trim()) {
-      return { valid: false, error: t('validation.iban.required') }
+      return 'validation.iban.required'
     }
 
     const validation = validateIBAN(iban)
     if (validation !== null && validation.ibanInvalid) {
       if (validation.error?.countryUnsupported) {
-        return { valid: false, error: t('validation.iban.countryUnsupported') }
+        return 'validation.iban.countryUnsupported'
       }
       if (validation.error?.codeLengthInvalid) {
-        return { valid: false, error: t('validation.iban.lengthInvalid') }
+        return 'validation.iban.lengthInvalid'
       }
       if (validation.error?.patternInvalid) {
-        return { valid: false, error: t('validation.iban.patternInvalid') }
+        return 'validation.iban.patternInvalid'
       }
-      return { valid: false, error: t('validation.iban.invalid') }
+      return 'validation.iban.invalid'
     }
 
-    return { valid: true }
+    return null
+  }
+
+  /**
+   * Validates IBAN format using ngx-iban-validator
+   * Returns detailed error information
+   */
+  const validateIbanFormat = (iban: string): { valid: boolean; error?: string } => {
+    const key = ibanErrorKey(iban)
+    return key ? { valid: false, error: t(key) } : { valid: true }
   }
 
   /**
@@ -123,6 +133,7 @@ export const useFormValidation = (): FormValidation => {
     isValidPhone,
     suggestPhoneNumber,
     validateIbanFormat,
+    ibanErrorKey,
     validateEmail,
     validatePhone,
   }

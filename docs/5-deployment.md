@@ -24,6 +24,13 @@ directly - the header can then be made up (see
 [Configuration](4-configuration.md#behind-a-reverse-proxy)). The LDAP directory is not
 part of it - the backend connects to the club's existing server.
 
+A variable in `.env` only reaches the containers if `docker-compose.yml`
+names it in the service's `environment`. The shipped file names every
+variable from [Configuration](4-configuration.md) and a test keeps it that
+way; a local copy or override of the compose file has to do the same.
+Check what the backend actually got with
+`docker compose exec backend printenv TRUST_PROXY`.
+
 ## Setup
 
 1. Copy `.env.example` to `.env` next to `docker-compose.yml` and fill it in
@@ -51,6 +58,70 @@ docker compose up -d
 
 To roll back, set `IMAGE_TAG` to the previous version and run the same two
 commands. The About page of the app shows which version is running.
+
+## Logs
+
+The backend writes JSON lines to stdout, one per request plus whatever goes
+wrong. Two kinds of values are masked as `[redacted]` before a line is
+written:
+
+- **fields** that hold secrets or bank details (`iban`, `password`, `token`,
+  `authorization`, ...), wherever they sit in the logged object
+- **query parameters** with a secret in them, in every logged string - the
+  request URL, error messages quoting a URL. The parameter name stays, so the
+  line still shows that a token was there:
+  `/api/membership-applications/confirm?token=[redacted]`
+
+Query parameters are matched by name, case and `-`/`_` ignored: `code`,
+`state`, `session_state`, `nonce`, `code_verifier`, `assertion`, `sig`,
+`signature`, `otp`, `auth`, `authorization`, `cookie`, `jwt`, `iban`, `bic`,
+and anything ending in `token`, `secret`, `password`, `passwd` or `key`. The
+list is in `backend/src/common/redactUrl.ts`; a route that takes a secret
+under another name has to add it there.
+
+⚠️ This covers the backend's own log only. A reverse proxy in front of it
+logs the full URL of each request, the confirmation token included - drop the
+query string from its access log or keep that log short-lived.
+
+## Cleaning up phone numbers
+
+Older CSV imports stored phone numbers the member form refuses (`151 …`,
+`0151/…`, `+49049 …`), and such a record can't be saved until the number is
+fixed. A one-off command converts what is unambiguous to `+49…`; the rules
+are in [Features](1-features.md#import-and-export). It isn't run on startup.
+
+1. Dry run - writes nothing and prints only counts per field and pattern
+   (how many would change, how many stay invalid), never a number or a name:
+
+   ```bash
+   docker compose exec backend bun run db:normalise-phones
+   ```
+
+2. Back up the database, then apply. All changes go into one transaction;
+   if anything fails, nothing is written.
+
+   ```bash
+   docker compose exec postgres sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > applica-before-phones.sql
+   docker compose exec backend bun run db:normalise-phones --apply
+   ```
+
+Every changed member gets an audit entry (`MEMBER_UPDATED`, operator
+`system:normalise-phones`, the changed field names only). Running it again
+changes nothing more.
+
+**LDAP**: a member update mirrors the mobile number (or, without one, the
+landline) into the LDAP attribute `mobile`, so `--apply` does the same for
+linked members whose mirrored number changed - but only where LDAP holds
+that same number in the old spelling. A number set in LDAP directly is left
+alone, and so is an empty one. `--skip-ldap` leaves LDAP out entirely. If the
+LDAP sync fails, the database changes stay and the command exits with 3; a
+rerun doesn't retry LDAP, the next edit of the member mirrors the number.
+
+Exit codes: 0 done, 1 failed and rolled back, 2 wrong arguments, 3 database
+done but the LDAP sync failed for some members.
+
+Rollback: restore the dump (`psql` into an emptied database), or leave it -
+the converted numbers are the same numbers in `+49…` form.
 
 ## CrowdSec
 

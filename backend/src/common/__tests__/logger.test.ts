@@ -93,3 +93,23 @@ describe('levels', () => {
     expect(called).toBe(false)
   })
 })
+
+describe('URLs in the meta', () => {
+  // Whatever the key is called: the member validation hook logs `url`, error
+  // messages may quote the URL they failed on
+  test('secret query parameters are masked in any string', () => {
+    const line = capture(() =>
+      logger.error('x', {
+        url: 'https://portal.example.org/api/membership-applications/confirm?token=s3cr3t-value&a=1',
+        err: new Error('request to https://idp.example.org/token?code=c0de-value failed'),
+      })
+    )
+
+    expect(line).not.toContain('s3cr3t-value')
+    expect(line).not.toContain('c0de-value')
+
+    const meta = JSON.parse(line).meta
+    expect(meta.url).toBe('https://portal.example.org/api/membership-applications/confirm?token=[redacted]&a=1')
+    expect(meta.err.message).toBe('request to https://idp.example.org/token?code=[redacted] failed')
+  })
+})

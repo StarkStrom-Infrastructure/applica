@@ -72,11 +72,18 @@
       "text": "Wir haben dir eine E-Mail an {email} geschickt. Bitte bestätige darin deine Adresse – erst danach geht dein Antrag bei uns ein.",
       "spamHint": "Keine E-Mail bekommen? Schau bitte auch im Spam-Ordner nach."
     },
+    "confirm": {
+      "title": "Antrag bestätigen",
+      "text": "Ein Klick auf den Button bestätigt deine E-Mail-Adresse – erst danach geht dein Antrag bei uns ein.",
+      "button": "Antrag bestätigen"
+    },
     "confirmed": {
       "okTitle": "Antrag bestätigt",
       "okText": "Danke! Dein Mitgliedsantrag ist bei uns eingegangen. Wir melden uns, sobald er bearbeitet wurde.",
+      "alreadyTitle": "Bereits bestätigt",
+      "alreadyText": "Deine Anmeldung ist bereits bestätigt und bei uns eingegangen. Wir melden uns, sobald dein Antrag bearbeitet wurde.",
       "invalidTitle": "Link ungültig",
-      "invalidText": "Dieser Bestätigungslink ist ungültig, abgelaufen oder wurde bereits verwendet. Stelle deinen Antrag bitte erneut.",
+      "invalidText": "Dieser Bestätigungslink ist ungültig oder abgelaufen. Stelle deinen Antrag bitte erneut.",
       "backToForm": "Zum Formular"
     },
     "errors": {

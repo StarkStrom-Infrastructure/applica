@@ -106,15 +106,81 @@ export async function createApplication(
   }
 }
 
+// How long a used confirmation link still answers "already confirmed". The
+// token hash stays on the application after confirming, so a second click -
+// or a mail scanner that got there first - shows success instead of an error.
+export const CONFIRMED_LINK_DAYS = 30
+
 /**
- * Confirms an application by its token. Returns null for an unknown, expired
- * or already used token, so the route can answer the same way in every case.
+ * What a confirmation link stands for:
+ * - `unconfirmed`: valid and not used yet, confirming it would succeed
+ * - `confirmed`: already used, within CONFIRMED_LINK_DAYS of confirming
+ * - `invalid`: unknown, expired, rejected, or confirmed too long ago
  */
-export async function confirmApplication(token: string): Promise<RawMembershipApplication | null> {
+export type ConfirmationState = 'unconfirmed' | 'confirmed' | 'invalid'
+
+/**
+ * The state of the application a token belongs to, from the row alone
+ * (undefined = no application has this token). Kept free of the database
+ * so the rules can be tested on their own.
+ */
+export function confirmationStateOf(
+  row: Pick<RawMembershipApplication, 'status' | 'confirmationExpiresAt' | 'confirmedAt'> | undefined,
+  now: Date = new Date()
+): ConfirmationState {
+  if (!row) {
+    return 'invalid'
+  }
+
+  if (row.status === 'unconfirmed') {
+    return row.confirmationExpiresAt && row.confirmationExpiresAt > now ? 'unconfirmed' : 'invalid'
+  }
+
+  // A rejected application has lost its token already; an accepted one was
+  // confirmed on the way there
+  if ((row.status === 'pending' || row.status === 'accepted') && row.confirmedAt) {
+    const until = new Date(row.confirmedAt.getTime() + CONFIRMED_LINK_DAYS * 24 * 60 * 60 * 1000)
+    return until > now ? 'confirmed' : 'invalid'
+  }
+
+  return 'invalid'
+}
+
+/**
+ * Looks up what a token stands for, without changing anything. Safe for
+ * link scanners and prefetching: the confirmation page asks this first.
+ */
+export async function getConfirmationState(token: string): Promise<ConfirmationState> {
+  const rows = await db
+    .select({
+      status: membershipApplications.status,
+      confirmationExpiresAt: membershipApplications.confirmationExpiresAt,
+      confirmedAt: membershipApplications.confirmedAt,
+    })
+    .from(membershipApplications)
+    .where(eq(membershipApplications.confirmationTokenHash, hashToken(token)))
+    .limit(1)
+
+  return confirmationStateOf(rows[0])
+}
+
+export type ConfirmationResult =
+  | { state: 'confirmed'; application: RawMembershipApplication }
+  | { state: 'already-confirmed' }
+  | { state: 'invalid' }
+
+/**
+ * Confirms an application by its token. Idempotent: a token that was
+ * already used answers `already-confirmed` (for CONFIRMED_LINK_DAYS), so a
+ * second click is not an error. Only the first call returns the
+ * application, so the board is notified once.
+ */
+export async function confirmApplication(token: string): Promise<ConfirmationResult> {
   try {
+    // The token hash stays, so the link can still say "already confirmed"
     const result = await db
       .update(membershipApplications)
-      .set({ status: 'pending', confirmedAt: new Date(), confirmationTokenHash: null, updatedAt: new Date() })
+      .set({ status: 'pending', confirmedAt: new Date(), updatedAt: new Date() })
       .where(
         and(
           eq(membershipApplications.confirmationTokenHash, hashToken(token)),
@@ -124,13 +190,18 @@ export async function confirmApplication(token: string): Promise<RawMembershipAp
       )
       .returning()
 
-    if (result.length === 0) {
-      logger.warn('Membership application confirmation failed: unknown or expired token')
-      return null
+    if (result.length > 0) {
+      logger.info('Membership application confirmed', { id: result[0].id })
+      return { state: 'confirmed', application: result[0] }
     }
 
-    logger.info('Membership application confirmed', { id: result[0].id })
-    return result[0]
+    if ((await getConfirmationState(token)) === 'confirmed') {
+      logger.info('Membership application confirmation link opened again: already confirmed')
+      return { state: 'already-confirmed' }
+    }
+
+    logger.warn('Membership application confirmation failed: unknown or expired token')
+    return { state: 'invalid' }
   } catch (err) {
     logger.error('Failed to confirm membership application', { err: String(err) })
     throw new Error('Failed to confirm membership application', { cause: err })

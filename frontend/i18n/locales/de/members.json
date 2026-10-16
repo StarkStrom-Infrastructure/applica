@@ -94,7 +94,11 @@
         "invalidPhoneFormat": "Ungültiges Telefonformat. Internationales Format wie +49 oder +44 verwenden",
         "atLeastOneEmailRequired": "Mindestens eine E-Mail-Adresse erforderlich",
         "universityEmailRequiredForStudents": "Hochschul-E-Mail für studentische Mitglieder erforderlich",
-        "invalidEmail": "Ungültige E-Mail"
+        "invalidEmail": "Ungültige E-Mail",
+        "maskedIban": "Die maskierte IBAN kann nicht gespeichert werden. Die vollständige neue IBAN eingeben oder das Feld leer lassen, um die gespeicherte zu behalten",
+        "tooLong": "{field} darf höchstens {max} Zeichen lang sein",
+        "rejectedByServer": "{field} wurde vom Server abgelehnt: {message}",
+        "summary": "1 Feld fehlt oder ist fehlerhaft: | {count} Felder fehlen oder sind fehlerhaft:"
       }
     },
     "importDialog": {

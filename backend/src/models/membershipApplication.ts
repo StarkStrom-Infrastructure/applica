@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { membershipApplications } from '../db/schema'
+import { isValidPhone, PHONE_FORMAT_MESSAGE } from '../common/phone'
 
 /**
  * Validation of the public membership application form. Stricter than the
@@ -10,9 +11,7 @@ import { membershipApplications } from '../db/schema'
 const phoneValidator = z
   .string()
   .trim()
-  .refine((value) => /^\+\d[\d\s\-()]+$/.test(value) && value.replace(/\D/g, '').length >= 8, {
-    message: 'Invalid phone format. Use international format like +49 or +44',
-  })
+  .refine(isValidPhone, { message: PHONE_FORMAT_MESSAGE })
 
 const dateString = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)')
 

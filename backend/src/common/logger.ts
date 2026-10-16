@@ -1,3 +1,5 @@
+import { REDACTED, redactUrl } from './redactUrl'
+
 type Meta = Record<string, unknown>
 
 /**
@@ -28,10 +30,15 @@ const SECRET_KEYS = new Set([
   'signaturepng',
 ])
 
-const REDACTED = '[redacted]'
 const MAX_DEPTH = 6
 
 function redact(value: unknown, depth = 0, seen = new WeakSet<object>()): unknown {
+  // Strings may be or quote a URL (the request line, an error message):
+  // secret query parameters in them are masked whatever the key is called
+  if (typeof value === 'string') {
+    return redactUrl(value)
+  }
+
   if (value === null || typeof value !== 'object') {
     return value
   }

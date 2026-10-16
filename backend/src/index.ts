@@ -6,6 +6,7 @@ import { prettyJSON } from 'hono/pretty-json';
 import { fields, courses, auth, ldapUser, members, metadata, membershipApplications } from './routes';
 import { limitBodySize } from './middleware/limitBodySize'
 import { requestIdMiddleware } from './middleware/requestId'
+import { requestLog } from './middleware/requestLog'
 import { HTTPException } from 'hono/http-exception';
 import { rateLimit } from './middleware/rateLimit'
 import { ReasonPhrases, StatusCodes } from 'http-status-codes';
@@ -119,12 +120,8 @@ app.use(
   // attach request id early for correlation
   requestIdMiddleware(),
   limitBodySize(MAX_BODY_BYTES), // 50MB limit for CSV imports
-  // Use structured logger middleware that proxies to console
-  async (c, next) => {
-    // simple request logging
-    appLogger.info('incoming request', { method: c.req.method, url: c.req.url })
-    return next()
-  },
+  // One line per request, secret query parameters masked
+  requestLog(),
   secureHeaders(),
   // Add a strict CSP header in production
   async (c, next) => {

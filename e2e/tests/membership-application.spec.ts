@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { fillField, login, rowAction, failOnConsoleErrors, expectNoConsoleErrors } from '../helpers/portal'
 import { waitForMail, mailBody, mailAttachments } from '../helpers/mail'
+import { API } from '../helpers/api'
 
 /**
  * The whole way a member comes into being: the public form, the confirmation
@@ -110,13 +111,31 @@ test('an application travels from the public form to a member', async ({ page })
     }
   })
 
-  await test.step('the confirmation link works', async () => {
+  await test.step('the confirmation link works, and only its button confirms', async () => {
     const mail = await waitForMail(email, /bestätige deinen Mitgliedsantrag/i)
-    const link = (await mailBody(mail.id)).match(/http:\/\/\S+confirm\S+/)?.[0]?.trim()
+    const link = (await mailBody(mail.id)).match(/http:\/\/\S+bestaetigen\?token=\S+/)?.[0]?.trim()
     expect(link, 'confirmation link in the mail').toBeTruthy()
+    const token = new URL(link as string).searchParams.get('token') as string
+
+    // What a mail scanner does before the applicant gets there - in
+    // production a HEAD like this once confirmed the application, and the
+    // applicant then saw "invalid link". The old API link is probed too,
+    // because mails sent before the button existed still point there.
+    const legacyLink = `${API}/membership-applications/confirm?token=${encodeURIComponent(token)}`
+    for (const url of [link as string, legacyLink]) {
+      await page.request.head(url, { maxRedirects: 0 })
+      await page.request.get(url, { maxRedirects: 0 })
+    }
+    const status = await page.request.get(`${API}/membership-applications/confirm/status`, { params: { token } })
+    expect(await status.json(), 'probing the link must not confirm').toEqual({ state: 'unconfirmed' })
 
     await page.goto(link as string)
+    await page.getByRole('button', { name: 'Antrag bestätigen' }).click()
     await expect(page.getByText('Antrag bestätigt')).toBeVisible({ timeout: 20_000 })
+
+    // Opening the link again is a success, not an error
+    await page.goto(link as string)
+    await expect(page.getByRole('heading', { name: 'Bereits bestätigt' })).toBeVisible({ timeout: 20_000 })
   })
 
   await test.step('the board accepts it and a member is created', async () => {

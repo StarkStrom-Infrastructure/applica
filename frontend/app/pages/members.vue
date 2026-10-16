@@ -15,6 +15,8 @@
       v-model:visible="editDialogVisible"
       mode="edit"
       :member="selectedMember"
+      :loading="savingMember"
+      :server-issues="memberFormServerIssues"
       @save="saveMember"
     />
 
@@ -22,7 +24,8 @@
       v-if="createDialogVisible"
       v-model:visible="createDialogVisible"
       mode="create"
-      :loading="store.loading"
+      :loading="savingMember"
+      :server-issues="memberFormServerIssues"
       @save="createMember"
     />
 
@@ -308,6 +311,7 @@ import { useMembersStore } from '~/stores/useMembersStore'
 import type { TableInstance } from 'element-plus'
 import type { Member, MemberCreate, MemberFilter, MemberUpdate } from '~/types/member'
 import type { BulkAction } from '~/components/member/MemberBulkActionDialog.vue'
+import { mapServerValidationErrors, type MemberFieldIssue, type MemberFormMode } from '~/utils/memberValidation'
 
 definePageMeta({
   middleware: 'authorized',
@@ -338,6 +342,10 @@ const linkLdapDialogVisible = ref(false)
 const bulkLinkLdapDialogVisible = ref(false)
 const sepaExportDialogVisible = ref(false)
 const selectedMember = ref<Member | null>(null)
+// The member form stays open while saving; what the backend refuses goes
+// back onto its fields
+const savingMember = ref(false)
+const memberFormServerIssues = ref<MemberFieldIssue[] | null>(null)
 const createLdapUserDialogVisible = ref(false)
 const createdLdapUser = ref<{ memberName: string; uid: string; password: string } | null>(null)
 const creatingLdapUserId = ref<number | null>(null)
@@ -582,7 +590,27 @@ const formatApiError = (err: any): string => {
   return t('members.page.notify.unexpectedError')
 }
 
+/**
+ * A 400 from the backend is shown at the fields it is about; whatever the
+ * form can't place (or any other error) still becomes a notification
+ */
+const handleMemberSaveError = (err: any, mode: MemberFormMode): void => {
+  const status = err?.statusCode ?? err?.response?.status
+  if (status === 400) {
+    const { issues, unmatched } = mapServerValidationErrors(err?.data, mode)
+    if (issues.length > 0) {
+      memberFormServerIssues.value = issues
+      if (unmatched.length > 0) {
+        notify.error(unmatched.join('\n'))
+      }
+      return
+    }
+  }
+  notify.error(formatApiError(err))
+}
+
 const openCreateDialog = (): void => {
+  memberFormServerIssues.value = null
   createDialogVisible.value = true
 }
 
@@ -592,6 +620,7 @@ const viewMember = (member: Member): void => {
 }
 
 const editMember = (member: Member): void => {
+  memberFormServerIssues.value = null
   selectedMember.value = member
   editDialogVisible.value = true
 }
@@ -622,6 +651,8 @@ const onMemberAction = (action: MemberAction, member: Member): void => {
 }
 
 const createMember = async (data: MemberCreate | MemberUpdate): Promise<void> => {
+  savingMember.value = true
+  memberFormServerIssues.value = null
   try {
     const createdMember = await store.createMember(data as MemberCreate)
     const message = createdMember.membershipNumber
@@ -639,12 +670,16 @@ const createMember = async (data: MemberCreate | MemberUpdate): Promise<void> =>
     await refreshMembers()
     await store.fetchStats()
   } catch (err: any) {
-    notify.error(formatApiError(err))
+    handleMemberSaveError(err, 'create')
+  } finally {
+    savingMember.value = false
   }
 }
 
 const saveMember = async (data: MemberCreate | MemberUpdate): Promise<void> => {
   if (!selectedMember.value) return
+  savingMember.value = true
+  memberFormServerIssues.value = null
   try {
     await store.updateMember(selectedMember.value.id, data as MemberUpdate)
     notify.success(t('members.page.notify.memberUpdated'))
@@ -652,7 +687,9 @@ const saveMember = async (data: MemberCreate | MemberUpdate): Promise<void> => {
     await refreshMembers()
     await store.fetchStats()
   } catch (err: any) {
-    notify.error(formatApiError(err))
+    handleMemberSaveError(err, 'edit')
+  } finally {
+    savingMember.value = false
   }
 }
 

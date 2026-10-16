@@ -48,6 +48,16 @@ empties them again at every start.
 drop both columns in a migration and remove `encryptPlaintextBankDetails()`
 together with the fallbacks in `memberService`.
 
+## Drop the old confirmation route
+
+`GET /membership-applications/confirm?token=…` only redirects to the
+confirmation page with the button (`/mitgliedsantrag/bestaetigen`). Mails
+sent before that page existed still link to it.
+
+**Done when** the release with the button has been in production for more
+than seven days - the links of older mails have expired by then. Remove the
+route and its test.
+
 ## LDAP image of the test stack is an alpha
 
 The test stack uses `osixia/openldap:2.6.10-alpha` - v1 hasn't been

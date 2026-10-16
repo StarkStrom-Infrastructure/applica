@@ -4,6 +4,14 @@ Both apps are configured with environment variables. In production they come
 from the `.env` file next to `docker-compose.yml` - start from
 [`.env.example`](https://github.com/GoliathLabs/applica/blob/master/.env.example).
 
+`docker-compose.yml` lists each service's environment explicitly, so a
+variable in `.env` only reaches a container if compose names it. Every
+variable below is listed there; a new one has to be added to
+`docker-compose.yml` and this page, or the tests fail
+(`backend/src/__tests__/composeEnv.test.ts`,
+`frontend/__tests__/composeEnv.test.ts`). A local override of the compose
+file has to pass them as well.
+
 ## Backend
 
 ### Database
@@ -31,7 +39,7 @@ from the `.env` file next to `docker-compose.yml` - start from
 | Variable | Default | Description |
 | --- | --- | --- |
 | `DATA_ENCRYPTION_KEY` | required | 32 bytes base64 (`openssl rand -base64 32`). Encrypts the bank details of applications. **Back this key up**: without it the stored IBANs can't be read any more. A missing or malformed key stops the backend in production. |
-| `PUBLIC_API_BASE_URL` | `http://localhost:8080/api` | Public address of this API - the confirmation link in the application mail points here |
+| `PUBLIC_API_BASE_URL` | `http://localhost:8080/api` | Public address of this API, as the browser reaches it (the captcha challenge). The confirmation link in the application mail points at the portal, the first entry of `FRONTEND_ORIGIN`. |
 | `SMTP_BOARD_EMAIL` | `SMTP_REPLY_TO` | Where notifications about new applications go |
 | `APPLICATION_UNCONFIRMED_DAYS` | `14` | After how many days an application whose email was never confirmed is deleted |
 | `APPLICATION_REJECTED_DAYS` | `180` | After how many days a rejected application is deleted |
@@ -46,7 +54,7 @@ Every limit counts per client address.
 | `RATE_LIMIT_WINDOW_MS` | `60000` | Length of that window in milliseconds |
 | `LOGIN_RATE_LIMIT` | `10` | Login attempts a minute |
 | `APPLICATION_RATE_LIMIT` | `5` | Applications submitted an hour |
-| `APPLICATION_CONFIRM_RATE_LIMIT` | `20` | Confirmation links opened an hour |
+| `APPLICATION_CONFIRM_RATE_LIMIT` | `20` | Confirmation attempts an hour - opening the confirmation page and pressing its button count one each; HEAD requests of mail scanners don't count |
 | `CAPTCHA_CHALLENGE_RATE_LIMIT` | `60` | Captcha challenges handed out an hour |
 | `RATE_LIMIT_TRUSTED_NETWORKS` | empty | Addresses and CIDR ranges that skip all of the above |
 
@@ -138,7 +146,7 @@ login attempt.
 | Variable | Default | Description |
 | --- | --- | --- |
 | `JWT_SECRET` | required in production | Secret for the login tokens. Without it the backend exits in production. |
-| `FRONTEND_ORIGIN` | `http://localhost:3000` | Allowed CORS origin(s), comma-separated |
+| `FRONTEND_ORIGIN` | `http://localhost:3000` | Allowed CORS origin(s), comma-separated. The first one is the portal's public address, used for links in mails. |
 | `ALLOW_NO_ORIGIN` | `true` | Accept requests without an `Origin` header (curl, server-to-server). Set to `false` to allow browsers only. |
 
 ### Mail
@@ -150,6 +158,13 @@ Used for the welcome mail to new members.
 | `SMTP_HOST`, `SMTP_PORT` | SMTP server. Port 465 uses implicit TLS. |
 | `SMTP_USER`, `SMTP_PASS` | Login. Leave `SMTP_USER` empty for relays without authentication. |
 | `SMTP_FROM_NAME`, `SMTP_FROM_EMAIL`, `SMTP_REPLY_TO` | Sender and reply address |
+| `SMTP_TIMEOUT_MS` | Timeout for connecting, the greeting and the socket in ms. Unset: `10000` for connecting and the greeting, `20000` for the socket. |
+
+### Logging
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `LOG_LEVEL` | `info` | `debug` adds the debug lines; anything else logs from `info` up |
 
 ## Frontend
 

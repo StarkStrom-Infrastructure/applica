@@ -64,13 +64,20 @@ What is covered so far is the code where a mistake is expensive and quiet:
 | --- | --- |
 | `common/crypto` | bank details at rest: round trip, a fresh IV each time, a tampered value refused, masking, confirmation tokens |
 | `common/logger` | that bank details and passwords never reach a log line (the leak from #90) |
+| `common/redactUrl`, `middleware/requestLog` | that one-time secrets in URLs (confirmation token, OIDC `code`/`state`) never reach a log line |
 | `common/clientIp` | that `X-Forwarded-For` is ignored unless `TRUST_PROXY` says otherwise (the hole from #84) |
 | `common/util` | LDAP filter escaping - the only defence against filter injection |
 | `common/pngInk` | the signature stays the shape it was, in black (#85) |
 | `utils/sepaExport` | who lands in which debit file, and who is left out (#80) |
+| `routes/membershipApplication` | the confirmation link: `HEAD` and `GET` never confirm, only the button does; a second confirmation is a success, unknown and expired tokens are errors; mail scanners' `HEAD` doesn't use up the rate limit |
+| `common/phone` | which phone numbers are converted to `+49…` and which are left alone - a wrong guess stores somebody else's number |
+| `db/phoneCleanup` | the one-off phone cleanup against stand-ins for database and LDAP: dry run writes nothing, a failure rolls back, the report names no number |
+| `common/validation` | that a refused member update names the fields it refuses |
+| `utils/memberValidation` | the member form's rules mirror the backend, editing doesn't demand what an import never had, the masked IBAN, backend errors mapped back onto the fields |
 
 Anything needing a database or LDAP is covered by the browser tests below
-rather than here.
+rather than here; the confirmation route test stands the database in with
+a stub that answers its two queries.
 
 ### Browser tests
 
@@ -90,6 +97,7 @@ bun run report            # the report of the last run
 | `membership-application` | the whole way: public form, the declarations in full, signature, captcha, confirmation mail, the board accepting, the masked IBAN, the PDF coming back |
 | `exports` | both CSV exports, the SEPA date format, the split, unusable IBANs named |
 | `accessibility` | contrast on login, application form, members and applications |
+| `member-edit` | saving an imported member with a phone number without country code: the field is marked, the summary names it, the suggested number fixes it |
 
 The suite signs in once and reuses the session - the login route allows ten
 attempts a minute, and a suite that signs in per test walks into its own

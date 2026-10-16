@@ -34,7 +34,7 @@ Holds the application until it is accepted or deleted. Field names mirror
 | SEPA | `account_holder`, `iban_encrypted`, `bic_encrypted` |
 | Signature | `signature_png` (data URL of the drawn signature), `signed_place`, `signed_at` |
 | Consents | `consent_statutes_at`, `consent_sepa_at`, `consent_nda_at`, `consent_privacy_at` (timestamps, NULL = not given) |
-| Process | `status`, `confirmation_token_hash`, `confirmed_at`, `rejection_reason`, `reviewed_by`, `reviewed_at`, `member_id`, `submitted_ip`, `created_at`, `updated_at` |
+| Process | `status`, `confirmation_token_hash` (kept after confirming, cleared on rejection), `confirmation_expires_at`, `confirmed_at`, `rejection_reason`, `reviewed_by`, `reviewed_at`, `member_id`, `submitted_ip`, `created_at`, `updated_at` |
 
 `status`: `unconfirmed` → `pending` → `accepted` | `rejected`.
 
@@ -79,10 +79,12 @@ IBAN and BIC are encrypted at rest, in the applications table and in
    declarations (statutes, SEPA mandate, NDA, privacy) are shown in full,
    each with its own checkbox and its own timestamp.
 3. **Send** - `POST /api/membership-applications` stores the application as
-   `unconfirmed` and sends a mail with a confirmation link
-   (`?token=…`, valid 7 days).
-4. **Confirm** - `GET /api/membership-applications/confirm?token=…` sets the
-   status to `pending` and notifies the board.
+   `unconfirmed` and sends a mail with a confirmation link to the portal
+   page `/mitgliedsantrag/bestaetigen?token=…` (valid 7 days).
+4. **Confirm** - the page shows a button; pressing it
+   (`POST /api/membership-applications/confirm`) sets the status to
+   `pending` and notifies the board. Opening the link alone changes nothing
+   (see [the confirmation link](#the-confirmation-link-and-mail-scanners)).
 5. **Review** - a field leader opens the application in the portal and
    accepts or rejects it.
 6. **Accept** - creates the member through the existing service, including
@@ -91,6 +93,38 @@ IBAN and BIC are encrypted at rest, in the applications table and in
    the statutes (see below). The application keeps `status = accepted` and
    the `member_id`.
 7. **Reject** - with a reason, which is sent to the applicant.
+
+### The confirmation link and mail scanners
+
+Mail servers and mail clients open the links in incoming mail before the
+recipient does - with `HEAD`, `GET`, sometimes in a full browser - to check
+them for malware. When opening the link confirmed the application, such a
+scanner confirmed it first, and the applicant clicking a few seconds later
+was told the link was invalid (seen in production, 16.10.2026: a `HEAD`
+confirmed, six attempts of the applicant failed). The board in turn thought
+the link was broken.
+
+So:
+
+- **Opening the link changes nothing.** It leads to a page that looks the
+  token up (`GET /membership-applications/confirm/status`, read-only) and
+  shows a button. Only the button's `POST` confirms. Hono answers `HEAD`
+  with the `GET` handler, so nothing reachable by `GET` confirms anything.
+- **Confirming is idempotent.** The token hash stays on the application
+  after confirming. Opening the link again, or pressing the button twice,
+  shows "already confirmed" for 30 days after the confirmation
+  (`CONFIRMED_LINK_DAYS` in the service), also once the application was
+  accepted. Unknown and expired tokens, rejected applications, and links
+  confirmed longer ago still show the error.
+- The board is notified only by the confirmation that changed the status.
+- Links in mails sent before the button existed point at
+  `GET /api/membership-applications/confirm?token=…`. That route now only
+  redirects to the page with the button.
+
+Why the button and not only an idempotent link: the mail says that without
+confirmation the data is deleted automatically. A scanner on the side of
+someone who never applied - their address was typed in by someone else -
+would otherwise confirm for them.
 
 ### Start date and probation
 
@@ -103,7 +137,9 @@ those rules and stays editable, like the termination dialog does today.
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
 | `POST` | `/membership-applications` | public | submit |
-| `GET` | `/membership-applications/confirm` | public (token) | confirm the email address |
+| `GET` | `/membership-applications/confirm/status` | public (token) | what a confirmation link stands for, read-only: `unconfirmed`, `confirmed` or `invalid` |
+| `POST` | `/membership-applications/confirm` | public (token in the body) | confirm the email address: `confirmed`, `already-confirmed`, or 400 `invalid` |
+| `GET` | `/membership-applications/confirm` | public (token) | links of older mails; redirects to the confirmation page, changes nothing |
 | `GET` | `/membership-applications` | field leader | list |
 | `GET` | `/membership-applications/:id` | field leader | detail, including signature |
 | `GET` | `/membership-applications/:id/pdf` | field leader | the application as a PDF |
@@ -111,10 +147,11 @@ those rules and stays editable, like the termination dialog does today.
 | `POST` | `/membership-applications/:id/reject` | field leader | reject with a reason |
 | `DELETE` | `/membership-applications/:id` | field leader | delete |
 
-The two public endpoints are the first ones reachable without a login, so:
+The public endpoints are the first ones reachable without a login, so:
 
 - a stricter rate limit than the global 60/minute (e.g. 5 submissions per IP
-  per hour, 20 confirmation attempts)
+  per hour, 20 confirmation attempts - status lookups and button presses;
+  `HEAD` requests are not counted)
 - a honeypot field plus a minimum fill-in time against bots
 - optionally a captcha (`CAPTCHA_PROVIDER`, see the configuration page)
 - the body size limit that already exists, lowered for these routes
@@ -137,10 +174,20 @@ the reason that goes into the mail.
 | Trigger | To | Content |
 | --- | --- | --- |
 | Submitted | applicant | confirmation link |
-| Confirmed | board (`SMTP_BOARD_EMAIL`, else `SMTP_REPLY_TO`) | notice of a new application |
+| Confirmed | board (`SMTP_BOARD_EMAIL`, else `SMTP_REPLY_TO`) | notice of a new application, in German and English like every mail |
 | Accepted | applicant | the existing welcome mail with the LDAP account |
 | Accepted | applicant | the signed application as a PDF, as evidence of the mandate |
 | Rejected | applicant | reason |
+
+Every mail Applica sends is bilingual, whatever language the form or the
+portal was used in: German first, then English, in the same mail. The
+subject is "German / English"; the body has a hint "English version below"
+at the top, then the German block, a separator (a horizontal rule in the
+HTML part, a line of dashes in the plain text) and the English block. Links
+and buttons are in both blocks and lead to the same address. Both versions
+are rendered from `backend/src/i18n/locales/{de,en}/application.json` (the
+welcome mail from `email.json`). The attached application PDF is not
+bilingual; it is rendered in the language of the board member who accepted.
 
 ## Data protection
 
@@ -211,6 +258,3 @@ timestamp either way.
 1. ✅ Database, encryption, API, mails, public form (without the portal page)
 2. ✅ Portal page with accept/reject, application PDF, badge in the header
 3. ✅ Retention, and migration of the existing IBANs in `members`
-
-`deleteExpiredUnconfirmed()` already exists in the service but isn't wired
-into the cleanup job yet (stage 3).

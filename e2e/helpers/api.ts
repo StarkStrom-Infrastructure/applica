@@ -1,7 +1,7 @@
 import type { APIRequestContext } from '@playwright/test'
 import { PORTAL_USER } from './portal'
 
-const API = process.env['E2E_API_BASE_URL'] || 'http://localhost:8080/api'
+export const API = process.env['E2E_API_BASE_URL'] || 'http://localhost:8080/api'
 
 export async function apiToken(request: APIRequestContext): Promise<string> {
   const response = await request.post(`${API}/auth/login`, {
@@ -74,3 +74,42 @@ export const EXPORT_FIXTURES: FixtureMember[] = [
     bic: 'BYLADEM1001',
   },
 ]
+
+/**
+ * A member as an old CSV import left it: a phone number without country
+ * code or leading 0 - a Munich number or a local one? The import can't
+ * tell, so it keeps it as written (a mobile number like 151 … it would
+ * convert). No signature date or place, no bank details. The member form
+ * refuses that phone number, so the record can only be made through the
+ * import - and is made fresh for every run, because the test fixes the
+ * number.
+ */
+export const LEGACY_MEMBER = {
+  membershipNumber: 'E2E-ALT',
+  firstName: 'Altbestand',
+  lastName: 'Importiert',
+  membershipStartDate: '2019-10-01',
+  emailPrivate: 'e2e-alt@example.com',
+  phoneMobile: '89 12345678',
+}
+
+export async function recreateLegacyMember(request: APIRequestContext): Promise<void> {
+  const token = await apiToken(request)
+  const headers = { authorization: `Bearer ${token}` }
+
+  const existing = await request.get(`${API}/members?search=${encodeURIComponent(LEGACY_MEMBER.emailPrivate)}`, { headers })
+  const members = (await existing.json()) as Array<{ id: number; membershipNumber?: string | null }>
+  for (const member of Array.isArray(members) ? members : []) {
+    if (member.membershipNumber === LEGACY_MEMBER.membershipNumber) {
+      await request.delete(`${API}/members/${member.id}`, { headers })
+    }
+  }
+
+  const response = await request.post(`${API}/members/import`, {
+    headers,
+    data: { members: [{ ...LEGACY_MEMBER, membershipType: 'supporting' }], autoLinkLdap: false },
+  })
+  if (!response.ok()) {
+    throw new Error(`Could not import ${LEGACY_MEMBER.membershipNumber}: ${response.status()} ${await response.text()}`)
+  }
+}

@@ -72,11 +72,18 @@
       "text": "We sent an email to {email}. Please confirm your address in it - your application only reaches us after that.",
       "spamHint": "No email? Please check your spam folder as well."
     },
+    "confirm": {
+      "title": "Confirm your application",
+      "text": "Clicking the button confirms your email address - your application only reaches us after that.",
+      "button": "Confirm application"
+    },
     "confirmed": {
       "okTitle": "Application confirmed",
       "okText": "Thank you! Your membership application has reached us. We'll be in touch once it has been reviewed.",
+      "alreadyTitle": "Already confirmed",
+      "alreadyText": "Your application is already confirmed and has reached us. We'll be in touch once it has been reviewed.",
       "invalidTitle": "Invalid link",
-      "invalidText": "This confirmation link is invalid, expired or has already been used. Please submit your application again.",
+      "invalidText": "This confirmation link is invalid or has expired. Please submit your application again.",
       "backToForm": "To the form"
     },
     "errors": {

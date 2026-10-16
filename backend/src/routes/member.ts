@@ -18,6 +18,7 @@ import { LdapUserFilterSchema } from '../models/ldapUser'
 import { getLdapClient, safeUnbind } from '../ldap'
 import { z } from 'zod'
 import { logger } from '../common/logger'
+import { validationErrorResponse, validationIssues } from '../common/validation'
 
 export const app = new Hono()
 
@@ -77,24 +78,38 @@ function sanitizeMemberPayload(payload: unknown): Record<string, unknown> {
 
 type SupportedLocale = 'en' | 'de'
 
-// Selects which language backend-generated documents (welcome email,
-// termination PDF) are rendered in - defaults to 'de' so any caller that
-// doesn't send the header (e.g. scripts) keeps today's German-only behavior.
+// Selects which language backend-generated documents (termination PDF) are
+// rendered in - defaults to 'de' so any caller that doesn't send the header
+// (e.g. scripts) keeps today's German-only behavior. Mails, the welcome mail
+// included, are always German and English and ignore it.
 function getRequestLocale(c: { req: { header: (name: string) => string | undefined } }): SupportedLocale {
   return c.req.header('x-locale') === 'en' ? 'en' : 'de'
 }
 
-function mapValidationIssues(result: any): Array<{ path: string; message: string; code: string }> {
-  const issues = result?.error?.issues
-  if (!Array.isArray(issues)) {
-    return []
-  }
+/**
+ * Hook for the member create/update validators: logs what was refused (with
+ * personal data masked) and answers with the field paths, so the form can
+ * show each error at its field
+ */
+function memberValidationHook(action: 'create' | 'update') {
+  return (
+    result: { success: boolean; error?: unknown; data?: unknown },
+    c: Parameters<typeof validationErrorResponse>[0]
+  ): Response | undefined => {
+    if (result.success) {
+      return undefined
+    }
 
-  return issues.map((issue: any) => ({
-    path: Array.isArray(issue?.path) ? issue.path.join('.') : '',
-    message: issue?.message || 'Invalid value',
-    code: issue?.code || 'invalid',
-  }))
+    logger.warn(`Member ${action} validation failed`, {
+      requestId: (c as any).get?.('requestId') || 'unknown',
+      method: c.req.method,
+      url: c.req.url,
+      issues: validationIssues(result.error),
+      payload: sanitizeMemberPayload(result.data),
+    })
+
+    return validationErrorResponse(c, result.error)
+  }
 }
 
 /**
@@ -194,31 +209,7 @@ app.get('/members/by-ldap/:uid', zValidator('param', z.object({ uid: z.string().
 /**
  * POST /members - Create a new member
  */
-app.post('/members', zValidator('json', InsertMember, (result, c) => {
-  if (result.success) {
-    return
-  }
-
-  const requestId = (c as any).get?.('requestId') || 'unknown'
-  const issues = mapValidationIssues(result)
-
-  logger.warn('Member create validation failed', {
-    requestId,
-    method: c.req.method,
-    url: c.req.url,
-    issues,
-    payload: sanitizeMemberPayload(result.data),
-  })
-
-  return c.json(
-    {
-      message: 'Validation error',
-      requestId,
-      errors: issues,
-    },
-    StatusCodes.BAD_REQUEST
-  )
-}), async (c) => {
+app.post('/members', zValidator('json', InsertMember, memberValidationHook('create')), async (c) => {
   const data = c.req.valid('json')
   const member = await memberService.createMember(data, getRequestLocale(c))
   
@@ -318,7 +309,7 @@ app.post(
 app.put(
   '/members/:id',
   zValidator('param', z.object({ id: z.coerce.number() })),
-  zValidator('json', UpdateMember),
+  zValidator('json', UpdateMember, memberValidationHook('update')),
   async (c) => {
     const { id } = c.req.valid('param')
     const data = c.req.valid('json')

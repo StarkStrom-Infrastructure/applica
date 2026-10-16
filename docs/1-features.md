@@ -6,7 +6,10 @@ identity provider, where two-factor authentication can be enforced
 (`AUTH_MODE`, see [Configuration](4-configuration.md)). Either way the group
 is checked on every request, so removing someone locks them out at once. The
 app is available in German and English, and in light and dark mode; its
-colors meet WCAG 2.1 AA contrast.
+colors meet WCAG 2.1 AA contrast. Every email it sends - the welcome mail
+and the [membership application mails](6-membership-application.md#mails) -
+is in both languages at once: German first, the English version below it,
+and the subject in both.
 
 ## Members
 
@@ -26,6 +29,26 @@ Each row has a menu with the actions for that member:
 
 New members get an LDAP user automatically, and a welcome email with a link
 to set their password.
+
+### Creating and editing
+
+The form checks its input on **Save** with the same rules as the backend.
+Every missing or invalid field is marked and explained below it, the form
+jumps to the first one, and a summary at the top names them all ("2 fields
+are missing or invalid: Signature date, Mobile"). Should the backend still
+refuse something, its errors land on the same fields, and the form stays
+open with everything typed so far.
+
+Editing requires only first name, last name and start date. Fields an old
+CSV import left empty - signature date and place, birth date, address -
+don't stand in the way of changing something else. What was stored in a
+format the form doesn't accept does: a phone number without country code
+has to be fixed before saving, and the form offers the corrected number
+(`+49 …`) with one click.
+
+The IBAN field starts empty: the form never receives the stored IBAN, only
+the masked one shown below the field. Left empty, the stored IBAN is kept;
+a checkbox removes the bank details.
 
 ### Bulk actions
 
@@ -50,6 +73,19 @@ duplicates, and the confirmed count must match the number of members sent.
 - **CSV import** of new members, with a preview and a list of the rows that
   would be skipped. Imported members are linked to matching LDAP users
   automatically where the match is certain.
+  Phone numbers are converted to `+49…` where that is unambiguous:
+  - spaces, `/`, `-`, `.` and parentheses go (`0151/234 56-78`, `(089) 123456`)
+  - a leading `0` becomes `+49`, `00<country>` becomes `+<country>`
+  - `(0)` after a country code goes (`+49 (0)89 …` → `+4989…`)
+  - German mobile numbers without their 0 (`151 …`, `176 …`, 10 or 11
+    digits) and with `49` but no `+` get `+49`
+  - anything else stays as it was - `89 1234567` (Munich, or a local number
+    without area code?), words, two numbers in one field, fewer than 8 or
+    more than 15 digits. The member form flags these when the member is
+    edited.
+
+  Numbers stored by older imports can be converted the same way, once:
+  [Cleaning up phone numbers](5-deployment.md#cleaning-up-phone-numbers).
 - **Link LDAP automatically** proposes LDAP users for all unlinked members.
 - **CSV export** of all member data, with the IBAN masked. A second entry in
   the export menu includes the readable bank details; every such export is

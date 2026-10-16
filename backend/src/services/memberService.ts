@@ -10,6 +10,7 @@ import type {
 } from '../models/member'
 import type { LdapUserUpdate } from '../models/ldapUser'
 import { logger } from '../common/logger'
+import { normalisePhoneNumber } from '../common/phone'
 import { HTTPException } from 'hono/http-exception'
 import { StatusCodes } from 'http-status-codes'
 import { useAuditLog } from './auditLog'
@@ -370,9 +371,9 @@ export async function bulkCreateMembersFromImport(data: InsertMemberImportType[]
         // Apply data cleaning
         const cleaned: any = {
           ...record,
-          // Clean phone numbers - remove invalid characters but keep the value
-          phoneLandline: record.phoneLandline ? cleanPhoneNumber(record.phoneLandline) : null,
-          phoneMobile: record.phoneMobile ? cleanPhoneNumber(record.phoneMobile) : null,
+          // Phone numbers to +49… where that is unambiguous (common/phone)
+          phoneLandline: cleanPhoneNumber(record.phoneLandline),
+          phoneMobile: cleanPhoneNumber(record.phoneMobile),
           // Ensure dates are null if empty
           birthDate: record.birthDate ? record.birthDate : null,
           applicationSignatureDate: record.applicationSignatureDate ? record.applicationSignatureDate : null,
@@ -459,27 +460,13 @@ function isValidDateFormat(dateStr: string | null | undefined): boolean {
 }
 
 /**
- * Clean phone number - accepts flexible formats and normalizes them
+ * Phone number from a CSV row: empty becomes null, German-style numbers
+ * become +49…, anything that can't be converted safely is kept as it is
+ * (the member form flags it later)
  */
-function cleanPhoneNumber(phone: string): string | null {
-  if (!phone || typeof phone !== 'string') return null
-  
-  const cleaned = phone.trim()
-  if (!cleaned) return null
-  
-  // If it already starts with +49, keep it as-is
-  if (cleaned.startsWith('+49')) {
-    return cleaned
-  }
-  
-  // If it starts with 0, replace with +49
-  if (cleaned.startsWith('0')) {
-    return '+49' + cleaned.substring(1)
-  }
-  
-  // Otherwise, keep as-is and let the database handle it
-  // (might be a different country code or format)
-  return cleaned
+function cleanPhoneNumber(phone: string | null | undefined): string | null {
+  if (!phone || typeof phone !== 'string' || !phone.trim()) return null
+  return normalisePhoneNumber(phone.trim())
 }
 
 /**

@@ -47,11 +47,14 @@ const submitRateLimit = rateLimit({
   max: Number(process.env['APPLICATION_RATE_LIMIT'] || 5),
   methods: ['POST'],
 })
-// Attempts per hour to guess a confirmation token
+// Attempts per hour to guess a confirmation token. Opening the confirmation
+// page costs two (the status lookup and the button). HEAD is not counted:
+// mail scanners probe links with it, and an answer without a body tells
+// nothing about a token.
 const confirmRateLimit = rateLimit({
   windowMs: HOUR,
   max: Number(process.env['APPLICATION_CONFIRM_RATE_LIMIT'] || 20),
-  methods: ['GET'],
+  methods: ['GET', 'POST'],
 })
 // Challenges are cheap to hand out but not free: a widget asks for one per
 // visit, a reload gets another
@@ -64,6 +67,15 @@ const challengeRateLimit = rateLimit({
 function requestLocale(c: { req: { header: (name: string) => string | undefined } }): 'en' | 'de' {
   return c.req.header('x-locale') === 'en' ? 'en' : 'de'
 }
+
+/**
+ * The confirmation link in the mail opens a page in the portal that shows a
+ * button; only pressing it confirms (POST /membership-applications/confirm).
+ * Mail scanners open links with HEAD and GET, and Hono answers HEAD with the
+ * GET handler - so nothing reachable by GET or HEAD may confirm anything.
+ */
+const confirmationPage = (token: string): string =>
+  `${frontendBaseUrl()}/mitgliedsantrag/bestaetigen?token=${encodeURIComponent(token)}`
 
 /**
  * POST /membership-applications - submit the form (public)
@@ -115,7 +127,9 @@ app.post(
 
     const { application, token } = await applicationService.createApplication(data, ip)
 
-    const confirmationLink = `${apiBaseUrl()}/membership-applications/confirm?token=${encodeURIComponent(token)}`
+    // A page with a button, not a link that confirms by itself: mail
+    // scanners open every link in a mail (see confirmationPage)
+    const confirmationLink = confirmationPage(token)
     // Sent in the background on purpose: the application is stored, and a
     // slow or unreachable mail server must not hold the form open
     void sendApplicationConfirmationEmail(
@@ -139,37 +153,73 @@ app.post(
 )
 
 /**
- * GET /membership-applications/confirm?token=... - the link from the mail
- * (public). Redirects to the portal either way, so the browser shows a page
- * instead of JSON.
+ * GET /membership-applications/confirm?token=... - where the links of mails
+ * sent before the confirmation page existed point. Only redirects to that
+ * page, so it changes nothing, whoever opens it.
  */
 app.get(
   '/membership-applications/confirm',
-  confirmRateLimit,
   zValidator('query', ConfirmMembershipApplication, (result, c) =>
     result.success ? undefined : c.redirect(`${frontendBaseUrl()}/mitgliedsantrag/bestaetigt?status=invalid`, StatusCodes.SEE_OTHER)
   ),
+  (c) => c.redirect(confirmationPage(c.req.valid('query').token), StatusCodes.SEE_OTHER)
+)
+
+/**
+ * GET /membership-applications/confirm/status?token=... - what the link
+ * stands for, read-only: `unconfirmed`, `confirmed` or `invalid` (public).
+ * The confirmation page asks this before it shows the button.
+ */
+app.get(
+  '/membership-applications/confirm/status',
+  confirmRateLimit,
+  zValidator('query', ConfirmMembershipApplication, (result, c) =>
+    result.success ? undefined : c.json({ state: 'invalid' }, StatusCodes.OK)
+  ),
   async (c) => {
     const { token } = c.req.valid('query')
-    const application = await applicationService.confirmApplication(token)
+    return c.json({ state: await applicationService.getConfirmationState(token) }, StatusCodes.OK)
+  }
+)
 
-    if (!application) {
-      return c.redirect(`${frontendBaseUrl()}/mitgliedsantrag/bestaetigt?status=invalid`, StatusCodes.SEE_OTHER)
+/**
+ * POST /membership-applications/confirm - the button on the confirmation
+ * page (public, token in the body). Answers `confirmed` the first time and
+ * `already-confirmed` after that; 400 `invalid` for an unknown or expired
+ * token.
+ */
+app.post(
+  '/membership-applications/confirm',
+  publicBodyLimit,
+  confirmRateLimit,
+  zValidator('json', ConfirmMembershipApplication, (result, c) =>
+    result.success ? undefined : c.json({ state: 'invalid' }, StatusCodes.BAD_REQUEST)
+  ),
+  async (c) => {
+    const { token } = c.req.valid('json')
+    const result = await applicationService.confirmApplication(token)
+
+    if (result.state === 'invalid') {
+      return c.json({ state: 'invalid' }, StatusCodes.BAD_REQUEST)
     }
 
-    // Also in the background: the applicant should see their confirmation
-    // page immediately
-    void sendApplicationBoardNotification(application, requestLocale(c)).catch((err) =>
-      logger.error('Failed to notify the board about an application', {
-        err: String(err),
-        applicationId: application.id,
-      })
-    )
+    if (result.state === 'confirmed') {
+      const { application } = result
+      // In the background: the applicant should see the result immediately.
+      // Always German: it goes to the board, whatever language the
+      // applicant uses the form in.
+      void sendApplicationBoardNotification(application, 'de').catch((err) =>
+        logger.error('Failed to notify the board about an application', {
+          err: String(err),
+          applicationId: application.id,
+        })
+      )
 
-    const { logMembershipApplicationConfirmed } = useAuditLog()
-    logMembershipApplicationConfirmed(application.id)
+      const { logMembershipApplicationConfirmed } = useAuditLog()
+      logMembershipApplicationConfirmed(application.id)
+    }
 
-    return c.redirect(`${frontendBaseUrl()}/mitgliedsantrag/bestaetigt?status=ok`, StatusCodes.SEE_OTHER)
+    return c.json({ state: result.state }, StatusCodes.OK)
   }
 )
 

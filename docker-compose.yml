@@ -9,6 +9,8 @@ services:
       # Legally required on the public membership application form
       - NUXT_PUBLIC_IMPRINT_URL=${IMPRINT_URL}
       - NUXT_PUBLIC_PRIVACY_URL=${PRIVACY_URL}
+      # API address for server-side rendering; empty = the public one
+      - NUXT_API_BASE_URL=${NUXT_API_BASE_URL:-}
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.mitgliederportal.entrypoints=anubis"
@@ -25,19 +27,32 @@ services:
   backend:
     image: ghcr.io/goliathlabs/applica-backend:${IMAGE_TAG:-latest}
     container_name: backend
+    # Only what is listed here reaches the backend, whatever .env says.
+    # backend/src/__tests__/composeEnv.test.ts fails when a variable the
+    # backend reads is missing. ${VAR:-} = the backend's own default
+    # (docs/4-configuration.md).
     environment:
       - DATABASE_URL=postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
       - LDAP_URL=${LDAP_URL}
       - LDAP_BASE_DN=${LDAP_BASE_DN}
+      - LDAP_ADMIN_DN=${LDAP_ADMIN_DN:-}
       - LDAP_ADMIN_PASSWORD=${LDAP_ADMIN_PASSWORD}
       - LDAP_LEADER_DN=${LDAP_LEADER_DN}
+      - LDAP_PEOPLE_OU=${LDAP_PEOPLE_OU:-}
+      - LDAP_DEFAULT_GROUPS=${LDAP_DEFAULT_GROUPS:-}
+      - LDAP_START_TLS=${LDAP_START_TLS:-false}
+      - LDAP_OP_TIMEOUT=${LDAP_OP_TIMEOUT:-}
       - FRONTEND_ORIGIN=${FRONTEND_ORIGIN}
+      - ALLOW_NO_ORIGIN=${ALLOW_NO_ORIGIN:-true}
       - JWT_SECRET=${JWT_SECRET}
       - AUTH_MODE=${AUTH_MODE:-ldap}
       - OIDC_ISSUER=${OIDC_ISSUER:-}
       - OIDC_CLIENT_ID=${OIDC_CLIENT_ID:-}
       - OIDC_CLIENT_SECRET=${OIDC_CLIENT_SECRET:-}
       - OIDC_REDIRECT_URI=${OIDC_REDIRECT_URI:-}
+      - OIDC_SCOPE=${OIDC_SCOPE:-}
+      - OIDC_USERNAME_CLAIM=${OIDC_USERNAME_CLAIM:-}
+      - OIDC_ALLOW_INSECURE=${OIDC_ALLOW_INSECURE:-false}
       - COOKIE_DOMAIN=${COOKIE_DOMAIN:-}
       - DATA_ENCRYPTION_KEY=${DATA_ENCRYPTION_KEY}
       # The confirmation link of a membership application points here
@@ -50,8 +65,25 @@ services:
       - SMTP_FROM_EMAIL=${SMTP_FROM_EMAIL}
       - SMTP_REPLY_TO=${SMTP_REPLY_TO}
       - SMTP_BOARD_EMAIL=${SMTP_BOARD_EMAIL:-}
+      - SMTP_TIMEOUT_MS=${SMTP_TIMEOUT_MS:-}
       - APPLICATION_UNCONFIRMED_DAYS=${APPLICATION_UNCONFIRMED_DAYS:-14}
       - APPLICATION_REJECTED_DAYS=${APPLICATION_REJECTED_DAYS:-180}
+      # Behind Traefik: true, otherwise every rate limit counts all clients
+      # together under the proxy's address
+      - TRUST_PROXY=${TRUST_PROXY:-false}
+      - RATE_LIMIT_MAX=${RATE_LIMIT_MAX:-}
+      - RATE_LIMIT_WINDOW_MS=${RATE_LIMIT_WINDOW_MS:-}
+      - LOGIN_RATE_LIMIT=${LOGIN_RATE_LIMIT:-}
+      - APPLICATION_RATE_LIMIT=${APPLICATION_RATE_LIMIT:-}
+      - APPLICATION_CONFIRM_RATE_LIMIT=${APPLICATION_CONFIRM_RATE_LIMIT:-}
+      - CAPTCHA_CHALLENGE_RATE_LIMIT=${CAPTCHA_CHALLENGE_RATE_LIMIT:-}
+      - RATE_LIMIT_TRUSTED_NETWORKS=${RATE_LIMIT_TRUSTED_NETWORKS:-}
+      - CAPTCHA_PROVIDER=${CAPTCHA_PROVIDER:-none}
+      - CAPTCHA_HMAC_KEY=${CAPTCHA_HMAC_KEY:-}
+      - CAPTCHA_ALTCHA_COST=${CAPTCHA_ALTCHA_COST:-}
+      - TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY:-}
+      - TURNSTILE_SECRET_KEY=${TURNSTILE_SECRET_KEY:-}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
     depends_on:
       - postgres
     networks:

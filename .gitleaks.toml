@@ -14,3 +14,9 @@ paths = [
   '''^\.env\.test$''',
   '''^backend/\.env\.development$''',
 ]
+# A random-looking fake token in two test files, replaced by an obviously
+# fake one in the next commit. Allowlisted by commit, not by path, so those
+# files stay scanned.
+commits = [
+  '7d2639adc013b3541e99e2138e1e9bd77af3d651',
+]

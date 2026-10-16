@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * Landing page of the confirmation link in the application mail. The API
- * confirms the application and redirects here with ?status=ok|invalid.
+ * Result of confirming an application, ?status=ok|already|invalid. Reached
+ * from the button on /mitgliedsantrag/bestaetigen, or from there directly
+ * when the link was used before - by the applicant or by a mail scanner.
  */
 // Used as template tags inside <el-icon>, which needs a local import
 import { IconCheckCircle, IconExclamationTriangle } from '~/utils/icons'
@@ -10,7 +11,8 @@ definePageMeta({ layout: 'public' })
 
 const { t } = useI18n()
 const route = useRoute()
-const ok = computed(() => route.query.status === 'ok')
+const status = computed(() => (route.query.status === 'ok' || route.query.status === 'already' ? route.query.status : 'invalid'))
+const ok = computed(() => status.value !== 'invalid')
 </script>
 
 <template>
@@ -22,9 +24,9 @@ const ok = computed(() => route.query.status === 'ok')
           <IconExclamationTriangle v-else />
         </el-icon>
         <h1 class="text-2xl font-bold">
-          {{ ok ? t('application.confirmed.okTitle') : t('application.confirmed.invalidTitle') }}
+          {{ t(`application.confirmed.${status}Title`) }}
         </h1>
-        <p>{{ ok ? t('application.confirmed.okText') : t('application.confirmed.invalidText') }}</p>
+        <p>{{ t(`application.confirmed.${status}Text`) }}</p>
         <el-button v-if="!ok" type="primary" @click="navigateTo('/mitgliedsantrag')">
           {{ t('application.confirmed.backToForm') }}
         </el-button>
