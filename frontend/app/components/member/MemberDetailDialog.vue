@@ -123,21 +123,27 @@
       </div>
 
       <!-- Banking -->
-      <div v-if="member.accountHolder || member.ibanMasked || member.bic">
+      <div>
         <h3 class="font-semibold text-lg mb-3 border-b border-surface-border pb-2 text-text-color">{{ t('members.form.sections.banking') }}</h3>
         <div class="grid grid-cols-2 gap-4">
           <div class="col-span-2">
-            <label class="text-sm font-semibold text-text-secondary">{{ t('members.fields.accountHolder') }}</label>
-            <p class="text-text-color">{{ member.accountHolder || '-' }}</p>
+            <label class="text-sm font-semibold text-text-secondary">{{ t('members.fields.paymentMethod') }}</label>
+            <p class="text-text-color">{{ t(`members.form.paymentMethod.options.${member.paymentMethod ?? 'direct_debit'}`) }}</p>
           </div>
-          <div class="col-span-2">
-            <label class="text-sm font-semibold text-text-secondary">{{ t('members.fields.iban') }}</label>
-            <p class="text-text-color font-mono">{{ member.ibanMasked || '-' }}</p>
-          </div>
-          <div class="col-span-2">
-            <label class="text-sm font-semibold text-text-secondary">{{ t('members.fields.bic') }}</label>
-            <p class="text-text-color font-mono">{{ member.bic || '-' }}</p>
-          </div>
+          <template v-if="member.accountHolder || member.ibanMasked || member.bic">
+            <div class="col-span-2">
+              <label class="text-sm font-semibold text-text-secondary">{{ t('members.fields.accountHolder') }}</label>
+              <p class="text-text-color">{{ member.accountHolder || '-' }}</p>
+            </div>
+            <div class="col-span-2">
+              <label class="text-sm font-semibold text-text-secondary">{{ t('members.fields.iban') }}</label>
+              <p class="text-text-color font-mono">{{ member.ibanMasked || '-' }}</p>
+            </div>
+            <div class="col-span-2">
+              <label class="text-sm font-semibold text-text-secondary">{{ t('members.fields.bic') }}</label>
+              <p class="text-text-color font-mono">{{ member.bic || '-' }}</p>
+            </div>
+          </template>
         </div>
       </div>
 

@@ -20,6 +20,7 @@
       "membershipEndDate": "End Date",
       "isHonoraryMember": "Honorary Member",
       "payment": "Payment Active",
+      "paymentMethod": "Payment method",
       "applicationSignaturePlace": "Signature Place",
       "applicationSignatureDate": "Signature Date",
       "accountHolder": "Account Holder",
@@ -63,6 +64,14 @@
           "supporting": "Supporting",
           "honorary": "Honorary"
         }
+      },
+      "paymentMethod": {
+        "options": {
+          "direct_debit": "SEPA direct debit",
+          "transfer": "Bank transfer (no bank details)"
+        },
+        "transferHint": "No bank details are stored; the member is not part of the SEPA export.",
+        "transferRemovesStored": "The stored bank details ({iban}) are deleted when you save."
       },
       "iban": {
         "placeholder": "IBAN (34 characters)",
@@ -135,7 +144,8 @@
         "columnMismatch": "Column count mismatch (expected {expected}, got {got}). Data: \"{preview}...\"",
         "missingFirstName": "Missing firstName (lastName: \"{name}\")",
         "missingLastName": "Missing lastName (firstName: \"{name}\")",
-        "missingStartDate": "Missing membershipStartDate (name: \"{name}\")"
+        "missingStartDate": "Missing membershipStartDate (name: \"{name}\")",
+        "invalidPaymentMethod": "{name}: unknown payment method \"{value}\" (allowed: direct_debit, transfer)"
       }
     },
     "sepaExportDialog": {
@@ -154,7 +164,8 @@
         "item1": "Honorary members with payment=false are excluded",
         "item2": "Members without IBAN/BIC are excluded",
         "item3": "Two CSVs generated: Erstlastschrift & Folgelastschrift",
-        "item4": "Mand-ID format: EXAMPLECLUB + membership number"
+        "item4": "Mand-ID format: EXAMPLECLUB + membership number",
+        "item5": "Members paying by bank transfer are excluded"
       },
       "exportButton": "Export SEPA",
       "errors": {
@@ -164,7 +175,8 @@
         "cutoffInvalid": "Invalid date for the recurring-debit cutoff (format DD.MM.YYYY)",
         "terminatedInvalid": "Invalid date for the termination cutoff (format DD.MM.YYYY)"
       },
-      "invalidIbans": "Left out: 1 member with an unusable IBAN | Left out: {count} members with an unusable IBAN"
+      "invalidIbans": "Left out: 1 member with an unusable IBAN | Left out: {count} members with an unusable IBAN",
+      "byTransfer": "One member pays by bank transfer and is not in the export | {count} members pay by bank transfer and are not in the export"
     },
     "linkLdapDialog": {
       "title": "Link LDAP User",

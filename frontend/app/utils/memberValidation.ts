@@ -34,6 +34,7 @@ export const MEMBER_FORM_FIELDS = [
   'membershipEndDate',
   'applicationSignaturePlace',
   'applicationSignatureDate',
+  'paymentMethod',
   'accountHolder',
   'iban',
   'bic',
@@ -118,6 +119,8 @@ export function validateMemberForm(form: MemberFormValues, options: MemberValida
   // Student-specific fields are only mandatory when creating a regular
   // member; supporting/honorary members (e.g. professors) often have none
   const isStudent = creating && form.membershipType === 'regular'
+  // Paying by transfer: no bank details are asked for, sent or checked
+  const byTransfer = form.paymentMethod === 'transfer'
   const issues = new Map<MemberFormField, MemberFieldIssue>()
 
   const flag = (field: MemberFormField, key: string, params?: Record<string, string>): void => {
@@ -152,9 +155,10 @@ export function validateMemberForm(form: MemberFormValues, options: MemberValida
     requireValue('membershipType')
     requireValue('applicationSignaturePlace')
     requireValue('applicationSignatureDate')
-    requireValue('accountHolder')
-    requireValue('iban')
-    requireValue('bic')
+    requireValue('paymentMethod')
+    requireValue('accountHolder', !byTransfer)
+    requireValue('iban', !byTransfer)
+    requireValue('bic', !byTransfer)
     requireValue('courseId', isStudent)
     requireValue('degree', isStudent)
     requireValue('fields', isStudent)
@@ -186,7 +190,7 @@ export function validateMemberForm(form: MemberFormValues, options: MemberValida
   // The masked value (DE89 **** 3000) can't be sent back - the backend
   // refuses it so it can't overwrite the real IBAN.
   const iban = text(form.iban)
-  if (iban && !(mode === 'edit' && options.removeBankDetails)) {
+  if (iban && !byTransfer && !(mode === 'edit' && options.removeBankDetails)) {
     if (iban.includes('*')) {
       flag('iban', 'members.form.errors.maskedIban')
     } else {

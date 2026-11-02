@@ -98,6 +98,33 @@ describe('members left out', () => {
 
     expect(result.invalidIban).toHaveLength(0)
   })
+
+  test('paying by transfer: never debited, and named', () => {
+    const result = split([
+      member({ paymentMethod: 'transfer', iban: null, bic: null, membershipNumber: '4712' }),
+      member({ paymentMethod: 'direct_debit' }),
+    ])
+
+    expect(result.folgelastschrift).toHaveLength(1)
+    expect(result.erstlastschrift).toHaveLength(0)
+    expect(result.byTransfer).toEqual(['4712 Beispiel, Anna'])
+    expect(result.invalidIban).toHaveLength(0)
+  })
+
+  test('paying by transfer wins over bank details that are still stored', () => {
+    const result = split([member({ paymentMethod: 'transfer', iban: 'broken', membershipNumber: '4713' })])
+
+    expect(result.folgelastschrift).toHaveLength(0)
+    expect(result.invalidIban).toHaveLength(0)
+    expect(result.byTransfer).toEqual(['4713 Beispiel, Anna'])
+  })
+
+  test('no method at all (an older backend) counts as direct debit', () => {
+    const result = split([member({ paymentMethod: undefined })])
+
+    expect(result.folgelastschrift).toHaveLength(1)
+    expect(result.byTransfer).toHaveLength(0)
+  })
 })
 
 describe('members who have left', () => {

@@ -44,6 +44,13 @@ export const membershipType = pgEnum('membershiptype', [
   'honorary',
 ])
 
+// How a member pays the fee: by SEPA direct debit (bank details required)
+// or by transfer (no bank details stored, left out of the SEPA export)
+export const paymentMethod = pgEnum('payment_method', [
+  'direct_debit',
+  'transfer',
+])
+
 export const members = pgTable('members', {
   id: serial('id').primaryKey(),
   membershipNumber: varchar('membership_number', { length: 50 }).unique(),
@@ -105,6 +112,7 @@ export const members = pgTable('members', {
   
   // Zahlung
   payment: boolean('payment').default(true), // Optional payment flag (e.g., honorary member opt-out for SEPA)
+  paymentMethod: paymentMethod('payment_method').notNull().default('direct_debit'),
   
   // Metadaten
   notes: varchar('notes', { length: 2000 }),

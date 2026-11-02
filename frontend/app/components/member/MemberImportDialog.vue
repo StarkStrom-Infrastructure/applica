@@ -34,7 +34,8 @@
             <strong>{{ t('members.importDialog.expectedFormat.optional') }}</strong> membershipNumber, birthDate, faculty, studentId, street, houseNumber,
             postalCode, city, phoneLandline, phoneMobile, emailUniversity, emailPrivate,
             membershipType (regular/supporting), isHonoraryMember (true/false),
-            membershipEndDate, applicationSignaturePlace, applicationSignatureDate, accountHolder, iban, bic, notes
+            membershipEndDate, applicationSignaturePlace, applicationSignatureDate,
+            paymentMethod (direct_debit/transfer, empty = direct_debit), accountHolder, iban, bic, notes
           </p>
         </div>
       </div>
@@ -113,6 +114,7 @@
 import { ref, computed } from 'vue'
 import { useLogger } from '~/composables/useLogger'
 import type { MemberCreate } from '~/types/member'
+import { parsePaymentMethod } from '~/utils/paymentMethod'
 // Explicit import needed: these are used as template tags (<IconUpload />)
 // inside <el-icon>, which requires a local script binding to resolve as a
 // component - Nuxt's utils/ auto-import only covers value-reference usages.
@@ -234,6 +236,13 @@ function parseCSV(text: string): void {
       continue
     }
 
+    // Empty is direct debit, as for every file from before the column existed
+    const paymentMethod = parsePaymentMethod(row.paymentMethod)
+    if (!paymentMethod) {
+      errors.push({ row: i + 1, message: t('members.importDialog.errors.invalidPaymentMethod', { name: `${row.firstName} ${row.lastName}`, value: row.paymentMethod }) })
+      continue
+    }
+
     // Type conversions
     const member: MemberCreate = {
       membershipNumber: row.membershipNumber || null,
@@ -256,9 +265,11 @@ function parseCSV(text: string): void {
       membershipEndDate: formatDateForAPI(row.membershipEndDate),
       applicationSignaturePlace: row.applicationSignaturePlace || null,
       applicationSignatureDate: formatDateForAPI(row.applicationSignatureDate),
-      accountHolder: row.accountHolder || null,
-      iban: row.iban || null,
-      bic: row.bic || null,
+      paymentMethod,
+      // Paying by transfer keeps no bank details (the backend clears them too)
+      accountHolder: paymentMethod === 'transfer' ? null : row.accountHolder || null,
+      iban: paymentMethod === 'transfer' ? null : row.iban || null,
+      bic: paymentMethod === 'transfer' ? null : row.bic || null,
       notes: row.notes || null,
     }
 

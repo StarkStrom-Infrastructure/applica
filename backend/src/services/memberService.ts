@@ -8,6 +8,7 @@ import type {
   UpdateMemberType,
   MemberFilterType,
 } from '../models/member'
+import { clearBankDetailsForTransfer } from '../models/member'
 import type { LdapUserUpdate } from '../models/ldapUser'
 import { logger } from '../common/logger'
 import { normalisePhoneNumber } from '../common/phone'
@@ -256,7 +257,8 @@ export async function getMemberByLdapUid(ldapUid: string): Promise<MemberWithMas
  * Create a new member
  */
 export async function createMember(data: InsertMemberType, locale: 'en' | 'de' = 'de'): Promise<MemberWithMaskedBank> {
-  const { fields: fieldIds, ...memberData } = data as any
+  const { fields: fieldIds, ...rest } = data as any
+  const memberData = clearBankDetailsForTransfer(rest, rest.paymentMethod)
   const hasExplicitMembershipNumber = Boolean(memberData.membershipNumber?.trim())
   const maxAttempts = hasExplicitMembershipNumber ? 1 : 3
 
@@ -370,7 +372,7 @@ export async function bulkCreateMembersFromImport(data: InsertMemberImportType[]
         
         // Apply data cleaning
         const cleaned: any = {
-          ...record,
+          ...clearBankDetailsForTransfer(record, record.paymentMethod),
           // Phone numbers to +49… where that is unambiguous (common/phone)
           phoneLandline: cleanPhoneNumber(record.phoneLandline),
           phoneMobile: cleanPhoneNumber(record.phoneMobile),
@@ -537,9 +539,12 @@ export async function updateMember(
       }
     }
 
+    // Switching to (or staying on) transfer drops whatever bank details are stored
+    const changes = clearBankDetailsForTransfer(data, data.paymentMethod ?? currentMember.paymentMethod)
+
     const result = await db
       .update(members)
-      .set({ ...withEncryptedBankDetails(data), updatedAt: new Date() })
+      .set({ ...withEncryptedBankDetails(changes), updatedAt: new Date() })
       .where(eq(members.id, id))
       .returning()
 

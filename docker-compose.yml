@@ -2,6 +2,7 @@ services:
   frontend:
     image: ghcr.io/goliathlabs/applica-frontend:${IMAGE_TAG:-latest}
     container_name: frontend
+    restart: unless-stopped
     depends_on:
       - backend
     environment:
@@ -27,6 +28,7 @@ services:
   backend:
     image: ghcr.io/goliathlabs/applica-backend:${IMAGE_TAG:-latest}
     container_name: backend
+    restart: unless-stopped
     # Only what is listed here reaches the backend, whatever .env says.
     # backend/src/__tests__/composeEnv.test.ts fails when a variable the
     # backend reads is missing. ${VAR:-} = the backend's own default
@@ -103,6 +105,7 @@ services:
   postgres:
     image: postgres:17
     container_name: postgres
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}

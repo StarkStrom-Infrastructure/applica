@@ -3,7 +3,14 @@ import { PORTAL_USER } from './portal'
 
 export const API = process.env['E2E_API_BASE_URL'] || 'http://localhost:8080/api'
 
+// One login per worker: the login is rate limited (LOGIN_RATE_LIMIT, 10 a
+// minute), and every fixture helper needs a token
+let cachedToken: string | undefined
+
 export async function apiToken(request: APIRequestContext): Promise<string> {
+  if (cachedToken) {
+    return cachedToken
+  }
   const response = await request.post(`${API}/auth/login`, {
     data: { userName: PORTAL_USER.username, password: PORTAL_USER.password },
   })
@@ -11,7 +18,8 @@ export async function apiToken(request: APIRequestContext): Promise<string> {
   if (!response.ok()) {
     throw new Error(`Login failed: ${response.status()} ${await response.text()}`)
   }
-  return ((await response.json()) as { token: string }).token
+  cachedToken = ((await response.json()) as { token: string }).token
+  return cachedToken
 }
 
 export type FixtureMember = {
@@ -112,4 +120,49 @@ export async function recreateLegacyMember(request: APIRequestContext): Promise<
   if (!response.ok()) {
     throw new Error(`Could not import ${LEGACY_MEMBER.membershipNumber}: ${response.status()} ${await response.text()}`)
   }
+}
+
+/** A member paying by direct debit, switched to transfer by the test */
+export const TRANSFER_MEMBER = {
+  membershipNumber: 'E2E-UEB',
+  firstName: 'Ueberweisung',
+  lastName: 'Zahlerin',
+  membershipStartDate: '2026-10-01',
+  emailPrivate: 'e2e-ueb@example.com',
+  accountHolder: 'Ueberweisung Zahlerin',
+  iban: 'DE89370400440532013000',
+  bic: 'COBADEFFXXX',
+}
+
+/** Made fresh for every run: the test removes its bank details */
+export async function recreateTransferMember(request: APIRequestContext): Promise<number> {
+  const token = await apiToken(request)
+  const headers = { authorization: `Bearer ${token}` }
+
+  const existing = await request.get(`${API}/members?search=${encodeURIComponent(TRANSFER_MEMBER.emailPrivate)}`, { headers })
+  const members = (await existing.json()) as Array<{ id: number; membershipNumber?: string | null }>
+  for (const member of Array.isArray(members) ? members : []) {
+    if (member.membershipNumber === TRANSFER_MEMBER.membershipNumber) {
+      await request.delete(`${API}/members/${member.id}`, { headers })
+    }
+  }
+
+  const response = await request.post(`${API}/members/import`, {
+    headers,
+    data: { members: [{ ...TRANSFER_MEMBER, membershipType: 'supporting' }], autoLinkLdap: false },
+  })
+  if (!response.ok()) {
+    throw new Error(`Could not import ${TRANSFER_MEMBER.membershipNumber}: ${response.status()} ${await response.text()}`)
+  }
+  return ((await response.json()) as { members: Array<{ id: number }> }).members[0]!.id
+}
+
+/** The member as the API returns it - masked IBAN only */
+export async function getMember(
+  request: APIRequestContext,
+  id: number
+): Promise<{ paymentMethod?: string; ibanMasked: string | null; bic: string | null; accountHolder: string | null }> {
+  const token = await apiToken(request)
+  const response = await request.get(`${API}/members/${id}`, { headers: { authorization: `Bearer ${token}` } })
+  return response.json()
 }

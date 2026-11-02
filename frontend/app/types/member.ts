@@ -1,3 +1,6 @@
+/** See PAYMENT_METHODS in backend/src/models/member.ts */
+export type PaymentMethod = 'direct_debit' | 'transfer'
+
 export type Member = {
   id: number
   membershipNumber: string | null
@@ -28,6 +31,7 @@ export type Member = {
   bic: string | null
   ldapUid: string | null
   payment: boolean
+  paymentMethod: PaymentMethod
   notes: string | null
   courseId: number | null
   degree: string | null
@@ -66,6 +70,7 @@ export type MemberCreate = {
   bic?: string | null
   ldapUid?: string | null
   payment?: boolean
+  paymentMethod?: PaymentMethod
   notes?: string | null
   courseId?: number
   degree?: string | null
@@ -103,6 +108,7 @@ export type MemberUpdate = {
   bic?: string | null
   ldapUid?: string | null
   payment?: boolean
+  paymentMethod?: PaymentMethod
   notes?: string | null
   courseId?: number
   degree?: string | null

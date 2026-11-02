@@ -55,6 +55,7 @@ function newMember(overrides: MemberFormValues = {}): MemberFormValues {
     membershipStartDate: '2026-10-01',
     applicationSignaturePlace: 'Musterstadt',
     applicationSignatureDate: '2026-09-15',
+    paymentMethod: 'direct_debit',
     accountHolder: 'Max Mustermann',
     iban: 'DE89370400440532013000',
     bic: 'COBADEFFXXX',
@@ -84,6 +85,10 @@ describe('editing a member', () => {
     expect(edit(importedMember({ iban: 'DE89 **** 3000' }))).toEqual([
       { field: 'iban', key: 'members.form.errors.maskedIban' },
     ])
+  })
+
+  test('switching to transfer ignores whatever is in the IBAN field', () => {
+    expect(edit(importedMember({ paymentMethod: 'transfer', iban: 'DE00 kaputt' }))).toEqual([])
   })
 
   test('removing the bank details ignores whatever is in the IBAN field', () => {
@@ -144,6 +149,23 @@ describe('creating a member', () => {
       emailPrivate: 'prof@example.com',
     })
     expect(create(supporting)).toEqual([])
+  })
+
+  test('direct debit still needs account holder, IBAN and BIC', () => {
+    const issues = create(newMember({ accountHolder: '', iban: '', bic: '' }))
+    expect(fieldsOf(issues)).toEqual(['accountHolder', 'iban', 'bic'])
+  })
+
+  test('paying by transfer needs no bank details', () => {
+    expect(create(newMember({ paymentMethod: 'transfer', accountHolder: '', iban: '', bic: '' }))).toEqual([])
+  })
+
+  test('paying by transfer ignores whatever is left in the IBAN field', () => {
+    expect(create(newMember({ paymentMethod: 'transfer', iban: 'DE00 kaputt' }))).toEqual([])
+  })
+
+  test('the payment method itself is required', () => {
+    expect(fieldsOf(create(newMember({ paymentMethod: '' })))).toEqual(['paymentMethod'])
   })
 
   test('the degree is limited like in the backend', () => {

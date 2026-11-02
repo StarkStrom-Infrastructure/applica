@@ -50,6 +50,15 @@ The IBAN field starts empty: the form never receives the stored IBAN, only
 the masked one shown below the field. Left empty, the stored IBAN is kept;
 a checkbox removes the bank details.
 
+**Payment method.** Every member pays either by **SEPA direct debit** (the
+default; a new member needs account holder, IBAN and BIC) or by **bank
+transfer**. For a member paying by transfer the bank fields are hidden and
+no bank details are stored: switching an existing member to transfer deletes
+the stored ones on save, the backend clears them as well, whatever a client
+sends. Members paying by transfer are left out of the SEPA export. Existing
+members are direct debit after the update. The method is independent of
+*Payment active*, which still exempts a member from paying at all.
+
 ### Bulk actions
 
 Selecting members with the checkboxes shows a bar to **terminate** or
@@ -86,13 +95,17 @@ duplicates, and the confirmed count must match the number of members sent.
 
   Numbers stored by older imports can be converted the same way, once:
   [Cleaning up phone numbers](5-deployment.md#cleaning-up-phone-numbers).
+  The optional column `paymentMethod` takes `direct_debit` or `transfer`
+  (also `Lastschrift`, `Überweisung`); empty means direct debit, anything
+  else skips the row. Bank details of a row with `transfer` are not imported.
 - **Link LDAP automatically** proposes LDAP users for all unlinked members.
-- **CSV export** of all member data, with the IBAN masked. A second entry in
+- **CSV export** of all member data (including `paymentMethod`), with the IBAN masked. A second entry in
   the export menu includes the readable bank details; every such export is
   written to the audit log.
 - **SEPA export**: the direct debit files for the membership fee, split into
   first (Erstlastschrift) and recurring (Folgelastschrift) debits. Honorary
-  members exempt from paying, members without IBAN/BIC and members terminated
+  members exempt from paying, members paying by transfer (listed in the
+  dialog before the export), members without IBAN/BIC and members terminated
   before a chosen date are left out.
 
 ## LDAP users

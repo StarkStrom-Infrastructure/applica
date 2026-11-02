@@ -333,48 +333,67 @@
         <h3 class="font-semibold text-lg mb-3 border-b border-surface-border pb-2 text-text-color">{{ t('members.form.sections.banking') }}</h3>
         <div class="grid grid-cols-2 gap-4">
           <div class="col-span-2">
-            <label :for="fieldId('accountHolder')" class="block text-sm font-semibold mb-2">{{ t('members.fields.accountHolder') }}{{ mode === 'create' ? ' *' : '' }}</label>
-            <el-input
-              v-model="form.accountHolder"
-              v-bind="fieldAttrs('accountHolder')"
-              :placeholder="t('members.fields.accountHolder')"
-              class="w-full"
-              :class="{ 'is-error': errors.accountHolder }"
-            />
-            <small v-if="errors.accountHolder" :id="errorId('accountHolder')" class="text-[--el-color-danger]">{{ errors.accountHolder }}</small>
-          </div>
-          <div class="col-span-2">
-            <label :for="fieldId('iban')" class="block text-sm font-semibold mb-2">{{ t('members.fields.iban') }}{{ mode === 'create' ? ' *' : '' }}</label>
-            <el-input
-              v-model="form.iban"
-              v-bind="fieldAttrs('iban')"
-              :placeholder="t('members.form.iban.placeholder')"
-              class="w-full"
-              :class="{ 'is-error': errors.iban }"
-              @blur="validateOnBlur('iban')"
-            />
-            <small v-if="errors.iban" :id="errorId('iban')" class="text-[--el-color-danger]">{{ errors.iban }}</small>
-            <small v-else-if="mode === 'edit' && member?.ibanMasked" class="text-text-muted">
-              {{ t('members.form.iban.stored', { iban: member.ibanMasked }) }}
+            <span :id="fieldId('paymentMethod')" class="block text-sm font-semibold mb-2">{{ t('members.fields.paymentMethod') }}{{ mode === 'create' ? ' *' : '' }}</span>
+            <el-radio-group
+              v-model="form.paymentMethod"
+              :aria-labelledby="fieldId('paymentMethod')"
+              :aria-invalid="errors.paymentMethod ? 'true' : undefined"
+              :aria-describedby="errors.paymentMethod ? errorId('paymentMethod') : undefined"
+            >
+              <el-radio value="direct_debit">{{ t('members.form.paymentMethod.options.direct_debit') }}</el-radio>
+              <el-radio value="transfer">{{ t('members.form.paymentMethod.options.transfer') }}</el-radio>
+            </el-radio-group>
+            <small v-if="errors.paymentMethod" :id="errorId('paymentMethod')" class="block text-[--el-color-danger]">{{ errors.paymentMethod }}</small>
+            <small v-else-if="byTransfer && mode === 'edit' && member?.ibanMasked" class="block text-[--el-color-warning]">
+              {{ t('members.form.paymentMethod.transferRemovesStored', { iban: member.ibanMasked }) }}
             </small>
-            <el-checkbox
-              v-if="mode === 'edit' && member?.ibanMasked"
-              v-model="removeBankDetails"
-              class="mt-1"
-              :label="t('members.form.iban.remove')"
-            />
+            <small v-else-if="byTransfer" class="block text-text-muted">{{ t('members.form.paymentMethod.transferHint') }}</small>
           </div>
-          <div class="col-span-2">
-            <label :for="fieldId('bic')" class="block text-sm font-semibold mb-2">{{ t('members.fields.bic') }}{{ mode === 'create' ? ' *' : '' }}</label>
-            <el-input
-              v-model="form.bic"
-              v-bind="fieldAttrs('bic')"
-              :placeholder="t('members.form.bic.placeholder')"
-              class="w-full"
-              :class="{ 'is-error': errors.bic }"
-            />
-            <small v-if="errors.bic" :id="errorId('bic')" class="text-[--el-color-danger]">{{ errors.bic }}</small>
-          </div>
+          <template v-if="!byTransfer">
+            <div class="col-span-2">
+              <label :for="fieldId('accountHolder')" class="block text-sm font-semibold mb-2">{{ t('members.fields.accountHolder') }}{{ mode === 'create' ? ' *' : '' }}</label>
+              <el-input
+                v-model="form.accountHolder"
+                v-bind="fieldAttrs('accountHolder')"
+                :placeholder="t('members.fields.accountHolder')"
+                class="w-full"
+                :class="{ 'is-error': errors.accountHolder }"
+              />
+              <small v-if="errors.accountHolder" :id="errorId('accountHolder')" class="text-[--el-color-danger]">{{ errors.accountHolder }}</small>
+            </div>
+            <div class="col-span-2">
+              <label :for="fieldId('iban')" class="block text-sm font-semibold mb-2">{{ t('members.fields.iban') }}{{ mode === 'create' ? ' *' : '' }}</label>
+              <el-input
+                v-model="form.iban"
+                v-bind="fieldAttrs('iban')"
+                :placeholder="t('members.form.iban.placeholder')"
+                class="w-full"
+                :class="{ 'is-error': errors.iban }"
+                @blur="validateOnBlur('iban')"
+              />
+              <small v-if="errors.iban" :id="errorId('iban')" class="text-[--el-color-danger]">{{ errors.iban }}</small>
+              <small v-else-if="mode === 'edit' && member?.ibanMasked" class="text-text-muted">
+                {{ t('members.form.iban.stored', { iban: member.ibanMasked }) }}
+              </small>
+              <el-checkbox
+                v-if="mode === 'edit' && member?.ibanMasked"
+                v-model="removeBankDetails"
+                class="mt-1"
+                :label="t('members.form.iban.remove')"
+              />
+            </div>
+            <div class="col-span-2">
+              <label :for="fieldId('bic')" class="block text-sm font-semibold mb-2">{{ t('members.fields.bic') }}{{ mode === 'create' ? ' *' : '' }}</label>
+              <el-input
+                v-model="form.bic"
+                v-bind="fieldAttrs('bic')"
+                :placeholder="t('members.form.bic.placeholder')"
+                class="w-full"
+                :class="{ 'is-error': errors.bic }"
+              />
+              <small v-if="errors.bic" :id="errorId('bic')" class="text-[--el-color-danger]">{{ errors.bic }}</small>
+            </div>
+          </template>
         </div>
       </div>
 
@@ -545,6 +564,8 @@ const logger = useLogger('MemberFormDialog')
 // Editing: an empty IBAN field means "keep what is stored", so removing a
 // bank account needs its own switch
 const removeBankDetails = ref(false)
+// Paying by transfer: the bank fields are hidden and nothing of them is sent
+const byTransfer = computed(() => form.paymentMethod === 'transfer')
 
 
 const membershipTypeOptions = computed(() => [
@@ -585,6 +606,7 @@ const form = reactive<any>({
   membershipType: 'regular',
   isHonoraryMember: false,
   payment: true,
+  paymentMethod: 'direct_debit',
   membershipStartDate: props.mode === 'create' ? new Date().toISOString().split('T')[0] : '',
   membershipEndDate: null,
   applicationSignaturePlace: '',
@@ -664,7 +686,8 @@ const phoneSuggestions = computed<Record<'phoneLandline' | 'phoneMobile', string
   }
 })
 
-// Create mode: fetch next membership number and courses/fields when dialog opens
+// Create mode: fetch next membership number and courses/fields when dialog opens.
+// The page mounts the dialog already visible (v-if), so the watcher has to run immediately.
 watch(visible, async (isVisible) => {
   if (props.mode !== 'create' || !isVisible) return
 
@@ -681,7 +704,7 @@ watch(visible, async (isVisible) => {
   } catch (err) {
     logger.error('Failed to fetch courses and fields', err)
   }
-})
+}, { immediate: true })
 
 // Edit mode: initialize form whenever the member to edit changes
 watch(
@@ -706,6 +729,7 @@ watch(
     form.membershipType = newMember.membershipType
     form.isHonoraryMember = newMember.isHonoraryMember
     form.payment = newMember.payment ?? true
+    form.paymentMethod = newMember.paymentMethod ?? 'direct_debit'
     form.membershipStartDate = newMember.membershipStartDate
     form.membershipEndDate = newMember.membershipEndDate || null
     form.applicationSignaturePlace = newMember.applicationSignaturePlace || ''
@@ -808,12 +832,13 @@ const handleSubmit = (): void => {
       membershipType: form.membershipType,
       isHonoraryMember: form.isHonoraryMember,
       payment: form.payment,
+      paymentMethod: form.paymentMethod,
       membershipStartDate: form.membershipStartDate,
       applicationSignaturePlace: form.applicationSignaturePlace || null,
       applicationSignatureDate: form.applicationSignatureDate || null,
-      accountHolder: form.accountHolder || null,
-      iban: form.iban || null,
-      bic: form.bic || null,
+      accountHolder: byTransfer.value ? null : form.accountHolder || null,
+      iban: byTransfer.value ? null : form.iban || null,
+      bic: byTransfer.value ? null : form.bic || null,
       notes: form.notes || null,
       courseId: form.courseId || null,
       degree: form.degree || null,
@@ -843,16 +868,22 @@ const handleSubmit = (): void => {
       membershipType: form.membershipType,
       isHonoraryMember: form.isHonoraryMember,
       payment: form.payment,
+      paymentMethod: form.paymentMethod,
       membershipStartDate: form.membershipStartDate,
       membershipEndDate: form.membershipEndDate || null,
       applicationSignaturePlace: form.applicationSignaturePlace || null,
       applicationSignatureDate: form.applicationSignatureDate || null,
-      accountHolder: form.accountHolder || null,
-      // Left empty means "keep what is stored" - the form never sees the
-      // real IBAN, so it can't send it back
-      ...(removeBankDetails.value ? { iban: null, bic: null } : {}),
-      ...(!removeBankDetails.value && form.iban ? { iban: form.iban } : {}),
-      ...(!removeBankDetails.value && form.bic ? { bic: form.bic } : {}),
+      // Paying by transfer: whatever is stored is deleted (the backend does
+      // the same). Otherwise an empty IBAN field means "keep what is stored" -
+      // the form never sees the real IBAN, so it can't send it back
+      ...(byTransfer.value
+        ? { accountHolder: null, iban: null, bic: null }
+        : {
+            accountHolder: form.accountHolder || null,
+            ...(removeBankDetails.value ? { iban: null, bic: null } : {}),
+            ...(!removeBankDetails.value && form.iban ? { iban: form.iban } : {}),
+            ...(!removeBankDetails.value && form.bic ? { bic: form.bic } : {}),
+          }),
       notes: form.notes || null,
     }
     emit('save', update)

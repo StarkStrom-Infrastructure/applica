@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Regenerates public/licenses.json from the installed production dependencies
 // of both apps, so the in-app "About" page always reflects what's actually
-// shipped. Run via `bun run licenses:generate`; CI checks the output isn't stale.
+// shipped. Run via `bun run licenses:generate`; CI generates it before the frontend image build (not in git).
 
 import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'

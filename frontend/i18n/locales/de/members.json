@@ -20,6 +20,7 @@
       "membershipEndDate": "Enddatum",
       "isHonoraryMember": "Ehrenmitglied",
       "payment": "Zahlung aktiv",
+      "paymentMethod": "Zahlungsweise",
       "applicationSignaturePlace": "Unterschriftsort",
       "applicationSignatureDate": "Unterschriftsdatum",
       "accountHolder": "Kontoinhaber",
@@ -63,6 +64,14 @@
           "supporting": "Fördermitglied",
           "honorary": "Ehrenmitglied"
         }
+      },
+      "paymentMethod": {
+        "options": {
+          "direct_debit": "SEPA-Lastschrift",
+          "transfer": "Überweisung (ohne Bankverbindung)"
+        },
+        "transferHint": "Es wird keine Bankverbindung gespeichert; das Mitglied ist nicht im SEPA-Export.",
+        "transferRemovesStored": "Die gespeicherte Bankverbindung ({iban}) wird beim Speichern gelöscht."
       },
       "iban": {
         "placeholder": "IBAN (34 Zeichen)",
@@ -135,7 +144,8 @@
         "columnMismatch": "Spaltenanzahl stimmt nicht überein (erwartet {expected}, erhalten {got}). Daten: \"{preview}...\"",
         "missingFirstName": "Vorname fehlt (Nachname: \"{name}\")",
         "missingLastName": "Nachname fehlt (Vorname: \"{name}\")",
-        "missingStartDate": "Startdatum fehlt (Name: \"{name}\")"
+        "missingStartDate": "Startdatum fehlt (Name: \"{name}\")",
+        "invalidPaymentMethod": "{name}: unbekannte Zahlungsweise „{value}“ (erlaubt: direct_debit, transfer)"
       }
     },
     "sepaExportDialog": {
@@ -154,7 +164,8 @@
         "item1": "Ehrenmitglieder mit payment=false werden ausgeschlossen",
         "item2": "Mitglieder ohne IBAN/BIC werden ausgeschlossen",
         "item3": "Zwei CSVs werden erstellt: Erstlastschrift & Folgelastschrift",
-        "item4": "Mand-ID-Format: EXAMPLECLUB + Mitgliedsnummer"
+        "item4": "Mand-ID-Format: EXAMPLECLUB + Mitgliedsnummer",
+        "item5": "Mitglieder mit Zahlungsweise Überweisung werden ausgeschlossen"
       },
       "exportButton": "SEPA exportieren",
       "errors": {
@@ -164,7 +175,8 @@
         "cutoffInvalid": "Ungültiges Datum für den Folgelastschrift-Stichtag (Format TT.MM.JJJJ)",
         "terminatedInvalid": "Ungültiges Datum für den Kündigungs-Stichtag (Format TT.MM.JJJJ)"
       },
-      "invalidIbans": "Nicht exportiert: 1 Mitglied mit unbrauchbarer IBAN | Nicht exportiert: {count} Mitglieder mit unbrauchbarer IBAN"
+      "invalidIbans": "Nicht exportiert: 1 Mitglied mit unbrauchbarer IBAN | Nicht exportiert: {count} Mitglieder mit unbrauchbarer IBAN",
+      "byTransfer": "Ein Mitglied zahlt per Überweisung und ist nicht im Export | {count} Mitglieder zahlen per Überweisung und sind nicht im Export"
     },
     "linkLdapDialog": {
       "title": "LDAP-Benutzer verknüpfen",

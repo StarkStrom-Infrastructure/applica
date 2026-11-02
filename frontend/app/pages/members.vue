@@ -483,6 +483,7 @@ const exportMembersCsv = async (withBankDetails = false): Promise<void> => {
     { key: 'talkedTo', label: t('members.fields.talkedTo') },
     { key: 'briefedAboutClub', label: t('members.fields.briefedAboutClub') },
     { key: 'briefedAboutSecurity', label: t('members.fields.briefedAboutSecurity') },
+    { key: 'paymentMethod', label: t('members.fields.paymentMethod') },
     { key: 'accountHolder', label: t('members.fields.accountHolder') },
     { key: 'ibanMasked', label: t('members.fields.iban') },
     { key: 'bic', label: t('members.fields.bic') },

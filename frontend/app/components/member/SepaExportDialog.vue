@@ -64,6 +64,7 @@
           <li>✓ {{ t('members.sepaExportDialog.exportInfo.item2') }}</li>
           <li>✓ {{ t('members.sepaExportDialog.exportInfo.item3') }}</li>
           <li>✓ {{ t('members.sepaExportDialog.exportInfo.item4') }}</li>
+          <li>✓ {{ t('members.sepaExportDialog.exportInfo.item5') }}</li>
         </ul>
       </div>
 
@@ -78,6 +79,18 @@
       >
         <ul class="m-0 pl-4 text-sm">
           <li v-for="entry in invalidIbanMembers" :key="entry">{{ entry }}</li>
+        </ul>
+      </el-alert>
+
+      <el-alert
+        v-if="byTransferMembers.length"
+        type="info"
+        :title="t('members.sepaExportDialog.byTransfer', byTransferMembers.length)"
+        :closable="false"
+        show-icon
+      >
+        <ul class="m-0 pl-4 text-sm">
+          <li v-for="entry in byTransferMembers" :key="entry">{{ entry }}</li>
         </ul>
       </el-alert>
     </div>
@@ -97,7 +110,7 @@
 import { computed, ref, reactive } from 'vue'
 import * as XLSX from 'xlsx'
 import type { Member } from '~/types/member'
-import { splitForSepa } from '~/utils/sepaExport'
+import { describeMember, splitForSepa } from '~/utils/sepaExport'
 
 const { t } = useI18n()
 const { validateIbanFormat } = useFormValidation()
@@ -122,6 +135,13 @@ const exporting = ref(false)
 const errorMessage = ref('')
 /** Members left out of the export because their stored IBAN isn't usable */
 const invalidIbanMembers = ref<string[]>([])
+/**
+ * Members left out because they pay by transfer - on purpose, so listed
+ * before the export rather than after it
+ */
+const byTransferMembers = computed(() =>
+  props.members.filter((m) => m.paymentMethod === 'transfer').map(describeMember)
+)
 
 const form = reactive({
   vwZweck: '',

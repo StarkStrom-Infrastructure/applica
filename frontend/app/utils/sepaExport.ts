@@ -17,6 +17,8 @@ export type SepaCandidate = {
   membershipStartDate?: string | null
   membershipEndDate?: string | null
   payment?: boolean | null
+  /** 'transfer': pays by transfer, never debited */
+  paymentMethod?: 'direct_debit' | 'transfer' | null
   iban: string | null
   bic: string | null
 }
@@ -28,6 +30,8 @@ export type SepaSplit<T> = {
   folgelastschrift: T[]
   /** Left out because the stored IBAN cannot be debited, named for the dialog */
   invalidIban: string[]
+  /** Left out because they pay by transfer, named for the dialog */
+  byTransfer: string[]
   /** Left out for a missing BIC, email, membership number, or no payment */
   incomplete: T[]
 }
@@ -50,11 +54,15 @@ export function splitForSepa<T extends SepaCandidate>(
 ): SepaSplit<T> {
   const { folgelastschriftCutoff, terminatedUntil, isValidIban } = options
 
-  const invalidIban = members
+  // Paying by transfer: not debited, whatever bank details might be there
+  const byTransfer = members.filter((m) => m.paymentMethod === 'transfer').map(describeMember)
+  const byDebit = members.filter((m) => m.paymentMethod !== 'transfer')
+
+  const invalidIban = byDebit
     .filter((m) => m.iban && !isValidIban(m.iban))
     .map(describeMember)
 
-  const debitable = members.filter(
+  const debitable = byDebit.filter(
     (m) => m.iban && isValidIban(m.iban) && m.bic && m.membershipNumber && m.payment !== false
   )
 
@@ -83,5 +91,5 @@ export function splitForSepa<T extends SepaCandidate>(
     }
   }
 
-  return { erstlastschrift, folgelastschrift, invalidIban, incomplete }
+  return { erstlastschrift, folgelastschrift, invalidIban, byTransfer, incomplete }
 }

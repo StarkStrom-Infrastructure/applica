@@ -375,6 +375,8 @@ export async function acceptApplication(
       membershipStartDate,
       applicationSignaturePlace: application.signedPlace,
       applicationSignatureDate: application.signedAt,
+      // The application form always carries a SEPA mandate
+      paymentMethod: 'direct_debit',
       accountHolder: application.accountHolder,
       iban: application.iban,
       bic: application.bic,

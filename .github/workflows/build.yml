@@ -54,17 +54,11 @@ jobs:
         working-directory: ./frontend
         run: bun test
 
-      - name: Check third-party license notices are up to date
+      # public/licenses.json is not in git: the build job generates it right
+      # before the frontend image (dependency PRs no longer need a commit)
+      - name: Generate third-party license notices
         working-directory: ./frontend
-        run: |
-          cp public/licenses.json /tmp/licenses-committed.json
-          bun run licenses:generate
-          # Compare ignoring `generatedAt`, which legitimately differs on every run
-          if ! diff -q <(jq 'del(.generatedAt)' /tmp/licenses-committed.json) <(jq 'del(.generatedAt)' public/licenses.json) >/dev/null; then
-            echo "::error::public/licenses.json is stale. Run 'bun run licenses:generate' in frontend/ and commit the result."
-            diff <(jq 'del(.generatedAt)' /tmp/licenses-committed.json) <(jq 'del(.generatedAt)' public/licenses.json)
-            exit 1
-          fi
+        run: bun run licenses:generate && jq -e '(.frontend | length > 0) and (.backend | length > 0)' public/licenses.json >/dev/null
 
   build:
     needs: quality
@@ -89,6 +83,17 @@ jobs:
         run: |
           AUTHOR=$(curl -sSL ${{ github.event.repository.owner.url }} | jq -r '.name')
           echo "AUTHOR=$AUTHOR" >> $GITHUB_ENV
+
+      # The About page reads public/licenses.json; generated from a clean
+      # install of both projects (docs/2-development.md), then copied into the
+      # frontend image with the rest of the build context
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      - name: Generate third-party license notices
+        run: |
+          (cd backend && bun install --frozen-lockfile)
+          cd frontend && bun install --frozen-lockfile && bun run licenses:generate
 
       # Only push to the registry on pushes to master and release tags (not on
       # PR builds); PR builds still build the image (via load) to validate the

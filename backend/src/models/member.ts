@@ -19,6 +19,25 @@ const phoneValidator = z.union([
 
 const trimmedNullableString = z.union([z.string().trim(), z.null()]).optional()
 
+/**
+ * direct_debit: the fee is collected by SEPA direct debit, the form asks for
+ * bank details. transfer: the member pays by transfer, no bank details are
+ * kept (memberService clears them) and the SEPA export leaves them out.
+ */
+export const PAYMENT_METHODS = ['direct_debit', 'transfer'] as const
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number]
+
+/** A member paying by transfer keeps no bank details: they are cleared */
+export function clearBankDetailsForTransfer<T extends Record<string, unknown>>(
+  data: T,
+  method: PaymentMethod | null | undefined
+): T {
+  if (method !== 'transfer') {
+    return data
+  }
+  return { ...data, accountHolder: null, iban: null, bic: null }
+}
+
 // Schema for creating a new member
 export const InsertMember = BaseSchema.pick({
   membershipNumber: true,
@@ -37,6 +56,8 @@ export const InsertMember = BaseSchema.pick({
   emailPrivate: true,
   membershipType: true,
   isHonoraryMember: true,
+  payment: true,
+  paymentMethod: true,
   membershipStartDate: true,
   membershipEndDate: true,
   applicationSignaturePlace: true,
@@ -70,6 +91,8 @@ export const InsertMember = BaseSchema.pick({
   applicationSignatureDate: z.union([z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)'), z.null()]).optional(),
   membershipType: z.enum(['regular', 'supporting', 'honorary']).default('regular'),
   isHonoraryMember: z.boolean().default(false),
+  payment: z.boolean().optional(),
+  paymentMethod: z.enum(PAYMENT_METHODS).default('direct_debit'),
   emailPrivate: z.union([z.string().trim().email('Invalid email'), z.null()]).optional(),
   emailUniversity: z.union([z.string().trim().email('Invalid email'), z.null()]).optional(),
   applicationSignaturePlace: trimmedNullableString,
@@ -116,6 +139,7 @@ export const UpdateMember = BaseSchema.partial().pick({
   membershipType: true,
   isHonoraryMember: true,
   payment: true,
+  paymentMethod: true,
   membershipStartDate: true,
   membershipEndDate: true,
   applicationSignaturePlace: true,
@@ -149,6 +173,7 @@ export const UpdateMember = BaseSchema.partial().pick({
   birthDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)').optional().nullable(),
   applicationSignatureDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)').optional().nullable(),
   membershipType: z.enum(['regular', 'supporting', 'honorary']).optional(),
+  paymentMethod: z.enum(PAYMENT_METHODS).optional(),
   emailPrivate: z.union([z.string().trim().email('Invalid email'), z.null()]).optional(),
   emailUniversity: z.union([z.string().trim().email('Invalid email'), z.null()]).optional(),
   applicationSignaturePlace: trimmedNullableString,

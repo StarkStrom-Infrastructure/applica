@@ -1,28 +1,32 @@
+# Version updates weekly, grouped: one PR per ecosystem for minor/patch, majors
+# alone. Security updates are not bound to this schedule: Dependabot opens them
+# as soon as an advisory appears (repository setting), grouped as well.
 version: 2
-
 updates:
   - package-ecosystem: github-actions
     directory: /
-    schedule: { interval: monthly }
-
+    schedule: { interval: weekly, day: monday }
+    groups:
+      actions: { patterns: ["*"] }
   - package-ecosystem: docker
-    directory: /
-    schedule: { interval: monthly }
-
+    directories: [/backend, /frontend]
+    schedule: { interval: weekly, day: monday }
+    groups:
+      docker: { patterns: ["*"] }
   - package-ecosystem: bun
     directory: /backend
-    schedule: { interval: monthly }
-
+    schedule: { interval: weekly, day: monday }
+    groups:
+      backend: { update-types: [minor, patch] }
+      backend-security: { applies-to: security-updates, patterns: ["*"] }
   - package-ecosystem: bun
     directory: /frontend
-    schedule: { interval: monthly }
-    ignore:
-      # unocss >= 66.10 breaks the Docker build (bun runtime) - see docs/7-todo.md
-      - dependency-name: "unocss"
-        versions: [">=66.10.0"]
-      - dependency-name: "@unocss/*"
-        versions: [">=66.10.0"]
-
+    schedule: { interval: weekly, day: monday }
+    groups:
+      frontend: { update-types: [minor, patch] }
+      frontend-security: { applies-to: security-updates, patterns: ["*"] }
   - package-ecosystem: pip
     directory: /
-    schedule: { interval: monthly }
+    schedule: { interval: weekly, day: monday }
+    groups:
+      docs: { patterns: ["*"] }
