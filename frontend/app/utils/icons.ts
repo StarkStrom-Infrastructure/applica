@@ -14,6 +14,7 @@ import {
   FolderAdd,
   InfoFilled,
   Link,
+  Message,
   Moon,
   Plus,
   Refresh,
@@ -62,6 +63,7 @@ export const IconMoon = Moon
 export const IconPenToSquare = EditPen
 export const IconPencil = Edit
 export const IconPlus = Plus
+export const IconMail = Message
 export const IconRefresh = Refresh
 export const IconSearch = Search
 export const IconSignOut = SwitchButton

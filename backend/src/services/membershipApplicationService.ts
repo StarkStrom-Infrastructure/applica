@@ -20,7 +20,7 @@ import type {
 } from '../models/membershipApplication'
 
 // How long a confirmation link stays valid
-const CONFIRMATION_VALID_DAYS = 7
+export const CONFIRMATION_VALID_DAYS = 7
 
 /**
  * Only the network part of the address is kept: enough to spot a flood of
@@ -104,6 +104,42 @@ export async function createApplication(
     logger.error('Failed to create membership application', { err: String(err) })
     throw new Error('Failed to create membership application', { cause: err })
   }
+}
+
+/**
+ * Issue a new confirmation link for an application that is still
+ * unconfirmed (mail lost, link expired). The old token stops working: only
+ * the hash of the new one is kept. The UPDATE is guarded by the status, so
+ * an application confirmed in the meantime is not touched.
+ */
+export async function renewConfirmation(
+  id: number
+): Promise<{ application: RawMembershipApplication; token: string }> {
+  const token = generateToken()
+  const expires = new Date(Date.now() + CONFIRMATION_VALID_DAYS * 24 * 60 * 60 * 1000)
+
+  const result = await db
+    .update(membershipApplications)
+    .set({ confirmationTokenHash: hashToken(token), confirmationExpiresAt: expires, updatedAt: new Date() })
+    .where(and(eq(membershipApplications.id, id), eq(membershipApplications.status, 'unconfirmed')))
+    .returning()
+
+  if (result.length === 0) {
+    const existing = await db
+      .select({ id: membershipApplications.id })
+      .from(membershipApplications)
+      .where(eq(membershipApplications.id, id))
+      .limit(1)
+    if (existing.length === 0) {
+      throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Application not found' })
+    }
+    throw new HTTPException(StatusCodes.CONFLICT, {
+      message: 'Only an unconfirmed application can get a new confirmation mail',
+    })
+  }
+
+  logger.info('Membership application confirmation renewed', { id })
+  return { application: result[0], token }
 }
 
 // How long a used confirmation link still answers "already confirmed". The

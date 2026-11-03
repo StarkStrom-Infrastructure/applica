@@ -8,7 +8,7 @@ import type { MembershipApplication, MembershipApplicationDetail, MembershipAppl
 
 definePageMeta({ middleware: 'authorized' })
 
-type ApplicationAction = 'view' | 'pdf' | 'accept' | 'reject' | 'delete'
+type ApplicationAction = 'view' | 'pdf' | 'accept' | 'resend' | 'reject' | 'delete'
 
 const { t, locale } = useI18n()
 const store = useMembershipApplicationsStore()
@@ -114,6 +114,23 @@ async function rejectApplication(): Promise<void> {
   }
 }
 
+function confirmResend(application: MembershipApplication): void {
+  confirm(
+    t('application.portal.confirmResend.message', { name: `${application.firstName} ${application.lastName}` }),
+    t('application.portal.confirmResend.title'),
+    { type: 'info' }
+  )
+    .then(async () => {
+      try {
+        await store.resendConfirmation(application.id)
+        notify.success(t('application.portal.notify.resent'))
+      } catch (err) {
+        notify.error((err as { data?: { message?: string } })?.data?.message || t('application.portal.notify.actionFailed'))
+      }
+    })
+    .catch(() => {})
+}
+
 function confirmDelete(application: MembershipApplication): void {
   const name = `${application.firstName} ${application.lastName}`
   confirm(
@@ -137,6 +154,7 @@ const actionHandlers: Record<ApplicationAction, (application: MembershipApplicat
   view: openDetail,
   pdf: downloadPdf,
   accept: openAccept,
+  resend: confirmResend,
   reject: openReject,
   delete: confirmDelete,
 }
@@ -246,6 +264,9 @@ function onAction(action: ApplicationAction, application: MembershipApplication)
                   </el-dropdown-item>
                   <el-dropdown-item v-if="row.status === 'pending'" command="accept" :icon="IconCheck" divided>
                     {{ t('application.portal.actions.accept') }}
+                  </el-dropdown-item>
+                  <el-dropdown-item v-if="row.status === 'unconfirmed'" command="resend" :icon="IconMail" divided>
+                    {{ t('application.portal.actions.resend') }}
                   </el-dropdown-item>
                   <el-dropdown-item
                     v-if="row.status === 'pending' || row.status === 'unconfirmed'"

@@ -27,6 +27,7 @@ export const useAuditLog = (): {
   logMembershipApplicationConfirmed: (applicationId: number) => void
   logMembershipApplicationAccepted: (applicationId: number, memberId: number, operatorUid?: string) => void
   logMembershipApplicationRejected: (applicationId: number, operatorUid?: string) => void
+  logMembershipApplicationConfirmationResent: (applicationId: number, operatorUid?: string) => void
   logMembershipApplicationDeleted: (applicationId: number, operatorUid?: string) => void
   logBankDetailsExported: (memberCount: number, operatorUid?: string) => void
 } => {
@@ -278,6 +279,15 @@ export const useAuditLog = (): {
     })
   }
 
+  const logMembershipApplicationConfirmationResent = (applicationId: number, operatorUid?: string): void => {
+    logger.info('AUDIT: Membership application confirmation mail resent', {
+      action: 'MEMBERSHIP_APPLICATION_CONFIRMATION_RESENT',
+      applicationId,
+      operatorUid: operatorUid || 'unknown',
+      timestamp: new Date().toISOString(),
+    })
+  }
+
   const logMembershipApplicationDeleted = (applicationId: number, operatorUid?: string): void => {
     logger.info('AUDIT: Membership application deleted', {
       action: 'MEMBERSHIP_APPLICATION_DELETED',
@@ -306,6 +316,7 @@ export const useAuditLog = (): {
     logMembershipApplicationConfirmed,
     logMembershipApplicationAccepted,
     logMembershipApplicationRejected,
+    logMembershipApplicationConfirmationResent,
     logMembershipApplicationDeleted,
     logMemberCreated,
     logMemberUpdated,

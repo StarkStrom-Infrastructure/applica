@@ -114,6 +114,7 @@
         "view": "View application",
         "pdf": "Download as PDF",
         "accept": "Accept",
+        "resend": "Resend confirmation mail",
         "reject": "Reject",
         "delete": "Delete application",
         "refresh": "Refresh"
@@ -157,6 +158,10 @@
         "reasonRequired": "Please give a reason",
         "confirm": "Reject"
       },
+      "confirmResend": {
+        "title": "Resend confirmation mail",
+        "message": "{name} will get a new email with a new confirmation link (valid for 7 days). The previous link stops working."
+      },
       "confirmDelete": {
         "title": "Delete application",
         "message": "Permanently delete the application of {name}? This cannot be undone."
@@ -164,6 +169,7 @@
       "notify": {
         "accepted": "Member {number} created",
         "rejected": "Application rejected",
+        "resent": "Confirmation mail resent",
         "deleted": "Application deleted",
         "actionFailed": "Action failed",
         "downloadFailed": "The PDF could not be loaded"

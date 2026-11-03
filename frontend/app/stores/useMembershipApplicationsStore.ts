@@ -57,6 +57,10 @@ export const useMembershipApplicationsStore = defineStore('membershipApplication
     })
   }
 
+  async function resendConfirmation(id: number): Promise<void> {
+    await useNuxtApp().$api(`/membership-applications/${id}/resend-confirmation`, { method: 'POST' })
+  }
+
   async function deleteApplication(id: number): Promise<void> {
     await useNuxtApp().$api(`/membership-applications/${id}`, { method: 'DELETE' })
     applications.value = applications.value.filter((a) => a.id !== id)
@@ -75,6 +79,7 @@ export const useMembershipApplicationsStore = defineStore('membershipApplication
     fetchApplication,
     acceptApplication,
     rejectApplication,
+    resendConfirmation,
     deleteApplication,
     downloadPdf,
   }

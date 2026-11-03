@@ -31,8 +31,6 @@ import {
  */
 export const app = new Hono()
 
-const CONFIRMATION_VALID_DAYS = 7
-
 // The global limit is 50 MB for CSV imports; nobody needs that to send an
 // application, and this route is the only one open without a login
 const publicBodyLimit = limitBodySize(1024 * 1024)
@@ -76,6 +74,21 @@ function requestLocale(c: { req: { header: (name: string) => string | undefined 
  */
 const confirmationPage = (token: string): string =>
   `${frontendBaseUrl()}/mitgliedsantrag/bestaetigen?token=${encodeURIComponent(token)}`
+
+// A page with a button, not a link that confirms by itself: mail scanners
+// open every link in a mail (see confirmationPage)
+const sendConfirmationMail = (
+  application: { emailPrivate: string; firstName: string },
+  token: string,
+  locale: 'en' | 'de'
+): Promise<unknown> =>
+  sendApplicationConfirmationEmail(
+    application.emailPrivate,
+    application.firstName,
+    confirmationPage(token),
+    applicationService.CONFIRMATION_VALID_DAYS,
+    locale
+  )
 
 /**
  * POST /membership-applications - submit the form (public)
@@ -127,18 +140,9 @@ app.post(
 
     const { application, token } = await applicationService.createApplication(data, ip)
 
-    // A page with a button, not a link that confirms by itself: mail
-    // scanners open every link in a mail (see confirmationPage)
-    const confirmationLink = confirmationPage(token)
     // Sent in the background on purpose: the application is stored, and a
     // slow or unreachable mail server must not hold the form open
-    void sendApplicationConfirmationEmail(
-      application.emailPrivate,
-      application.firstName,
-      confirmationLink,
-      CONFIRMATION_VALID_DAYS,
-      requestLocale(c)
-    ).catch((err) =>
+    void sendConfirmationMail(application, token, requestLocale(c)).catch((err) =>
       logger.error('Failed to send application confirmation mail', {
         err: String(err),
         applicationId: application.id,
@@ -366,6 +370,37 @@ portal.post(
     logMembershipApplicationRejected(id, getOperatorUid(c))
 
     return c.json({ message: 'Application rejected' }, StatusCodes.OK)
+  }
+)
+
+// Resending is a mail to an outside address: keep a slip from turning into a flood
+const resendRateLimit = rateLimit({ windowMs: 60_000, max: 10, methods: ['POST'] })
+
+/**
+ * POST /membership-applications/:id/resend-confirmation - a new confirmation
+ * link for an unconfirmed application (mail lost, link expired). 404 for an
+ * unknown id, 409 for any other status, 502 if the mail could not be sent.
+ */
+portal.post(
+  '/membership-applications/:id/resend-confirmation',
+  resendRateLimit,
+  zValidator('param', idParam),
+  async (c) => {
+    const { id } = c.req.valid('param')
+    const { application, token } = await applicationService.renewConfirmation(id)
+
+    // Awaited, unlike on submit: the admin has to learn that it failed
+    try {
+      await sendConfirmationMail(application, token, requestLocale(c))
+    } catch (err) {
+      logger.error('Failed to resend application confirmation mail', { err: String(err), applicationId: id })
+      return c.json({ message: 'Confirmation mail could not be sent' }, StatusCodes.BAD_GATEWAY)
+    }
+
+    const { logMembershipApplicationConfirmationResent } = useAuditLog()
+    logMembershipApplicationConfirmationResent(id, getOperatorUid(c))
+
+    return c.json({ message: 'Confirmation mail sent' }, StatusCodes.OK)
   }
 )
 

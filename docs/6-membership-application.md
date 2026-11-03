@@ -144,6 +144,7 @@ those rules and stays editable, like the termination dialog does today.
 | `GET` | `/membership-applications/:id` | field leader | detail, including signature |
 | `GET` | `/membership-applications/:id/pdf` | field leader | the application as a PDF |
 | `POST` | `/membership-applications/:id/accept` | field leader | create the member |
+| `POST` | `/membership-applications/:id/resend-confirmation` | field leader | new confirmation link and mail for an `unconfirmed` application (the old link stops working); 404 unknown, 409 other status, 502 if the mail fails; 10 per minute |
 | `POST` | `/membership-applications/:id/reject` | field leader | reject with a reason |
 | `DELETE` | `/membership-applications/:id` | field leader | delete |
 
@@ -162,7 +163,8 @@ The public endpoints are the first ones reachable without a login, so:
 ## Portal
 
 New page **Applications**, built like the members page: table with status,
-name, date and a burger menu (view, PDF, accept, reject, delete). The detail
+name, date and a burger menu (view, PDF, resend the confirmation mail for
+unconfirmed applications, accept, reject, delete). The detail
 dialog shows all data, the signature and the four consents with their
 timestamps. The header has a badge with the number of pending applications.
 

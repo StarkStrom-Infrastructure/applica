@@ -114,6 +114,7 @@
         "view": "Antrag ansehen",
         "pdf": "Als PDF herunterladen",
         "accept": "Annehmen",
+        "resend": "Bestätigungsmail erneut senden",
         "reject": "Ablehnen",
         "delete": "Antrag löschen",
         "refresh": "Aktualisieren"
@@ -157,6 +158,10 @@
         "reasonRequired": "Bitte eine Begründung angeben",
         "confirm": "Ablehnen"
       },
+      "confirmResend": {
+        "title": "Bestätigungsmail erneut senden",
+        "message": "{name} bekommt eine neue E-Mail mit einem neuen Bestätigungslink (7 Tage gültig). Der bisherige Link wird ungültig."
+      },
       "confirmDelete": {
         "title": "Antrag löschen",
         "message": "Antrag von {name} endgültig löschen? Das kann nicht rückgängig gemacht werden."
@@ -164,6 +169,7 @@
       "notify": {
         "accepted": "Mitglied {number} angelegt",
         "rejected": "Antrag abgelehnt",
+        "resent": "Bestätigungsmail erneut gesendet",
         "deleted": "Antrag gelöscht",
         "actionFailed": "Aktion fehlgeschlagen",
         "downloadFailed": "PDF konnte nicht geladen werden"
