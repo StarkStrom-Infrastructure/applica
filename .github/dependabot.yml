@@ -25,6 +25,13 @@ updates:
     groups:
       frontend: { update-types: [minor, patch] }
       frontend-security: { applies-to: security-updates, patterns: ["*"] }
+    # UnoCSS >= 66.10 loads devframe (h3 v2); under Bun 1.4.4 the build then
+    # resolves h3 v1 and fails. Lift when a Bun release fixes it.
+    ignore:
+      - dependency-name: "unocss"
+        versions: [">= 66.10.0"]
+      - dependency-name: "@unocss/*"
+        versions: [">= 66.10.0"]
   - package-ecosystem: pip
     directory: /
     schedule: { interval: weekly, day: monday }

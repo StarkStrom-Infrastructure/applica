@@ -17,7 +17,7 @@
     "@element-plus/nuxt": "^1.1.5",
     "@iconify-json/mdi": "^1.2.3",
     "@nuxt/eslint": "^1.17.0",
-    "@nuxt/fonts": "^0.14.0",
+    "@nuxt/fonts": "^1.2.0",
     "@nuxtjs/color-mode": "^4.1.0",
     "@nuxtjs/i18n": "^10.6.0",
     "@pinia/nuxt": "^1.0.3",
@@ -27,10 +27,10 @@
     "baseline-browser-mapping": "^2.11.34",
     "caniuse-lite": "^1.0.30001819",
     "change-case": "^5.4.4",
-    "eslint": "^10.12.0",
+    "eslint": "^10.13.0",
     "license-checker-rseidelsohn": "^5.0.1",
     "ngx-iban-validator": "^1.2.4",
-    "nuxt": "^4.5.2",
+    "nuxt": "^4.6.3",
     "typescript": "^6.0.3",
     "unocss": "~66.9.2",
     "vue": "^3.5.44"
@@ -42,9 +42,9 @@
   ],
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",
-    "altcha": "^3.3.0",
+    "altcha": "^3.5.0",
     "element-plus": "^2.14.7",
-    "pinia": "^4.0.3",
+    "pinia": "^4.1.0",
     "signature_pad": "^5.1.4",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
