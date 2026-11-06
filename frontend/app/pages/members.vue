@@ -93,6 +93,13 @@
       :members="store.members"
     />
 
+    <LazyDunningNoticeDialog
+      v-if="dunningDialogVisible"
+      v-model:visible="dunningDialogVisible"
+      :members="currentSelectedMembers"
+      @done="handleDunningDone"
+    />
+
     <LazyMemberBulkActionDialog
       v-if="bulkDialogVisible"
       v-model:visible="bulkDialogVisible"
@@ -202,6 +209,9 @@
         <span class="text-sm font-semibold text-text-color mr-auto">
           {{ t('members.page.bulk.selected', selectedMembers.length) }}
         </span>
+        <el-button v-if="dunningStore.allowed" type="warning" plain @click="dunningDialogVisible = true">
+          {{ t('dunning.bulkAction') }}
+        </el-button>
         <el-button type="warning" plain :icon="IconBan" @click="openBulkDialog('terminate')">
           {{ t('members.page.bulk.terminate') }}
         </el-button>
@@ -249,6 +259,16 @@
           <template #default="{ row }">
             <el-tag v-if="!row.membershipEndDate" type="success">{{ t('members.page.table.status.active') }}</el-tag>
             <el-tag v-else type="danger">{{ t('members.page.table.status.ended', { date: formatDate(row.membershipEndDate) }) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column v-if="dunningStore.allowed" :label="t('dunning.memberColumn')" min-width="170">
+          <template #default="{ row }">
+            <el-tag v-if="dunningStore.openByMember.get(row.id)" type="warning">
+              {{ t('dunning.memberTag', {
+                stage: dunningStore.openByMember.get(row.id)?.stage,
+                date: formatDate(dunningStore.openByMember.get(row.id)?.dueDate ?? null),
+              }) }}
+            </el-tag>
           </template>
         </el-table-column>
         <el-table-column width="72" fixed="right" align="center">
@@ -406,6 +426,9 @@ const pagedMembers = computed(() => {
 // reserve-selection keeps rows selected across pages and filters, holding on
 // to the row objects from when they were ticked - prefer the freshly loaded
 // version so e.g. an end date set in the meantime is taken into account
+const dunningStore = useDunningStore()
+const dunningDialogVisible = ref(false)
+
 const currentSelectedMembers = computed(() => {
   const byId = new Map(store.members.map((m) => [m.id, m]))
   return selectedMembers.value.map((m) => byId.get(m.id) ?? m)
@@ -425,6 +448,11 @@ function clearSelection(): void {
   tableRef.value?.clearSelection()
 }
 
+async function handleDunningDone(): Promise<void> {
+  clearSelection()
+  await dunningStore.fetchOpenCases()
+}
+
 async function handleBulkDone(): Promise<void> {
   clearSelection()
   await refreshMembers()
@@ -440,6 +468,10 @@ watch([membershipTypeFilter, globalSearch, activeFilter], () => {
 })
 
 onMounted(async () => {
+  dunningStore
+    .fetchAccess()
+    .then(() => (dunningStore.allowed ? dunningStore.fetchOpenCases() : undefined))
+    .catch((err) => logger.error('Failed to fetch open dunning cases', err))
   await refreshMembers()
   await store.fetchStats()
 })

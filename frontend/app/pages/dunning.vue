@@ -1,0 +1,149 @@
+<template>
+  <div>
+    <LazyDunningNoticeDialog
+      v-if="secondVisible"
+      v-model:visible="secondVisible"
+      :case-item="selected"
+      @done="load"
+    />
+
+    <el-card class="m-4">
+      <el-alert v-if="!store.allowed" type="warning" :title="t('dunning.page.noAccess')" :closable="false" show-icon />
+      <template v-else>
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-4">
+          <h1 class="text-xl font-bold m-0">{{ t('dunning.page.title') }}</h1>
+          <el-select
+            v-model="statusFilter"
+            clearable
+            class="w-48"
+            :placeholder="t('dunning.page.allStatuses')"
+            :aria-label="t('dunning.page.columns.status')"
+          >
+            <el-option v-for="s in STATUSES" :key="s" :label="t(`dunning.status.${s}`)" :value="s" />
+          </el-select>
+        </div>
+        <p class="text-sm text-text-secondary mt-0">{{ t('dunning.page.hint') }}</p>
+
+        <el-table v-loading="store.loading" :data="store.cases" stripe>
+          <template #empty>{{ t('dunning.page.empty') }}</template>
+          <el-table-column :label="t('dunning.page.columns.member')" min-width="170">
+            <template #default="{ row }">
+              {{ row.firstName }} {{ row.lastName }}
+              <el-tag v-if="row.membershipEndDate" size="small" type="info">{{ t('dunning.page.former') }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('dunning.page.columns.semesters')" min-width="130">
+            <template #default="{ row }">{{ row.semesters.join(', ') }}</template>
+          </el-table-column>
+          <el-table-column :label="t('dunning.page.columns.amount')" width="100" align="right">
+            <template #default="{ row }">{{ money(row.amountCents) }}</template>
+          </el-table-column>
+          <el-table-column :label="t('dunning.page.columns.first')" min-width="130">
+            <template #default="{ row }">{{ sentLabel(row.firstSentAt, row.firstSentBy) }}</template>
+          </el-table-column>
+          <el-table-column :label="t('dunning.page.columns.second')" min-width="130">
+            <template #default="{ row }">{{ sentLabel(row.secondSentAt, row.secondSentBy) }}</template>
+          </el-table-column>
+          <el-table-column :label="t('dunning.page.columns.due')" width="110">
+            <template #default="{ row }">
+              <span :class="{ 'font-semibold text-[--el-color-danger]': isOverdue(row) }">{{ day(row.dueDate) }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('dunning.page.columns.status')" width="120">
+            <template #default="{ row }">
+              <el-tag :type="STATUS_TAG[row.status as DunningStatus]">{{ t(`dunning.status.${row.status}`) }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column width="72" fixed="right" align="center">
+            <template #default="{ row }">
+              <el-dropdown trigger="click" @command="(cmd: CaseAction) => onAction(cmd, row)">
+                <el-button :icon="IconMenu" :aria-label="t('dunning.page.columns.actions')" text />
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item command="pdf">{{ t('dunning.actions.pdf') }}</el-dropdown-item>
+                    <el-dropdown-item command="second" :disabled="!canSendSecond(row)">
+                      {{ t('dunning.actions.second') }}
+                    </el-dropdown-item>
+                    <el-dropdown-item v-if="row.status === 'open'" command="paid" divided>
+                      {{ t('dunning.actions.paid') }}
+                    </el-dropdown-item>
+                    <el-dropdown-item v-if="row.status === 'open'" command="cancelled">
+                      {{ t('dunning.actions.cancel') }}
+                    </el-dropdown-item>
+                    <el-dropdown-item v-else command="open" divided>{{ t('dunning.actions.reopen') }}</el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </template>
+          </el-table-column>
+        </el-table>
+      </template>
+    </el-card>
+  </div>
+</template>
+
+<script setup lang="ts">
+/** The board's overview of dunning cases: who was reminded, when and by whom. */
+import { onMounted, ref, watch } from 'vue'
+import type { DunningCase, DunningStatus } from '~/types/dunning'
+
+definePageMeta({ middleware: 'authorized' })
+
+type CaseAction = 'pdf' | 'second' | DunningStatus
+
+const STATUSES: DunningStatus[] = ['open', 'paid', 'cancelled']
+const STATUS_TAG: Record<DunningStatus, 'warning' | 'success' | 'info'> = {
+  open: 'warning',
+  paid: 'success',
+  cancelled: 'info',
+}
+
+const { t, locale } = useI18n()
+const store = useDunningStore()
+const notify = useNotification()
+
+const statusFilter = ref<DunningStatus | ''>('open')
+const secondVisible = ref(false)
+const selected = ref<DunningCase | null>(null)
+
+const todayIso = (): string => new Date().toLocaleDateString('sv-SE')
+// Due dates are calendar days (YYYY-MM-DD), sent dates are moments in time
+const day = (value: string): string =>
+  new Date(value).toLocaleDateString(locale.value, value.length === 10 ? { timeZone: 'UTC' } : undefined)
+const money = (cents: number): string =>
+  new Intl.NumberFormat(locale.value, { style: 'currency', currency: 'EUR' }).format(cents / 100)
+const sentLabel = (at: string | null, by: string | null): string => (at ? `${day(at)} (${by})` : '-')
+const isOverdue = (row: DunningCase): boolean => row.status === 'open' && row.dueDate < todayIso()
+const canSendSecond = (row: DunningCase): boolean => row.stage === 1 && isOverdue(row)
+
+async function load(): Promise<void> {
+  try {
+    await store.fetchCases(statusFilter.value || undefined)
+  } catch (err) {
+    notify.error(t('dunning.notify.failed'), err)
+  }
+}
+
+async function onAction(action: CaseAction, row: DunningCase): Promise<void> {
+  try {
+    if (action === 'pdf') {
+      openBlob(await store.casePdf(row.id))
+    } else if (action === 'second') {
+      selected.value = row
+      secondVisible.value = true
+    } else {
+      await store.setStatus(row.id, action)
+      await load()
+    }
+  } catch (err) {
+    notify.error(t('dunning.notify.failed'), err)
+  }
+}
+
+watch(statusFilter, load)
+
+onMounted(async () => {
+  await store.fetchAccess()
+  if (store.allowed) await load()
+})
+</script>

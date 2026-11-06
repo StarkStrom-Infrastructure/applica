@@ -23,6 +23,8 @@ export const useAuditLog = (): {
   logAuthenticationAttempt: (username: string, success: boolean, reason?: string, ip?: string) => void
   logPasswordChanged: (username: string, operatorUid?: string) => void
   logAccessDenied: (username: string, resource: string, reason: string, ip?: string) => void
+  logDunningSent: (caseId: number, memberId: number, stage: number, operatorUid?: string) => void
+  logDunningStatusChanged: (caseId: number, status: string, operatorUid?: string) => void
   logMembershipApplicationSubmitted: (applicationId: number, anonymizedIp: string) => void
   logMembershipApplicationConfirmed: (applicationId: number) => void
   logMembershipApplicationAccepted: (applicationId: number, memberId: number, operatorUid?: string) => void
@@ -270,6 +272,27 @@ export const useAuditLog = (): {
     })
   }
 
+  const logDunningSent = (caseId: number, memberId: number, stage: number, operatorUid?: string): void => {
+    logger.info('AUDIT: Dunning notice sent', {
+      action: 'DUNNING_SENT',
+      caseId,
+      memberId,
+      stage,
+      operatorUid: operatorUid || 'unknown',
+      timestamp: new Date().toISOString(),
+    })
+  }
+
+  const logDunningStatusChanged = (caseId: number, status: string, operatorUid?: string): void => {
+    logger.info('AUDIT: Dunning status changed', {
+      action: 'DUNNING_STATUS_CHANGED',
+      caseId,
+      status,
+      operatorUid: operatorUid || 'unknown',
+      timestamp: new Date().toISOString(),
+    })
+  }
+
   const logMembershipApplicationRejected = (applicationId: number, operatorUid?: string): void => {
     logger.info('AUDIT: Membership application rejected', {
       action: 'MEMBERSHIP_APPLICATION_REJECTED',
@@ -329,5 +352,7 @@ export const useAuditLog = (): {
     logAuthenticationAttempt,
     logPasswordChanged,
     logAccessDenied,
+    logDunningSent,
+    logDunningStatusChanged,
   }
 }

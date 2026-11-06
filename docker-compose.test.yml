@@ -29,6 +29,9 @@ services:
       - LDAP_BASE_DN=${LDAP_BASE_DN:-dc=example,dc=com}
       - LDAP_ADMIN_PASSWORD=${LDAP_ADMIN_PASSWORD:-admin123}
       - LDAP_LEADER_DN=${LDAP_LEADER_DN:-cn=leaders,ou=groups,dc=example,dc=com}
+      - LDAP_BOARD_DN=${LDAP_BOARD_DN:-${LDAP_LEADER_DN:-cn=leaders,ou=groups,dc=example,dc=com}}
+      - DUNNING_BANK_DETAILS=IBAN DE00 0000 0000 0000 0000 00
+      - DUNNING_FOOTER=Test e. V.
       - FRONTEND_ORIGIN=http://localhost:3000
       - JWT_SECRET=${JWT_SECRET:-dev-secret-change-in-production}
       - DATA_ENCRYPTION_KEY=${DATA_ENCRYPTION_KEY}

@@ -3,7 +3,8 @@
     "nav": {
       "members": "Members",
       "ldap": "LDAP",
-      "applications": "Applications"
+      "applications": "Applications",
+      "dunning": "Reminders"
     },
     "colorMode": {
       "toLight": "Switch to light mode",

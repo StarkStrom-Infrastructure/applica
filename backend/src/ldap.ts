@@ -8,6 +8,8 @@ export const ldapConfig = {
   adminDn: process.env['LDAP_ADMIN_DN'] || `cn=admin,${getEnv('LDAP_BASE_DN')}`,
   adminPassword: getEnv('LDAP_ADMIN_PASSWORD'),
   fieldLeaderDn: getEnv('LDAP_LEADER_DN'),
+  // Optional: without it nobody can use the dunning feature
+  boardDn: process.env['LDAP_BOARD_DN'] || '',
   // Configurable people OU (defaults to 'ou=people')
   peopleOu: process.env['LDAP_PEOPLE_OU'] || 'ou=people',
   // Default groups to add new users to (semicolon-separated DNs)

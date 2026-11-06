@@ -29,6 +29,7 @@ file has to pass them as well.
 | `LDAP_ADMIN_DN` | `cn=admin,<LDAP_BASE_DN>` | DN the backend binds as |
 | `LDAP_ADMIN_PASSWORD` | required | Password of `LDAP_ADMIN_DN` |
 | `LDAP_LEADER_DN` | required | Group (`posixGroup` with `memberUid`) whose members may log in |
+| `LDAP_BOARD_DN` | empty | Group (`posixGroup` with `memberUid`) that may use dunning. Its members may log in even outside `LDAP_LEADER_DN`. Empty turns the feature off |
 | `LDAP_PEOPLE_OU` | `ou=people` | Where new user accounts are created, relative to the base DN |
 | `LDAP_DEFAULT_GROUPS` | empty | Semicolon-separated group DNs new users are added to |
 | `LDAP_START_TLS` | `false` | Upgrade an `ldap://` connection with STARTTLS. In production either this or an `ldaps://` URL is required, otherwise the backend logs an error at startup. |
@@ -40,7 +41,11 @@ file has to pass them as well.
 | --- | --- | --- |
 | `DATA_ENCRYPTION_KEY` | required | 32 bytes base64 (`openssl rand -base64 32`). Encrypts the bank details of applications. **Back this key up**: without it the stored IBANs can't be read any more. A missing or malformed key stops the backend in production. |
 | `PUBLIC_API_BASE_URL` | `http://localhost:8080/api` | Public address of this API, as the browser reaches it (the captcha challenge). The confirmation link in the application mail points at the portal, the first entry of `FRONTEND_ORIGIN`. |
-| `SMTP_BOARD_EMAIL` | `SMTP_REPLY_TO` | Where notifications about new applications go |
+| `SMTP_BOARD_EMAIL` | `SMTP_REPLY_TO` | Where notifications about new applications go, and the Reply-To of dunning notices |
+| `DUNNING_FROM_EMAIL` | `SMTP_FROM_EMAIL` | Sender of dunning notices. The mail server must allow `SMTP_USER` to send from it |
+| `DUNNING_BANK_DETAILS` | required for dunning | Bank details in the notice, `\n` for a line break |
+| `DUNNING_FOOTER` | empty | Club footer of the notice (address, register, representatives), `\n` for a line break |
+| `DUNNING_SEMESTER_FEE_CENTS` | `1500` | Membership fee per semester in cents |
 | `APPLICATION_UNCONFIRMED_DAYS` | `14` | After how many days an application whose email was never confirmed is deleted |
 | `APPLICATION_REJECTED_DAYS` | `180` | After how many days a rejected application is deleted |
 

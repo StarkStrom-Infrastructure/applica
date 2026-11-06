@@ -120,6 +120,38 @@ export const members = pgTable('members', {
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 })
 
+// Dunning (Mahnung): one row per claim. The first and the second notice live on
+// the same row, so the table shows what was claimed, when and by whom.
+export const dunningStatus = pgEnum('dunning_status', ['open', 'paid', 'cancelled'])
+
+export const dunningCases = pgTable('dunning_cases', {
+  id: serial('id').primaryKey(),
+  memberId: integer('member_id')
+    .notNull()
+    .references(() => members.id, { onDelete: 'cascade' }),
+  semesters: text('semesters').array().notNull(),
+  semesterFeeCents: integer('semester_fee_cents').notNull(),
+  chargebackFeeCents: integer('chargeback_fee_cents').notNull().default(0),
+  amountCents: integer('amount_cents').notNull(),
+  stage: integer('stage').notNull().default(1),
+  dueDate: date('due_date').notNull(),
+  status: dunningStatus('status').notNull().default('open'),
+  recipientEmail: varchar('recipient_email', { length: 255 }).notNull(),
+  // The signer and free text of the notice sent last, so its PDF can be downloaded again
+  signerName: varchar('signer_name', { length: 200 }).notNull(),
+  signerPhone: varchar('signer_phone', { length: 50 }),
+  freeText: varchar('free_text', { length: 2000 }),
+  firstSentAt: timestamp('first_sent_at').notNull().defaultNow(),
+  firstSentBy: varchar('first_sent_by', { length: 255 }).notNull(),
+  firstDueDate: date('first_due_date').notNull(),
+  secondSentAt: timestamp('second_sent_at'),
+  secondSentBy: varchar('second_sent_by', { length: 255 }),
+  closedAt: timestamp('closed_at'),
+  closedBy: varchar('closed_by', { length: 255 }),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+})
+
 // `members_fields` table - junction table for members and fields
 export const memberFields = pgTable(
   'members_fields',

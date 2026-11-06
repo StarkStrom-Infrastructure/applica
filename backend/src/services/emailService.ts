@@ -28,7 +28,7 @@ export const transporter = nodemailer.createTransport({
 /**
  * Escape HTML special characters for safe interpolation into an email body.
  */
-const escapeHtml = (input: string): string =>
+export const escapeHtml = (input: string): string =>
     input
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
@@ -222,24 +222,25 @@ export const verifyMailServer = async (): Promise<void> => {
 
 type Attachment = { filename: string; content: Buffer; contentType: string };
 
-const sendMail = async (
+export const sendMail = async (
     to: string,
     subject: string,
     text: string,
     html: string,
     context: Record<string, unknown>,
-    attachments?: Attachment[]
+    attachments?: Attachment[],
+    sender?: { fromEmail?: string; replyTo?: string }
 ): Promise<SentMessageInfo> => {
     try {
         const info = await transporter.sendMail({
-            from: `"${getEnv('SMTP_FROM_NAME')}" <${getEnv('SMTP_FROM_EMAIL')}>`,
+            from: `"${getEnv('SMTP_FROM_NAME')}" <${sender?.fromEmail || getEnv('SMTP_FROM_EMAIL')}>`,
             to,
             subject,
             text,
             html,
             headers: {
                 'X-Mailer': 'nodemailer',
-                'Reply-To': getEnv('SMTP_REPLY_TO'),
+                'Reply-To': sender?.replyTo || getEnv('SMTP_REPLY_TO'),
             },
             ...(attachments ? { attachments } : {}),
         });

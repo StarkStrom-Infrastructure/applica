@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
 import { prettyJSON } from 'hono/pretty-json';
-import { fields, courses, auth, ldapUser, members, metadata, membershipApplications } from './routes';
+import { fields, courses, auth, ldapUser, members, metadata, membershipApplications, dunning } from './routes';
 import { limitBodySize } from './middleware/limitBodySize'
 import { requestIdMiddleware } from './middleware/requestId'
 import { requestLog } from './middleware/requestLog'
@@ -143,7 +143,7 @@ app.use(
       // With credentials: true, return the origin string if allowed, null otherwise
       return FRONTEND_ORIGINS.includes(origin) ? origin : null
     },
-    allowMethods: ['GET', 'HEAD', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowMethods: ['GET', 'HEAD', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
     allowHeaders: ['Content-Type', 'Authorization', 'x-request-id', 'x-locale'],
     credentials: true,
   })
@@ -165,6 +165,8 @@ app.use(
 // sub-apps register their auth middleware on '/*' without a base path, so it
 // would also catch anything mounted after them.
 app.route('/', membershipApplications.app);
+// Same reason: the board check must not sit behind the field-leader catch-all
+app.route('/', dunning.app);
 
 app.route('/', fields.app);
 app.route('/', courses.app);

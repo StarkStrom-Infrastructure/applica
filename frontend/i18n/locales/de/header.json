@@ -3,7 +3,8 @@
     "nav": {
       "members": "Mitglieder",
       "ldap": "LDAP",
-      "applications": "Anträge"
+      "applications": "Anträge",
+      "dunning": "Mahnungen"
     },
     "colorMode": {
       "toLight": "Zu hellem Modus wechseln",

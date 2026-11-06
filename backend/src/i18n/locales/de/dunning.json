@@ -1,0 +1,41 @@
+{
+  "subject": { "first": "Mahnung Mitgliedsbeitrag", "second": "2. Mahnung Mitgliedsbeitrag" },
+  "salutation": "Guten Tag,",
+  "intro": {
+    "one": "leider müssen wir zum zuletzt angefallenen Mitgliedsbeitrag für {semesters} eine Mahnung senden.",
+    "many": "leider müssen wir zu den zuletzt angefallenen Mitgliedsbeiträgen für {semesters} eine Mahnung senden."
+  },
+  "terminatedIntro": {
+    "one": "leider müssen wir zum zuletzt angefallenen Mitgliedsbeitrag eine Mahnung senden.",
+    "many": "leider müssen wir zu den zuletzt angefallenen Mitgliedsbeiträgen eine Mahnung senden."
+  },
+  "terminated": {
+    "one": "Deine Kündigung ist wie in der Kündigungsbestätigung beschrieben zum {endDate} wirksam geworden. Demnach war der Semesterbeitrag für {semesters} noch fällig.",
+    "many": "Deine Kündigung ist wie in der Kündigungsbestätigung beschrieben zum {endDate} wirksam geworden. Demnach waren die Semesterbeiträge für {semesters} noch fällig."
+  },
+  "secondIntro": {
+    "one": "auf unsere Mahnung vom {firstSent} konnten wir bis zum Zahlungsziel {previousDue} keinen Zahlungseingang feststellen. Deshalb erhältst Du hiermit die zweite Mahnung zum Mitgliedsbeitrag für {semesters}.",
+    "many": "auf unsere Mahnung vom {firstSent} konnten wir bis zum Zahlungsziel {previousDue} keinen Zahlungseingang feststellen. Deshalb erhältst Du hiermit die zweite Mahnung zu den Mitgliedsbeiträgen für {semesters}."
+  },
+  "obligations": "Jedes Vereinsmitglied ist laut Satzung dazu verpflichtet, den semesterweise anfallenden Beitrag i.H.v. {semesterFee} zu bezahlen. Im Falle einer Rückbuchung ist jedes Mitglied ebenfalls dazu verpflichtet, die uns entstandenen Gebühren zu erstatten. Wir bitten weiterhin um Verständnis, dass ein etwaiger Lastschriftwiderspruch rechtlich nicht zulässig ist und darum, diesen gegebenenfalls zurückzuziehen. Sollten sich die persönlichen Kontodaten innerhalb der letzten 12 Monate geändert haben, steht jedes Vereinsmitglied ebenfalls in der Pflicht, uns die neuen Daten mitzuteilen.",
+  "payment": "Bitte überweise uns {amount} bis zum {dueDate}. Die Mahnung findest Du auch als PDF im Anhang.",
+  "chargeback": "Der Betrag enthält {chargebackFee} Gebühren für die Rückbuchung.",
+  "bank": "Bankverbindung:",
+  "reference": "Verwendungszweck: {reference}",
+  "referenceValue": "Mahnung {name}",
+  "thanks": "Vielen Dank für Dein Verständnis!",
+  "closing": "Mit freundlichen Grüßen",
+  "role": "Vorstand",
+  "phone": "Tel. {phone}",
+  "semester": { "WS": "Wintersemester {period}", "SS": "Sommersemester {period}" },
+  "and": "und",
+  "pdf": {
+    "heading": { "first": "Mahnung", "second": "2. Mahnung" },
+    "membershipNumber": "Mitgliedsnummer: {number}",
+    "feeLine": "Beitrag {semester}",
+    "chargebackLine": "Gebühren für die Rückbuchung",
+    "total": "Gesamtbetrag",
+    "due": "Zahlungsziel: {dueDate}"
+  },
+  "dateLocale": "de-DE"
+}

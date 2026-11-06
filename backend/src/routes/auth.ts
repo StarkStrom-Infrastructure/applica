@@ -23,7 +23,7 @@ import {
   HANDSHAKE_COOKIE,
   HANDSHAKE_MAX_AGE_SECONDS,
 } from '../auth/oidc'
-import { isFieldLeader } from '../middleware/auth'
+import { isPortalUser } from '../middleware/auth'
 
 export const app = new Hono().basePath('/auth')
 
@@ -107,7 +107,7 @@ app.get('/oidc/callback', async (c) => {
 
   // Authorisation is unchanged: only members of the LDAP field leader group
   // may use the portal, checked again on every request
-  if (!(await isFieldLeader(identity.username))) {
+  if (!(await isPortalUser(identity.username))) {
     logAccessDenied(identity.username, '/auth/oidc/callback', 'User is not a field leader')
     return c.redirect(`${frontendUrl()}/login?error=not_allowed`, StatusCodes.SEE_OTHER)
   }
@@ -192,17 +192,8 @@ app.post('/login', zValidator('json', Login), async (c) => {
 
     // Check if the user is a field leader and therefore
     // has access to protected routes and the dashboard
-    const { searchEntries: groupEntries } = await ldapAdmin.search(
-      ldapConfig.fieldLeaderDn,
-      {
-        scope: 'base',
-        filter: `(memberuid=${escapeLdapFilter(payload.sub)})`,
-        attributes: ['cn'],
-      }
-    )
-
-    // Not a field leader
-    if (groupEntries.length === 0) {
+    // Not a field leader and not on the board
+    if (!(await isPortalUser(payload.sub))) {
       // Log access denied for audit trail
       const { logAccessDenied } = useAuditLog()
       logAccessDenied(req.userName, '/auth/login', 'User is not a field leader', clientIp(c))

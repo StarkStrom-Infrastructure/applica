@@ -21,11 +21,13 @@ const initials = computed(
 const isDark = computed(() => colorMode.value === 'dark')
 
 const applicationsStore = useMembershipApplicationsStore()
+const dunningStore = useDunningStore()
 
 const navItems = computed(() => [
   { path: '/members', label: t('header.nav.members') },
   { path: '/membership-applications', label: t('header.nav.applications'), badge: applicationsStore.pendingCount },
   { path: '/ldap-users', label: t('header.nav.ldap') },
+  ...(dunningStore.allowed ? [{ path: '/dunning', label: t('header.nav.dunning') }] : []),
 ])
 
 // The badge shows how many applications are waiting; refreshed when the
@@ -33,6 +35,7 @@ const navItems = computed(() => [
 onMounted(() => {
   if (userStore.isLoggedIn) {
     applicationsStore.fetchPendingCount()
+    dunningStore.fetchAccess()
   }
 })
 

@@ -1,0 +1,65 @@
+{
+  "dunning": {
+    "semester": { "WS": "Winter semester {period}", "SS": "Summer semester {period}" },
+    "status": { "open": "Open", "paid": "Paid", "cancelled": "Cancelled" },
+    "memberTag": "Reminder {stage}, due {date}",
+    "memberColumn": "Reminder",
+    "bulkAction": "Send reminder",
+    "actions": {
+      "pdf": "Open PDF",
+      "second": "Send second reminder",
+      "paid": "Mark as paid",
+      "cancel": "Cancel",
+      "reopen": "Reopen"
+    },
+    "dialog": {
+      "firstTitle": "Send reminder",
+      "secondTitle": "Send second reminder",
+      "recipients": "No members | 1 member | {count} members",
+      "semesters": "Unpaid semesters",
+      "chargebackFee": "Charges for the returned debit (€)",
+      "dueDate": "Due date",
+      "signerPhone": "Phone in the signature",
+      "signer": "Signed by {name}",
+      "freeText": "Additional text (optional)",
+      "to": "To",
+      "noRecipient": "no email address on file",
+      "subject": "Subject",
+      "previewFirstOnly": "The preview shows the first selected member.",
+      "preview": "Preview",
+      "pdf": "View PDF",
+      "sendOne": "Send now",
+      "send": "Send nothing | Send to 1 member | Send to {count} members"
+    },
+    "notify": {
+      "sent": "No reminder sent | 1 reminder sent | {count} reminders sent",
+      "skipped": "Not sent: {details}",
+      "failed": "Action failed"
+    },
+    "skip": {
+      "notFound": "member not found",
+      "noEmail": "no email address",
+      "exempt": "exempt from the fee",
+      "duplicate": "already has an open reminder for this semester",
+      "sendFailed": "sending failed"
+    },
+    "page": {
+      "title": "Reminders",
+      "hint": "The board sends reminders from the member list. The second reminder is possible once the due date has passed.",
+      "noAccess": "Reminders are reserved for the board.",
+      "allStatuses": "All",
+      "empty": "No reminders",
+      "former": "former member",
+      "columns": {
+        "member": "Member",
+        "semesters": "Semesters",
+        "amount": "Amount",
+        "first": "First reminder",
+        "second": "Second reminder",
+        "due": "Due date",
+        "status": "Status",
+        "actions": "Actions"
+      }
+    }
+  }
+}

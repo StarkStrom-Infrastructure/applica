@@ -108,6 +108,24 @@ duplicates, and the confirmed count must match the number of members sent.
   dialog before the export), members without IBAN/BIC and members terminated
   before a chosen date are left out.
 
+## Dunning
+
+For members of the board group (`LDAP_BOARD_DN`), who may log in even outside the field-leader group. The board picks the members
+itself, for example those whose direct debit was returned: select them in the
+member list and choose **Dunning notice**. Nothing is sent automatically.
+
+- **Notice:** semesters, optional charges for the returned debit, due date
+  (14 days by default), signature phone (prefilled from the signer's LDAP
+  `mobile`) and optional free text. The preview shows the mail and the PDF.
+- **Text:** former members get the variant naming the end of their membership.
+  Amount and due date are in the mail, the PDF is attached. Replies go to
+  `SMTP_BOARD_EMAIL`.
+- **Second notice:** on the **Dunning** page, once the due date has passed.
+- **Overview:** the member list shows the open notice per member; the page
+  lists all cases, with date and sender of each notice, and marks them paid or
+  cancelled. A member with an open case for a semester gets no further case for
+  it. Cases are deleted with their member.
+
 ## LDAP users
 
 The LDAP page lists all accounts of the directory with search and a filter

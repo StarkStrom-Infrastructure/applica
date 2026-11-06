@@ -1,0 +1,41 @@
+{
+  "subject": { "first": "Membership fee reminder", "second": "Second membership fee reminder" },
+  "salutation": "Hello,",
+  "intro": {
+    "one": "unfortunately we have to send you a reminder about the membership fee for {semesters}.",
+    "many": "unfortunately we have to send you a reminder about the membership fees for {semesters}."
+  },
+  "terminatedIntro": {
+    "one": "unfortunately we have to send you a reminder about your last membership fee.",
+    "many": "unfortunately we have to send you a reminder about your last membership fees."
+  },
+  "terminated": {
+    "one": "As described in the termination confirmation, your termination took effect on {endDate}. The fee for {semesters} was therefore still due.",
+    "many": "As described in the termination confirmation, your termination took effect on {endDate}. The fees for {semesters} were therefore still due."
+  },
+  "secondIntro": {
+    "one": "we have not received your payment by {previousDue}, the date given in our reminder of {firstSent}. This is therefore the second reminder about the membership fee for {semesters}.",
+    "many": "we have not received your payment by {previousDue}, the date given in our reminder of {firstSent}. This is therefore the second reminder about the membership fees for {semesters}."
+  },
+  "obligations": "Under the bylaws, every member has to pay the fee of {semesterFee} per semester. In case of a returned direct debit, every member also has to reimburse the charges this caused us. We also ask for your understanding that an objection to the direct debit is not legally permitted, and ask you to withdraw it if you have made one. If your bank details changed within the last 12 months, every member is also obliged to send us the new details.",
+  "payment": "Please transfer {amount} to us by {dueDate}. The reminder is also attached as a PDF.",
+  "chargeback": "The amount includes {chargebackFee} in charges for the returned debit.",
+  "bank": "Bank details:",
+  "reference": "Payment reference: {reference}",
+  "referenceValue": "Mahnung {name}",
+  "thanks": "Thank you for your understanding!",
+  "closing": "Kind regards",
+  "role": "Board",
+  "phone": "Phone {phone}",
+  "semester": { "WS": "winter semester {period}", "SS": "summer semester {period}" },
+  "and": "and",
+  "pdf": {
+    "heading": { "first": "Reminder", "second": "Second reminder" },
+    "membershipNumber": "Membership number: {number}",
+    "feeLine": "Fee {semester}",
+    "chargebackLine": "Charges for the returned debit",
+    "total": "Total",
+    "due": "Due date: {dueDate}"
+  },
+  "dateLocale": "en-GB"
+}
