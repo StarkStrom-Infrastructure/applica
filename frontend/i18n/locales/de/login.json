@@ -5,8 +5,8 @@
     "password": "Passwort",
     "submit": "Anmelden",
     "errors": {
-      "usernameMinLength": "Der Benutzername muss mindestens 3 Zeichen lang sein",
-      "passwordMinLength": "Das Passwort muss mindestens 6 Zeichen lang sein",
+      "usernameRequired": "Bitte Benutzernamen eingeben",
+      "passwordRequired": "Bitte Passwort eingeben",
       "invalidCredentials": "Benutzername oder Passwort ist falsch"
     },
     "applicationHint": "Noch kein Mitglied?",

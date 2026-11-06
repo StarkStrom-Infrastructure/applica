@@ -142,7 +142,12 @@ app.get('/oidc/callback', async (c) => {
   return c.redirect(`${frontendUrl()}/members`, StatusCodes.SEE_OTHER)
 })
 
-app.post('/login', zValidator('json', Login), async (c) => {
+// A rejected body gets the same answer as wrong credentials, not the schema's issues
+app.post('/login', zValidator('json', Login, (result, c) => {
+  if (!result.success) {
+    return c.json({ message: 'Invalid username or password' }, StatusCodes.BAD_REQUEST)
+  }
+}), async (c) => {
   if (!ldapLoginEnabled()) {
     return c.json({ message: 'Password login is disabled' }, StatusCodes.NOT_FOUND)
   }

@@ -35,8 +35,8 @@ const ssoUrl = `${config.public.apiBaseURL}/auth/oidc/login`;
 const { handleSubmit, isSubmitting, resetForm, setErrors } = useForm({
   validationSchema: toTypedSchema(
     z.object({
-      userName: z.string().min(3, t('login.errors.usernameMinLength')),
-      password: z.string().min(6, t('login.errors.passwordMinLength')),
+      userName: z.string().min(1, t('login.errors.usernameRequired')),
+      password: z.string().min(1, t('login.errors.passwordRequired')),
     })
   ),
 });
