@@ -113,6 +113,13 @@
       "when": 1794572066660,
       "tag": "0015_authentik_recovery",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1794573066660,
+      "tag": "0016_authentik_welcome_gate",
+      "breakpoints": true
     }
   ]
 }

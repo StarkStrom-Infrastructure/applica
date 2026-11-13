@@ -96,36 +96,26 @@ const renderBilingual = (
     params: Record<string, string>
 ): MailContent => bilingual(render(copy.de, params), render(copy.en, params))
 
-// Welcome email content comes from src/i18n/locales/<locale>/email.json. Each
-// locale is a self-contained template (not fragment-shared) since
+// Welcome email content per locale, loaded from src/i18n/locales/<locale>/email.json.
+// Each locale is a self-contained template (not fragment-shared) since
 // German/English prose structure diverges.
+const EMAIL_COPY: Record<SupportedLocale, MailContent> = {
+    de: deEmail,
+    en: enEmail,
+}
 
 /**
- * The welcome mail for a new member: username and how to set the password.
- * With `recoveryMailFollows` (Applica asks authentik to send the recovery
- * mail itself) the text announces that mail and keeps the recovery flow
- * link only as a fallback for later; otherwise the link is the way in.
+ * The welcome mail for a new member: username and the password recovery link.
  */
-export const composeWelcomeEmail = (username: string, recoveryMailFollows = false): MailContent => {
-    const copy = (c: typeof deEmail): MailContent =>
-        recoveryMailFollows ? { subject: c.subject, text: c.textAuto, html: c.htmlAuto } : c
-    return renderBilingual(
-        { de: copy(deEmail), en: copy(enEmail) },
-        { username, safeUsername: escapeHtml(username), recoveryLink: RECOVERY_LINK }
-    )
-}
+export const composeWelcomeEmail = (username: string): MailContent =>
+    renderBilingual(EMAIL_COPY, { username, safeUsername: escapeHtml(username), recoveryLink: RECOVERY_LINK })
 
 /**
  * Send a welcome email with password recovery link to new member. The mail
  * is always bilingual; the locale is accepted for existing callers only.
  */
-export const sendEmail = async (
-    email: string,
-    username: string,
-    _locale: SupportedLocale = 'de',
-    recoveryMailFollows = false
-): Promise<SentMessageInfo> => {
-    const { subject, text, html } = composeWelcomeEmail(username, recoveryMailFollows);
+export const sendEmail = async (email: string, username: string, _locale: SupportedLocale = 'de'): Promise<SentMessageInfo> => {
+    const { subject, text, html } = composeWelcomeEmail(username);
 
     try {
         const info = await transporter.sendMail({
@@ -148,7 +138,7 @@ export const sendEmail = async (
     }
 };
 
-// Copy for the membership application mails, same structure as the welcome mail
+// Copy for the membership application mails, same structure as EMAIL_COPY
 const APPLICATION_COPY: Record<SupportedLocale, typeof deApplication> = {
     de: deApplication,
     en: enApplication,

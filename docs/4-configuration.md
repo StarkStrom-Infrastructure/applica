@@ -165,22 +165,22 @@ Used for the welcome mail to new members.
 | `SMTP_FROM_NAME`, `SMTP_FROM_EMAIL`, `SMTP_REPLY_TO` | Sender and reply address |
 | `SMTP_TIMEOUT_MS` | Timeout for connecting, the greeting and the socket in ms. Unset: `10000` for connecting and the greeting, `20000` for the socket. |
 
-### Password mail through Authentik
+### Welcome mail and Authentik
 
-Optional. Authentik only knows a new member after its LDAP source sync, so its
-recovery flow sends nothing for someone who clicks too early. With these set,
-the backend asks Authentik itself to send the "set your password" mail as soon
-as the user exists (retrying for up to 30 minutes; open requests are kept in
-the database and survive a restart). The welcome mail then announces that mail
-and keeps the recovery flow link as a fallback. Jobs are claimed in the database, so several backend instances do not send twice. A job that fails for good logs the fixed message `authentik recovery mail failed` at error level (alert on it); that member has to use the recovery link. Unset: the welcome mail links
-to the recovery flow, as before.
+Optional. Authentik only knows a new member after its LDAP source sync, so the
+recovery link in the welcome mail does nothing for someone who clicks too
+early. With these set, the backend holds the welcome mail back until Authentik
+knows the user (it asks every 30 s to 5 min) and sends it then. If the user has
+not appeared after 30 minutes, or Authentik keeps failing, the mail goes out
+anyway and the backend logs the error `authentik user check failed, sending the
+welcome mail anyway` (alert on it). Open mails are kept in the database and
+survive a restart; several backend instances do not send twice. Unset: the
+welcome mail is sent at once.
 
 | Variable | Description |
 | --- | --- |
 | `AUTHENTIK_URL` | Base URL of Authentik, e.g. `https://idp.example.org` |
-| `AUTHENTIK_TOKEN` | API token of a service account. Keep it in a secret. Needed permissions: view users, send the recovery email (`recovery_email`), view the LDAP source, view and send (trigger) schedules. Without the last two the sync is not nudged and users appear with the regular 15-minute sync. |
-| `AUTHENTIK_RECOVERY_STAGE` | UUID of the email stage the recovery mail is sent with |
-| `AUTHENTIK_LDAP_SOURCE_SLUG` | Optional. Slug of the LDAP source; its sync is triggered while the user is still missing. |
+| `AUTHENTIK_TOKEN` | API token of a service account. Keep it in a secret. The only permission needed is to view users (`authentik_core.view_user`); the backend only reads. |
 
 ### Logging
 

@@ -16,7 +16,7 @@ import { HTTPException } from 'hono/http-exception'
 import { StatusCodes } from 'http-status-codes'
 import { useAuditLog } from './auditLog'
 import { sendEmail } from './emailService'
-import { authentikEnabled, enqueueRecoveryMail } from './authentikRecovery'
+import { authentikEnabled, enqueueWelcomeMail } from './authentikRecovery'
 import { getLdapClient, safeUnbind, ldapConfig } from '../ldap'
 import { Client, Change, Attribute } from 'ldapts'
 import * as ldapUserService from './ldapUserService'
@@ -294,23 +294,26 @@ export async function createMember(data: InsertMemberType, locale: 'en' | 'de' =
         // Send welcome email with password recovery link
         const emailAddress = newMember.emailPrivate || newMember.emailUniversity
         if (emailAddress) {
-          // With authentik configured, it sends the password mail itself
-          // once it knows the user; the welcome mail then only announces it
-          let recoveryMailFollows = false
+          // With authentik configured the mail waits until authentik knows
+          // the user (its recovery link does nothing before); see
+          // services/authentikRecovery.ts. A failed queueing sends it at once.
+          let queued = false
           if (authentikEnabled()) {
             try {
-              recoveryMailFollows = await enqueueRecoveryMail(ldapUid)
+              queued = await enqueueWelcomeMail(newMember.id)
             } catch (queueErr) {
-              // Not the error itself: query parameters would carry the username
-              logger.error('Failed to queue authentik recovery mail', { errName: queueErr instanceof Error ? queueErr.name : 'unknown', memberId: newMember.id })
+              // Not the error itself: query parameters would carry the uid
+              logger.error('Failed to queue welcome email', { errName: queueErr instanceof Error ? queueErr.name : 'unknown', memberId: newMember.id })
             }
           }
-          try {
-            await sendEmail(emailAddress, ldapUid, locale, recoveryMailFollows)
-            logger.info('Welcome email sent', { memberId: newMember.id, email: emailAddress, ldapUid })
-          } catch (emailErr) {
-            logger.error('Failed to send welcome email', { err: emailErr, memberId: newMember.id, email: emailAddress })
-            // Don't fail member creation if email fails
+          if (!queued) {
+            try {
+              await sendEmail(emailAddress, ldapUid, locale)
+              logger.info('Welcome email sent', { memberId: newMember.id, email: emailAddress, ldapUid })
+            } catch (emailErr) {
+              logger.error('Failed to send welcome email', { err: emailErr, memberId: newMember.id, email: emailAddress })
+              // Don't fail member creation if email fails
+            }
           }
         }
       }

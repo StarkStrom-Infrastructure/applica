@@ -65,8 +65,8 @@ encryptPlaintextBankDetails().catch((err) =>
 // rejected long ago (docs/6-membership-application.md)
 startRetentionJob()
 
-// Sends the "set your password" mail of new members through authentik
-// (only when AUTHENTIK_URL, AUTHENTIK_TOKEN and AUTHENTIK_RECOVERY_STAGE are set)
+// Sends the welcome mail of new members once authentik knows them
+// (only when AUTHENTIK_URL and AUTHENTIK_TOKEN are set)
 startAuthentikRecoveryWorker()
 
 // Reports in the log whether the mail server answers at all

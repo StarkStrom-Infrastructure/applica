@@ -1,27 +1,34 @@
-import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from 'bun:test'
+import { readdirSync, readFileSync } from 'node:fs'
 
 // The module opens its database client on import (lazily connecting); the
 // pure tests below never reach it. TEST_DATABASE_URL (a throwaway
 // PostgreSQL) switches on the database tests at the end of this file.
 const TEST_DB = process.env['TEST_DATABASE_URL']
-const dbUrlWasSet = process.env['DATABASE_URL'] !== undefined
-process.env['DATABASE_URL'] = TEST_DB ?? process.env['DATABASE_URL'] ?? 'postgres://test@127.0.0.1:1/test'
+const setForThisFile: string[] = []
+for (const [key, value] of Object.entries({
+  DATABASE_URL: TEST_DB ?? 'postgres://test@127.0.0.1:1/test',
+  SMTP_HOST: '127.0.0.1',
+  SMTP_PORT: '1',
+  SMTP_FROM_NAME: 'Applica Test',
+  SMTP_FROM_EMAIL: 'noreply@example.org',
+  SMTP_REPLY_TO: 'board@example.org',
+})) {
+  if (key === 'DATABASE_URL' && TEST_DB) process.env[key] = value
+  else if (process.env[key] === undefined) {
+    process.env[key] = value
+    setForThisFile.push(key)
+  }
+}
 afterAll(() => {
-  if (!dbUrlWasSet) delete process.env['DATABASE_URL']
+  for (const key of setForThisFile) delete process.env[key]
 })
 
-const {
-  MAX_AGE_MS, attempt, authentikConfig, authentikEnabled, backoffMs, enqueueRecoveryMail, runDueJobs, startAuthentikRecoveryWorker,
-} = await import('../authentikRecovery')
+const { MAX_AGE_MS, attempt, authentikConfig, authentikEnabled, backoffMs, enqueueWelcomeMail, runDueJobs, startAuthentikRecoveryWorker, userExists } =
+  await import('../authentikRecovery')
 type AuthentikConfig = import('../authentikRecovery').AuthentikConfig
 
-const cfg: AuthentikConfig = {
-  baseUrl: 'https://idp.example.org',
-  token: 'test-token-not-real',
-  recoveryStage: '11111111-2222-3333-4444-555555555555',
-  ldapSourceSlug: 'ldap',
-}
+const cfg: AuthentikConfig = { baseUrl: 'https://idp.example.org', token: 'test-token-not-real' }
 
 type Call = { method: string; url: string; body?: unknown; auth?: string }
 
@@ -52,7 +59,7 @@ const users = (...names: string[]): Response => json({ results: names.map((usern
 const job = (attempts = 0, ageMs = 0): { username: string; attempts: number; createdAt: Date } => ({ username: 'max.muster', attempts, createdAt: new Date(Date.now() - ageMs) })
 
 describe('authentikConfig', () => {
-  const KEYS = ['AUTHENTIK_URL', 'AUTHENTIK_TOKEN', 'AUTHENTIK_RECOVERY_STAGE', 'AUTHENTIK_LDAP_SOURCE_SLUG']
+  const KEYS = ['AUTHENTIK_URL', 'AUTHENTIK_TOKEN']
   const saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]))
   const setEnv = (values: Record<string, string>): void => {
     for (const k of KEYS) delete process.env[k]
@@ -65,119 +72,82 @@ describe('authentikConfig', () => {
     }
   })
 
-  test('disabled unless URL, token and stage are all set', () => {
+  test('disabled unless URL and token are both set', () => {
     setEnv({})
     expect(authentikConfig()).toBeNull()
     expect(authentikEnabled()).toBe(false)
-    setEnv({ AUTHENTIK_URL: 'https://x', AUTHENTIK_TOKEN: 't' })
+    setEnv({ AUTHENTIK_URL: 'https://x' })
     expect(authentikConfig()).toBeNull()
-    setEnv({ AUTHENTIK_URL: 'https://x', AUTHENTIK_RECOVERY_STAGE: 's' })
+    setEnv({ AUTHENTIK_TOKEN: 't' })
     expect(authentikConfig()).toBeNull()
   })
 
-  test('trims the URL and makes the LDAP source optional', () => {
-    setEnv({ AUTHENTIK_URL: 'https://x/', AUTHENTIK_TOKEN: 't', AUTHENTIK_RECOVERY_STAGE: 's' })
-    expect(authentikConfig()).toEqual({ baseUrl: 'https://x', token: 't', recoveryStage: 's', ldapSourceSlug: undefined })
+  test('trims the URL', () => {
+    setEnv({ AUTHENTIK_URL: 'https://x/', AUTHENTIK_TOKEN: 't' })
+    expect(authentikConfig()).toEqual({ baseUrl: 'https://x', token: 't' })
     expect(authentikEnabled()).toBe(true)
   })
 
   test('disabled mode queues nothing', async () => {
     setEnv({})
-    expect(await enqueueRecoveryMail('max.muster')).toBe(false)
+    expect(await enqueueWelcomeMail(1)).toBe(false)
     expect(startAuthentikRecoveryWorker()).toBeNull()
   })
 })
 
 describe('attempt', () => {
-  test('user present: sends the recovery mail with the stage in the body', async () => {
-    const { calls, fetchFn } = fakeAuthentik({
-      'GET /api/v3/core/users/': [users('max.muster')],
-      'POST /api/v3/core/users/40/recovery_email/': [new Response(null, { status: 204 })],
-    })
-    expect(await attempt(cfg, job(), new Date(), fetchFn)).toEqual({ status: 'sent' })
+  test('user present: ready, one read-only request with the token', async () => {
+    const { calls, fetchFn } = fakeAuthentik({ 'GET /api/v3/core/users/': [users('max.muster')] })
+    expect(await attempt(cfg, job(), new Date(), fetchFn)).toEqual({ status: 'ready' })
+    expect(calls).toHaveLength(1)
     expect(calls[0].url).toBe('/api/v3/core/users/?username=max.muster')
-    expect(calls[1].body).toEqual({ email_stage: cfg.recoveryStage })
-    expect(calls.every((c) => c.auth === `Bearer ${cfg.token}`)).toBe(true)
+    expect(calls[0].auth).toBe(`Bearer ${cfg.token}`)
   })
 
-  test('user missing: retries, triggers the LDAP sync on the first miss', async () => {
-    const { calls, fetchFn } = fakeAuthentik({
-      'GET /api/v3/core/users/': [users()],
-      'GET /api/v3/sources/ldap/ldap/': [json({ pk: 'src-uuid' })],
-      'GET /api/v3/tasks/schedules/?rel_obj_id=src-uuid': [
-        json({ results: [{ id: 's1', actor_name: 'x.other' }, { id: 's2', actor_name: 'authentik.sources.ldap.tasks.ldap_sync' }] }),
-      ],
-      'POST /api/v3/tasks/schedules/s2/send/': [new Response(null, { status: 204 })],
-    })
-    const r = await attempt(cfg, job(0), new Date(), fetchFn)
-    expect(r).toMatchObject({ status: 'retry', delayMs: 30_000 })
-    expect(calls.map((c) => c.method + ' ' + c.url.split('?')[0])).toContain('POST /api/v3/tasks/schedules/s2/send/')
+  test('user missing: retry with backoff', async () => {
+    const { fetchFn } = fakeAuthentik({ 'GET /api/v3/core/users/': [users()] })
+    expect(await attempt(cfg, job(2), new Date(), fetchFn)).toMatchObject({ status: 'retry', delayMs: 120_000 })
   })
 
-  test('user missing on a later try: no sync trigger', async () => {
-    const { calls, fetchFn } = fakeAuthentik({ 'GET /api/v3/core/users/': [users()] })
-    expect((await attempt(cfg, job(1), new Date(), fetchFn)).status).toBe('retry')
-    expect(calls).toHaveLength(1)
+  test('only an exact username match counts, case-insensitively', async () => {
+    const a = fakeAuthentik({ 'GET /api/v3/core/users/': [users('max.muster2')] })
+    expect((await attempt(cfg, job(1), new Date(), a.fetchFn)).status).toBe('retry')
+    const b = fakeAuthentik({ 'GET /api/v3/core/users/': [users('Max.Muster')] })
+    expect((await attempt(cfg, job(1), new Date(), b.fetchFn)).status).toBe('ready')
   })
 
-  test('a failing sync trigger does not stop the retry', async () => {
-    const { fetchFn } = fakeAuthentik({
-      'GET /api/v3/core/users/': [users()],
-      'GET /api/v3/sources/ldap/ldap/': [json({}, 500)],
-    })
-    expect((await attempt(cfg, job(0), new Date(), fetchFn)).status).toBe('retry')
+  test('5xx, 429 and network errors are retried', async () => {
+    for (const r of [json({}, 503), json({}, 429), new TypeError('connect ECONNREFUSED idp.example.org')]) {
+      const { fetchFn } = fakeAuthentik({ 'GET /api/v3/core/users/': [r] })
+      expect((await attempt(cfg, job(1), new Date(), fetchFn)).status).toBe('retry')
+    }
   })
 
-  test('without a source slug no sync is triggered', async () => {
-    const { calls, fetchFn } = fakeAuthentik({ 'GET /api/v3/core/users/': [users()] })
-    await attempt({ ...cfg, ldapSourceSlug: undefined }, job(0), new Date(), fetchFn)
-    expect(calls).toHaveLength(1)
-  })
-
-  test('only an exact username match counts', async () => {
-    const { fetchFn } = fakeAuthentik({ 'GET /api/v3/core/users/': [users('max.muster2')] })
-    expect((await attempt(cfg, job(1), new Date(), fetchFn)).status).toBe('retry')
-  })
-
-  test('5xx and network errors are retried', async () => {
-    const a = fakeAuthentik({ 'GET /api/v3/core/users/': [json({}, 503)] })
-    expect(await attempt(cfg, job(1), new Date(), a.fetchFn)).toMatchObject({ status: 'retry', error: expect.stringContaining('503') })
-    const b = fakeAuthentik({ 'GET /api/v3/core/users/': [new TypeError('connect ECONNREFUSED idp.example.org')] })
-    const r = await attempt(cfg, job(1), new Date(), b.fetchFn)
-    expect(r).toMatchObject({ status: 'retry', error: 'authentik unreachable' })
-  })
-
-  test('4xx fails at once (bad token, validation)', async () => {
+  test('4xx falls back at once (bad token, missing permission)', async () => {
     for (const status of [400, 401, 403]) {
       const { fetchFn } = fakeAuthentik({ 'GET /api/v3/core/users/': [json({}, status)] })
-      expect(await attempt(cfg, job(1), new Date(), fetchFn)).toMatchObject({ status: 'failed' })
+      expect(await attempt(cfg, job(1), new Date(), fetchFn)).toMatchObject({ status: 'fallback', error: `authentik answered HTTP ${status}` })
     }
-    const { fetchFn } = fakeAuthentik({
-      'GET /api/v3/core/users/': [users('max.muster')],
-      'POST /api/v3/core/users/40/recovery_email/': [json({ email_stage: ['invalid'] }, 400)],
-    })
-    expect(await attempt(cfg, job(), new Date(), fetchFn)).toMatchObject({ status: 'failed' })
   })
 
-  test('429 is retried', async () => {
-    const { fetchFn } = fakeAuthentik({ 'GET /api/v3/core/users/': [json({}, 429)] })
-    expect((await attempt(cfg, job(1), new Date(), fetchFn)).status).toBe('retry')
-  })
-
-  test('gives up after 30 minutes, with or without the user', async () => {
+  test('falls back after 30 minutes, with or without the user missing', async () => {
     const old = job(9, MAX_AGE_MS + 1000)
     const missing = fakeAuthentik({ 'GET /api/v3/core/users/': [users()] })
-    expect((await attempt(cfg, old, new Date(), missing.fetchFn)).status).toBe('failed')
+    expect((await attempt(cfg, old, new Date(), missing.fetchFn)).status).toBe('fallback')
     const down = fakeAuthentik({ 'GET /api/v3/core/users/': [json({}, 502)] })
-    expect((await attempt(cfg, old, new Date(), down.fetchFn)).status).toBe('failed')
+    expect((await attempt(cfg, old, new Date(), down.fetchFn)).status).toBe('fallback')
   })
 
   test('the token and the username never end up in an error message', async () => {
     const { fetchFn } = fakeAuthentik({ 'GET /api/v3/core/users/': [json({}, 403)] })
-    const r = await attempt(cfg, job(1), new Date(), fetchFn)
-    const text = JSON.stringify(r)
+    const text = JSON.stringify(await attempt(cfg, job(1), new Date(), fetchFn))
     expect(text).not.toContain(cfg.token)
     expect(text).not.toContain('max.muster')
+  })
+
+  test('userExists propagates retryability', async () => {
+    const { fetchFn } = fakeAuthentik({ 'GET /api/v3/core/users/': [json({}, 500)] })
+    await expect(userExists(cfg, 'max.muster', fetchFn)).rejects.toMatchObject({ retryable: true })
   })
 })
 
@@ -186,86 +156,138 @@ test('backoff grows and is capped at five minutes', () => {
 })
 
 describe.skipIf(!TEST_DB)('jobs in PostgreSQL (TEST_DATABASE_URL)', () => {
-  const KEYS = ['AUTHENTIK_URL', 'AUTHENTIK_TOKEN', 'AUTHENTIK_RECOVERY_STAGE']
+  const KEYS = ['AUTHENTIK_URL', 'AUTHENTIK_TOKEN']
   const saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]))
   let sql: typeof import('../../db/index')['db']
-  let jobs: typeof import('../../db/schema')['authentikRecoveryJobs']
+  let schema: typeof import('../../db/schema')
+  let rawSql: typeof import('drizzle-orm')['sql']
   let realFetch: typeof fetch
+  let sendMail: ReturnType<typeof spyOn>
+  let memberId: number
 
   beforeAll(async () => {
-    const { db } = await import('../../db/index')
-    sql = db
-    jobs = (await import('../../db/schema')).authentikRecoveryJobs
-    const ddl = readFileSync(new URL('../../db/migrations/0015_authentik_recovery.sql', import.meta.url), 'utf8')
-    await db.execute((await import('drizzle-orm')).sql.raw('DROP TABLE IF EXISTS authentik_recovery_jobs'))
-    for (const stmt of ddl.split('--> statement-breakpoint')) await db.execute((await import('drizzle-orm')).sql.raw(stmt))
+    ;({ db: sql } = await import('../../db/index'))
+    schema = await import('../../db/schema')
+    rawSql = (await import('drizzle-orm')).sql
+    const mail = await import('../emailService')
+    sendMail = spyOn(mail.transporter, 'sendMail').mockResolvedValue({} as never)
+    await sql.execute(rawSql.raw('DROP SCHEMA public CASCADE; CREATE SCHEMA public'))
+    const dir = new URL('../../db/migrations/', import.meta.url)
+    for (const f of readdirSync(dir).filter((n) => n.endsWith('.sql')).sort()) {
+      for (const stmt of readFileSync(new URL(f, dir), 'utf8').split('--> statement-breakpoint')) await sql.execute(rawSql.raw(stmt))
+    }
     process.env['AUTHENTIK_URL'] = 'https://idp.example.org'
     process.env['AUTHENTIK_TOKEN'] = 'test-token-not-real'
-    process.env['AUTHENTIK_RECOVERY_STAGE'] = 'stage-uuid'
     realFetch = globalThis.fetch
   })
 
   afterEach(async () => {
     globalThis.fetch = realFetch
-    await sql.delete(jobs)
+    sendMail.mockClear()
+    await sql.delete(schema.authentikRecoveryJobs)
+    await sql.delete(schema.members)
   })
 
   afterAll(() => {
+    sendMail.mockRestore()
     for (const k of KEYS) {
       if (saved[k] === undefined) delete process.env[k]
       else process.env[k] = saved[k]
     }
   })
 
-  const fakeIdp = (userPresent: boolean): { sent: () => number } => {
-    let sent = 0
-    globalThis.fetch = (async (url: string, init: RequestInit) => {
-      if (init.method === 'POST' && String(url).endsWith('/recovery_email/')) {
-        sent++
-        return new Response(null, { status: 204 })
-      }
-      return new Response(JSON.stringify({ results: userPresent ? [{ pk: 7, username: 'max.muster' }] : [] }), { status: 200 })
-    }) as unknown as typeof fetch
-    return { sent: () => sent }
+  const newMember = async (over: Partial<typeof schema.members.$inferInsert> = {}): Promise<number> => {
+    const [m] = await sql
+      .insert(schema.members)
+      .values({ firstName: 'Max', lastName: 'Muster', membershipStartDate: '2026-01-01', ldapUid: 'max.muster', emailPrivate: 'max@example.org', ...over })
+      .returning({ id: schema.members.id })
+    memberId = m.id
+    return m.id
   }
 
+  const idp = (userPresent: boolean | number): void => {
+    globalThis.fetch = (async () => {
+      if (typeof userPresent === 'number') return new Response('{}', { status: userPresent })
+      return new Response(JSON.stringify({ results: userPresent ? [{ username: 'max.muster' }] : [] }), { status: 200 })
+    }) as unknown as typeof fetch
+  }
+  const rows = (): Promise<(typeof schema.authentikRecoveryJobs.$inferSelect)[]> => sql.select().from(schema.authentikRecoveryJobs)
+  const later = (ms = 1000): Date => new Date(Date.now() + ms)
+
   test('queueing twice keeps one open job', async () => {
-    await enqueueRecoveryMail('max.muster')
-    await enqueueRecoveryMail('max.muster')
-    expect(await sql.select().from(jobs)).toHaveLength(1)
+    await newMember()
+    expect(await enqueueWelcomeMail(memberId)).toBe(true)
+    await enqueueWelcomeMail(memberId)
+    expect(await rows()).toHaveLength(1)
   })
 
-  test('a due job is sent once, even from overlapping calls', async () => {
-    const idp = fakeIdp(true)
-    await enqueueRecoveryMail('max.muster')
-    const later = new Date(Date.now() + 1000)
-    // The in-process guard makes the second call a no-op; the claim is what
-    // protects a second instance, which the next test exercises directly
-    await Promise.all([runDueJobs(later), runDueJobs(later)])
-    expect(idp.sent()).toBe(1)
-    const [row] = await sql.select().from(jobs)
-    expect(row).toMatchObject({ status: 'sent', attempts: 1 })
+  test('the mail waits while authentik does not know the user, then goes out once', async () => {
+    await newMember()
+    await enqueueWelcomeMail(memberId)
+    idp(false)
+    expect(await runDueJobs(later())).toBe(1)
+    expect(sendMail).not.toHaveBeenCalled()
+    const [waiting] = await rows()
+    expect(waiting).toMatchObject({ status: 'pending', attempts: 1, lastError: 'user not in authentik yet' })
+
+    // inside the lease nothing is due
+    expect(await runDueJobs(later())).toBe(0)
+
+    idp(true)
+    expect(await runDueJobs(later(10 * 60_000))).toBe(1)
+    expect(sendMail).toHaveBeenCalledTimes(1)
+    expect(sendMail.mock.calls[0][0]).toMatchObject({ to: 'max@example.org' })
+    expect(sendMail.mock.calls[0][0].text).toContain('max.muster')
+    expect((await rows())[0]).toMatchObject({ status: 'sent', attempts: 2, lastError: null })
+    expect(await runDueJobs(later(20 * 60_000))).toBe(0)
   })
 
-  test('a claimed job is not due again within the lease', async () => {
-    const idp = fakeIdp(false)
-    await enqueueRecoveryMail('max.muster')
-    const t = new Date(Date.now() + 1000)
-    expect(await runDueJobs(t)).toBe(1)
-    const [row] = await sql.select().from(jobs)
-    expect(row).toMatchObject({ status: 'pending', attempts: 1, lastError: 'user not in authentik yet' })
-    expect(row.nextAttemptAt.getTime()).toBeGreaterThan(t.getTime())
-    expect(await runDueJobs(t)).toBe(0)
-    expect(idp.sent()).toBe(0)
+  test('sends the mail anyway when the user never appears', async () => {
+    await newMember()
+    await enqueueWelcomeMail(memberId)
+    idp(false)
+    await runDueJobs(later(MAX_AGE_MS + 60_000))
+    expect(sendMail).toHaveBeenCalledTimes(1)
+    expect((await rows())[0]).toMatchObject({ status: 'sent', lastError: 'user did not appear in authentik in time' })
   })
 
-  test('the job is sent once the user shows up', async () => {
-    fakeIdp(false)
-    await enqueueRecoveryMail('max.muster')
-    await runDueJobs(new Date(Date.now() + 1000))
-    const idp = fakeIdp(true)
-    expect(await runDueJobs(new Date(Date.now() + 10 * 60_000))).toBe(1)
-    expect(idp.sent()).toBe(1)
-    expect((await sql.select().from(jobs))[0]).toMatchObject({ status: 'sent', attempts: 2 })
+  test('sends the mail anyway when authentik answers 403', async () => {
+    await newMember()
+    await enqueueWelcomeMail(memberId)
+    idp(403)
+    await runDueJobs(later())
+    expect(sendMail).toHaveBeenCalledTimes(1)
+    expect((await rows())[0]).toMatchObject({ status: 'sent', lastError: 'authentik answered HTTP 403' })
+  })
+
+  test('a mail server that is down keeps the job open', async () => {
+    await newMember()
+    await enqueueWelcomeMail(memberId)
+    idp(true)
+    sendMail.mockRejectedValueOnce(new Error('smtp down'))
+    await runDueJobs(later())
+    expect((await rows())[0]).toMatchObject({ status: 'pending', lastError: 'welcome mail not sent, retrying' })
+    globalThis.fetch = (async () => {
+      throw new Error('authentik must not be asked again')
+    }) as unknown as typeof fetch
+    await runDueJobs(later(10 * 60_000))
+    expect((await rows())[0].status).toBe('sent')
+    expect(sendMail).toHaveBeenCalledTimes(2)
+  })
+
+  test('a member without uid or address fails the job without a mail', async () => {
+    await newMember({ emailPrivate: null })
+    await enqueueWelcomeMail(memberId)
+    idp(true)
+    await runDueJobs(later())
+    expect(sendMail).not.toHaveBeenCalled()
+    expect((await rows())[0].status).toBe('failed')
+  })
+
+  test('deleting the member removes the job', async () => {
+    await newMember()
+    await enqueueWelcomeMail(memberId)
+    await sql.delete(schema.members)
+    expect(await rows()).toHaveLength(0)
   })
 })

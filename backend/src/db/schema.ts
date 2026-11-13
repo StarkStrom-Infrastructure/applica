@@ -297,11 +297,12 @@ export const membershipApplicationsRelations = relations(membershipApplications,
   fields: many(membershipApplicationFields),
 }))
 
-// Open requests to authentik for the "set your password" mail of a new
-// member (services/authentikRecovery.ts). Holds the username only.
+// Welcome mails of new members that wait until authentik knows the user
+// (services/authentikRecovery.ts). Holds the member id only; the mail is
+// rendered from the member when it is sent.
 export const authentikRecoveryJobs = pgTable('authentik_recovery_jobs', {
   id: serial('id').primaryKey(),
-  username: varchar('username', { length: 150 }).notNull(),
+  memberId: integer('member_id').notNull().references(() => members.id, { onDelete: 'cascade' }),
   status: varchar('status', { length: 16 }).notNull().default('pending'), // pending | sent | failed
   attempts: integer('attempts').notNull().default(0),
   nextAttemptAt: timestamp('next_attempt_at').notNull().defaultNow(),
@@ -309,7 +310,7 @@ export const authentikRecoveryJobs = pgTable('authentik_recovery_jobs', {
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 }, (t) => ({
-  // One open job per username: queueing twice is harmless
-  onePending: uniqueIndex('authentik_recovery_jobs_one_pending').on(t.username).where(sql`${t.status} = 'pending'`),
+  // One open job per member: queueing twice is harmless
+  onePending: uniqueIndex('authentik_recovery_jobs_one_pending').on(t.memberId).where(sql`${t.status} = 'pending'`),
   due: index('authentik_recovery_jobs_due').on(t.status, t.nextAttemptAt),
 }))
