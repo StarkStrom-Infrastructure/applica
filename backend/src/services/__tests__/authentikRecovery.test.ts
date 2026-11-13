@@ -168,9 +168,14 @@ describe.skipIf(!TEST_DB)('jobs in PostgreSQL (TEST_DATABASE_URL)', () => {
   beforeAll(async () => {
     // Other test files replace db/index with a stand-in for the whole run
     // (bun shares one module registry); put the real client back
-    const real = await import('../../db/db')
+    // and its own client: db/db.ts may already have been loaded with another
+    // file's dummy DATABASE_URL, which it keeps for the whole run
+    const { drizzle } = await import('drizzle-orm/postgres-js')
+    const postgres = (await import('postgres')).default
     schema = await import('../../db/schema')
+    const real = { db: drizzle(postgres(TEST_DB as string), { schema }) }
     mock.module('../../db/index', () => ({ ...real, ...schema }))
+    mock.module('../../db/db', () => real)
     sql = real.db
     rawSql = (await import('drizzle-orm')).sql
     const mail = await import('../emailService')
