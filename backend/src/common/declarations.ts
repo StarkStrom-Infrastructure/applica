@@ -1,6 +1,7 @@
 import declarationsDe from '../i18n/locales/de/declarations.json'
 import declarations202601 from '../i18n/locales/de/declarations-archive/2026-01.json'
 import declarations202611 from '../i18n/locales/de/declarations-archive/2026-11.json'
+import declarations202611b from '../i18n/locales/de/declarations-archive/2026-11b.json'
 
 /**
  * The declarations of the paper membership application, word for word.
@@ -21,10 +22,10 @@ import declarations202611 from '../i18n/locales/de/declarations-archive/2026-11.
  * `declarations-archive/<old version>.json`: the PDF of an application prints
  * the texts of its own version (`declarationSetFor`). 2026-11: new privacy
  * notice, separate optional publication consent. 2026-11b: statutes edition,
- * probation per § 4, §§ 6/7 notes, recurring SEPA debits, competitions.
+ * probation per § 4, §§ 6/7 notes, recurring SEPA debits, competitions. 2026-11c: audit log in the privacy notice.
  */
 
-export const DECLARATIONS_VERSION = '2026-11b'
+export const DECLARATIONS_VERSION = '2026-11c'
 
 export type DeclarationKey = 'statutes' | 'sepa' | 'nda' | 'privacy' | 'publication'
 
@@ -53,6 +54,7 @@ export type DeclarationSet = { order: DeclarationKey[]; items: Partial<Record<De
 const ARCHIVE: Record<string, DeclarationSet> = {
   '2026-01': { order: declarations202601.order as DeclarationKey[], items: declarations202601.items },
   '2026-11': { order: declarations202611.order as DeclarationKey[], items: declarations202611.items },
+  '2026-11b': { order: declarations202611b.order as DeclarationKey[], items: declarations202611b.items },
 }
 
 /**

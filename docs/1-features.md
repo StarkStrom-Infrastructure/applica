@@ -166,3 +166,13 @@ if the uid is later reused by another account, the member page (`/me`) answers
 Creating, changing, terminating and deleting members, and every change to
 LDAP users and links, is written to the backend log with the operator's
 username (`AUDIT:` entries).
+
+Every entry is also stored in the `audit_log` table, because the container
+logs are size-limited. It holds the time, the action, the operator's LDAP uid
+(`system` for jobs), the affected ids, the request id and non-personal
+metadata such as counts or the names of changed fields - never IBAN/BIC, names,
+email addresses or tokens. Failed logins are stored without the typed username
+and IP address. A failing insert is logged and never blocks the action. Rows
+older than `AUDIT_LOG_RETENTION_MONTHS` (default 24) are deleted by the daily
+retention job. Only the board can read the log, on the *Audit log* page
+(`GET /api/audit-log`); reading it is not logged itself.

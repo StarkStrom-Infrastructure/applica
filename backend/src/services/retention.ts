@@ -4,7 +4,9 @@ import { and, eq, isNull, lt, or } from 'drizzle-orm'
 import { logger } from '../common/logger'
 import { deleteExpiredChallenges } from '../common/captchaReplay'
 import { runMemberRetention } from './memberRetention'
+import { deleteAuditLogOlderThan } from './auditLog'
 import { getConfig } from '../config'
+import { recordRun, registerJob } from './jobStatus'
 
 /**
  * Retention of membership applications (see docs/6-membership-application.md).
@@ -58,6 +60,7 @@ export async function runRetention(): Promise<{ unconfirmed: number; rejected: n
   await deleteExpiredChallenges()
   // Former members, off unless configured (services/memberRetention.ts)
   await runMemberRetention().catch((err) => logger.error('Member retention failed', { err: String(err) }))
+  await deleteAuditLogOlderThan(getConfig().retention.auditLogMonths).catch((err) => logger.error('Audit log retention failed', { err: String(err) }))
   return { unconfirmed, rejected }
 }
 
@@ -66,8 +69,14 @@ export async function runRetention(): Promise<{ unconfirmed: number; rejected: n
  * a single container, so an interval is enough - no scheduler needed.
  */
 export function startRetentionJob(intervalMs = DAY_MS): NodeJS.Timeout {
+  registerJob('retention', intervalMs)
   const run = (): void => {
-    runRetention().catch((err) => logger.error('Retention run failed', { err: String(err) }))
+    runRetention()
+      .then(() => recordRun('retention', true))
+      .catch((err) => {
+        recordRun('retention', false)
+        logger.error('Retention run failed', { err: String(err) })
+      })
   }
 
   run()

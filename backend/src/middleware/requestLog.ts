@@ -9,9 +9,14 @@ import { redactUrl } from '../common/redactUrl'
  * The logger masks them as well; doing it here too keeps the intent visible
  * where the URL is logged.
  */
+const QUIET_PATHS = new Set(['/api/health', '/api/ready'])
+
 export function requestLog(): (c: Context, next: Next) => Promise<void> {
   return async (c: Context, next: Next): Promise<void> => {
-    logger.info('incoming request', { method: c.req.method, url: redactUrl(c.req.url) })
+    // Docker and Uptime Kuma poll these every few seconds
+    if (!QUIET_PATHS.has(c.req.path)) {
+      logger.info('incoming request', { method: c.req.method, url: redactUrl(c.req.url) })
+    }
     return next()
   }
 }

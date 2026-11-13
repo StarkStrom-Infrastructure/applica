@@ -207,6 +207,7 @@ const schema = z.object({
   RETENTION_MEMBER_MINIMISE_MONTHS: offOrPositive,
   RETENTION_MEMBER_DELETE_YEARS: offOrPositive,
   RETENTION_DRY_RUN: flag(false),
+  AUDIT_LOG_RETENTION_MONTHS: int(1, 24),
 
   AUTHENTIK_URL: optionalTrimmed.transform((v) => v?.replace(/\/+$/, '') || undefined),
   AUTHENTIK_TOKEN: optionalTrimmed,
@@ -315,6 +316,7 @@ function build(v: Parsed, isProduction: boolean) {
     retention: {
       applicationUnconfirmedDays: v.APPLICATION_UNCONFIRMED_DAYS,
       applicationRejectedDays: v.APPLICATION_REJECTED_DAYS,
+      auditLogMonths: v.AUDIT_LOG_RETENTION_MONTHS,
       member: {
         minimiseMonths: v.RETENTION_MEMBER_MINIMISE_MONTHS,
         deleteYears: v.RETENTION_MEMBER_DELETE_YEARS,

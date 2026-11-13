@@ -4,6 +4,7 @@ import { authentikRecoveryJobs, members } from '../db/schema'
 import { logger } from '../common/logger'
 import { sendEmail } from './emailService'
 import { getConfig } from '../config'
+import { recordRun, registerJob } from './jobStatus'
 
 /**
  * Welcome mail of new members, held back until authentik knows the user.
@@ -227,8 +228,14 @@ async function handleJob(cfg: AuthentikConfig, job: typeof authentikRecoveryJobs
 export function startAuthentikRecoveryWorker(): NodeJS.Timeout | null {
   const cfg = authentikConfig()
   if (!cfg) return null
+  registerJob('authentik', TICK_MS)
   const tick = (): void => {
-    runDueJobs().catch((err) => logger.error('welcome mail queue run failed', { err: String(err) }))
+    runDueJobs()
+      .then(() => recordRun('authentik', true))
+      .catch((err) => {
+        recordRun('authentik', false)
+        logger.error('welcome mail queue run failed', { err: String(err) })
+      })
   }
   tick()
   const timer = setInterval(tick, TICK_MS)

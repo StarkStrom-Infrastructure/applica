@@ -30,3 +30,8 @@ export function overrideDb(stub: unknown): () => void {
     current = previous
   }
 }
+
+/** Graceful shutdown: let running queries finish (up to `timeoutSec`), then close both pools */
+export async function closeDb(timeoutSec = 5): Promise<void> {
+  await Promise.allSettled([queryClient.end({ timeout: timeoutSec }), migrationClient.end({ timeout: 0 })])
+}

@@ -336,3 +336,20 @@ export const captchaUsedChallenges = pgTable('captcha_used_challenges', {
 }, (t) => ({
   byExpiry: index('captcha_used_challenges_expires_at').on(t.expiresAt),
 }))
+
+// Persistent audit trail (services/auditLog.ts). Only non-personal metadata:
+// ids, counts and field names - never values. Pruned by the retention job
+// (AUDIT_LOG_RETENTION_MONTHS).
+export const auditLog = pgTable('audit_log', {
+  id: serial('id').primaryKey(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  action: varchar('action', { length: 64 }).notNull(),
+  actorUid: varchar('actor_uid', { length: 128 }).notNull(), // operator's LDAP uid, 'system' for jobs
+  targetType: varchar('target_type', { length: 32 }),
+  targetIds: integer('target_ids').array(),
+  details: jsonb('details').$type<Record<string, unknown>>(),
+  requestId: varchar('request_id', { length: 64 }),
+}, (t) => ({
+  byCreatedAt: index('audit_log_created_at').on(t.createdAt),
+  byAction: index('audit_log_action').on(t.action),
+}))

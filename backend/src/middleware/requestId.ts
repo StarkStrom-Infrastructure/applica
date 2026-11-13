@@ -1,4 +1,5 @@
 import type { Context, Next } from 'hono'
+import { runWithRequestId } from '../common/requestContext'
 
 export function requestIdMiddleware(headerName = 'x-request-id'): (c: Context, next: Next) => Promise<void> {
   return async (c: Context, next: Next): Promise<void> => {
@@ -16,6 +17,6 @@ export function requestIdMiddleware(headerName = 'x-request-id'): (c: Context, n
     // also expose as response header
     c.header(headerName, id)
 
-    return next()
+    return runWithRequestId(id, next)
   }
 }

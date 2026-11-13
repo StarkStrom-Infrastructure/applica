@@ -1,7 +1,12 @@
 /**
  * Composable for audit logging of sensitive operations
  * Logs all administrative and sensitive user actions for compliance and security monitoring
- * 
+ *
+ * Every event is written as a log line and as a row of `audit_log` (the
+ * container logs are size-limited). The row holds ids, counts and field names
+ * only - never IBAN/BIC, names, emails or tokens. A failing insert is logged
+ * (without the payload) and never breaks the action being audited.
+ *
  * Usage:
  * const auditLog = useAuditLog()
  * auditLog.logMemberCreated(memberId, operatorUid, memberData)
@@ -10,6 +15,75 @@
  */
 
 import { logger } from '../common/logger'
+import { currentRequestId } from '../common/requestContext'
+import { db } from '../db/db'
+import { and, desc, eq, gte, lt, sql } from 'drizzle-orm'
+import { auditLog } from '../db/schema'
+
+/** Every action that is stored in audit_log (the list filter accepts only these) */
+export const AUDIT_ACTIONS = [
+  'ACCESS_DENIED',
+  'APPLICATION_BANK_DETAILS_READ',
+  'AUTH_FAILED',
+  'BANK_DETAILS_EXPORTED',
+  'DUNNING_SENT',
+  'DUNNING_STATUS_CHANGED',
+  'LDAP_USER_CREATED',
+  'LDAP_USER_DELETED',
+  'LDAP_USER_UPDATED',
+  'MEMBERSHIP_APPLICATION_ACCEPTED',
+  'MEMBERSHIP_APPLICATION_CONFIRMATION_RESENT',
+  'MEMBERSHIP_APPLICATION_CONFIRMED',
+  'MEMBERSHIP_APPLICATION_DELETED',
+  'MEMBERSHIP_APPLICATION_REJECTED',
+  'MEMBERSHIP_APPLICATION_SUBMITTED',
+  'MEMBER_CREATED',
+  'MEMBER_DELETED',
+  'MEMBER_LDAP_LINKED',
+  'MEMBER_LDAP_UNLINKED',
+  'MEMBER_UPDATED',
+  'PASSWORD_CHANGED',
+] as const
+export type AuditAction = (typeof AUDIT_ACTIONS)[number]
+
+type AuditEntry = {
+  action: AuditAction
+  actorUid: string
+  targetType?: string
+  targetIds?: number[]
+  details?: Record<string, unknown>
+}
+
+const pending = new Set<Promise<void>>()
+
+/** Waits for the inserts still in flight (graceful shutdown, tests) */
+export const flushAuditLog = async (): Promise<void> => {
+  await Promise.allSettled([...pending])
+}
+
+/** Fire and forget: the audited action does not wait for, or fail with, the insert */
+function persist(entry: AuditEntry): void {
+  const write = Promise.resolve()
+    .then(() =>
+      db.insert(auditLog).values({
+        action: entry.action,
+        actorUid: entry.actorUid,
+        targetType: entry.targetType ?? null,
+        targetIds: entry.targetIds ?? null,
+        details: entry.details ?? null,
+        requestId: currentRequestId()?.slice(0, 64) ?? null,
+      })
+    )
+    .then(
+      () => undefined,
+      (err: unknown) => {
+        // The payload stays out of the message: it is the point of the log line
+        logger.error('Audit log entry could not be stored', { action: entry.action, err: String(err) })
+      }
+    )
+    .finally(() => pending.delete(write))
+  pending.add(write)
+}
 
 export const useAuditLog = (): {
   logMemberCreated: (memberId: number, membershipNumber: string, operatorUid?: string) => void
@@ -49,6 +123,7 @@ export const useAuditLog = (): {
       operator: operatorUid || 'system',
       timestamp: new Date().toISOString(),
     })
+    persist({ action: 'MEMBER_CREATED', actorUid: operatorUid || 'system', targetType: 'member', targetIds: [memberId] })
   }
 
   /**
@@ -68,6 +143,7 @@ export const useAuditLog = (): {
       operator: operatorUid || 'system',
       timestamp: new Date().toISOString(),
     })
+    persist({ action: 'MEMBER_UPDATED', actorUid: operatorUid || 'system', targetType: 'member', targetIds: [memberId], details: { changedFields } })
   }
 
   /**
@@ -85,6 +161,7 @@ export const useAuditLog = (): {
       operator: operatorUid || 'system',
       timestamp: new Date().toISOString(),
     })
+    persist({ action: 'MEMBER_DELETED', actorUid: operatorUid || 'system', targetType: 'member', targetIds: [memberId] })
   }
 
   /**
@@ -102,6 +179,7 @@ export const useAuditLog = (): {
       operator: operatorUid || 'system',
       timestamp: new Date().toISOString(),
     })
+    persist({ action: 'MEMBER_LDAP_LINKED', actorUid: operatorUid || 'system', targetType: 'member', targetIds: [memberId], details: { ldapUid } })
   }
 
   /**
@@ -119,6 +197,7 @@ export const useAuditLog = (): {
       operator: operatorUid || 'system',
       timestamp: new Date().toISOString(),
     })
+    persist({ action: 'MEMBER_LDAP_UNLINKED', actorUid: operatorUid || 'system', targetType: 'member', targetIds: [memberId], details: { ldapUid } })
   }
 
   /**
@@ -134,6 +213,7 @@ export const useAuditLog = (): {
       operator: operatorUid || 'system',
       timestamp: new Date().toISOString(),
     })
+    persist({ action: 'LDAP_USER_CREATED', actorUid: operatorUid || 'system', targetType: 'ldap_user', details: { ldapUid: uid } })
   }
 
   /**
@@ -151,6 +231,7 @@ export const useAuditLog = (): {
       operator: operatorUid || 'system',
       timestamp: new Date().toISOString(),
     })
+    persist({ action: 'LDAP_USER_UPDATED', actorUid: operatorUid || 'system', targetType: 'ldap_user', details: { ldapUid: uid, changedAttributes } })
   }
 
   /**
@@ -166,6 +247,7 @@ export const useAuditLog = (): {
       operator: operatorUid || 'system',
       timestamp: new Date().toISOString(),
     })
+    persist({ action: 'LDAP_USER_DELETED', actorUid: operatorUid || 'system', targetType: 'ldap_user', details: { ldapUid: uid } })
   }
 
   /**
@@ -184,6 +266,7 @@ export const useAuditLog = (): {
         ip: ip || 'unknown',
         timestamp: new Date().toISOString(),
       })
+      // Successful logins stay in the container log only (owner 13.11.2026: no 24-month login history)
     } else {
       logger.warn('AUDIT: Authentication failed', {
         action: 'AUTH_FAILED',
@@ -192,6 +275,8 @@ export const useAuditLog = (): {
         ip: ip || 'unknown',
         timestamp: new Date().toISOString(),
       })
+      // The typed username may be anything (a mistyped password), the IP is personal: neither is stored
+      persist({ action: 'AUTH_FAILED', actorUid: 'anonymous', details: { reason: reason || 'Unknown' } })
     }
   }
 
@@ -208,6 +293,7 @@ export const useAuditLog = (): {
       operator: operatorUid || username,
       timestamp: new Date().toISOString(),
     })
+    persist({ action: 'PASSWORD_CHANGED', actorUid: operatorUid || username, targetType: 'ldap_user', details: { ldapUid: username } })
   }
 
   /**
@@ -227,6 +313,8 @@ export const useAuditLog = (): {
       ip: ip || 'unknown',
       timestamp: new Date().toISOString(),
     })
+    // Resource is a route path, reason a fixed text of the access check
+    persist({ action: 'ACCESS_DENIED', actorUid: username, details: { resource, reason } })
   }
 
   /**
@@ -240,6 +328,7 @@ export const useAuditLog = (): {
       anonymizedIp,
       timestamp: new Date().toISOString(),
     })
+    persist({ action: 'MEMBERSHIP_APPLICATION_SUBMITTED', actorUid: 'applicant', targetType: 'application', targetIds: [applicationId] })
   }
 
   /**
@@ -251,6 +340,7 @@ export const useAuditLog = (): {
       applicationId,
       timestamp: new Date().toISOString(),
     })
+    persist({ action: 'MEMBERSHIP_APPLICATION_CONFIRMED', actorUid: 'applicant', targetType: 'application', targetIds: [applicationId] })
   }
 
   /**
@@ -265,6 +355,7 @@ export const useAuditLog = (): {
       operatorUid: operatorUid || 'unknown',
       timestamp: new Date().toISOString(),
     })
+    persist({ action: 'MEMBERSHIP_APPLICATION_ACCEPTED', actorUid: operatorUid || 'unknown', targetType: 'application', targetIds: [applicationId], details: { memberId } })
   }
 
   const logDunningSent = (caseId: number, memberId: number, stage: number, operatorUid?: string): void => {
@@ -276,6 +367,7 @@ export const useAuditLog = (): {
       operatorUid: operatorUid || 'unknown',
       timestamp: new Date().toISOString(),
     })
+    persist({ action: 'DUNNING_SENT', actorUid: operatorUid || 'unknown', targetType: 'dunning_case', targetIds: [caseId], details: { memberId, stage } })
   }
 
   const logDunningStatusChanged = (caseId: number, status: string, operatorUid?: string, reason?: string): void => {
@@ -287,6 +379,7 @@ export const useAuditLog = (): {
       operatorUid: operatorUid || 'unknown',
       timestamp: new Date().toISOString(),
     })
+    persist({ action: 'DUNNING_STATUS_CHANGED', actorUid: operatorUid || 'unknown', targetType: 'dunning_case', targetIds: [caseId], details: { status, hasReason: Boolean(reason) } })
   }
 
   const logMembershipApplicationRejected = (applicationId: number, operatorUid?: string): void => {
@@ -296,6 +389,7 @@ export const useAuditLog = (): {
       operatorUid: operatorUid || 'unknown',
       timestamp: new Date().toISOString(),
     })
+    persist({ action: 'MEMBERSHIP_APPLICATION_REJECTED', actorUid: operatorUid || 'unknown', targetType: 'application', targetIds: [applicationId] })
   }
 
   const logMembershipApplicationConfirmationResent = (applicationId: number, operatorUid?: string): void => {
@@ -305,6 +399,7 @@ export const useAuditLog = (): {
       operatorUid: operatorUid || 'unknown',
       timestamp: new Date().toISOString(),
     })
+    persist({ action: 'MEMBERSHIP_APPLICATION_CONFIRMATION_RESENT', actorUid: operatorUid || 'unknown', targetType: 'application', targetIds: [applicationId] })
   }
 
   const logMembershipApplicationDeleted = (applicationId: number, operatorUid?: string): void => {
@@ -314,6 +409,7 @@ export const useAuditLog = (): {
       operatorUid: operatorUid || 'unknown',
       timestamp: new Date().toISOString(),
     })
+    persist({ action: 'MEMBERSHIP_APPLICATION_DELETED', actorUid: operatorUid || 'unknown', targetType: 'application', targetIds: [applicationId] })
   }
 
   /**
@@ -328,6 +424,7 @@ export const useAuditLog = (): {
       operatorUid: operatorUid || 'unknown',
       timestamp: new Date().toISOString(),
     })
+    persist({ action: 'BANK_DETAILS_EXPORTED', actorUid: operatorUid || 'unknown', targetType: 'member', targetIds: memberIds, details: { memberCount: memberIds.length } })
   }
 
   /** The readable IBAN, BIC and signature of an application were opened */
@@ -338,6 +435,7 @@ export const useAuditLog = (): {
       operatorUid: operatorUid || 'unknown',
       timestamp: new Date().toISOString(),
     })
+    persist({ action: 'APPLICATION_BANK_DETAILS_READ', actorUid: operatorUid || 'unknown', targetType: 'application', targetIds: [applicationId] })
   }
 
   return {
@@ -363,4 +461,33 @@ export const useAuditLog = (): {
     logDunningSent,
     logDunningStatusChanged,
   }
+}
+
+/** Retention: deletes entries older than `months` months, returns how many */
+export async function deleteAuditLogOlderThan(months: number): Promise<number> {
+  const cutoff = new Date()
+  cutoff.setMonth(cutoff.getMonth() - months)
+  const deleted = await db.delete(auditLog).where(lt(auditLog.createdAt, cutoff)).returning({ id: auditLog.id })
+  if (deleted.length > 0) logger.info('Audit log entries deleted by retention', { months, count: deleted.length })
+  return deleted.length
+}
+
+export type AuditLogQuery = { action?: string; from?: Date; to?: Date; limit: number; offset: number }
+
+/** Newest first; `total` counts all rows matching the filter */
+export async function listAuditLog(q: AuditLogQuery): Promise<{ total: number; items: (typeof auditLog.$inferSelect)[] }> {
+  const where = and(
+    q.action ? eq(auditLog.action, q.action) : undefined,
+    q.from ? gte(auditLog.createdAt, q.from) : undefined,
+    q.to ? lt(auditLog.createdAt, q.to) : undefined
+  )
+  const items = await db
+    .select()
+    .from(auditLog)
+    .where(where)
+    .orderBy(desc(auditLog.createdAt), desc(auditLog.id))
+    .limit(q.limit)
+    .offset(q.offset)
+  const [count] = await db.select({ n: sql<number>`count(*)::int` }).from(auditLog).where(where)
+  return { total: count?.n ?? 0, items }
 }

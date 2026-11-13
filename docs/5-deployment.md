@@ -46,6 +46,28 @@ Check what the backend actually got with
 
 The backend applies database migrations on startup.
 
+## Health and monitoring
+
+Both endpoints are public and return booleans and timestamps only; the reason of a failure is in the backend log.
+
+| Endpoint | Meaning |
+| --- | --- |
+| `GET /api/health` | Liveness: the process answers. Touches neither database nor LDAP. The compose healthcheck uses it. |
+| `GET /api/ready` | Readiness, cached for 5 seconds. Checks the database, that every migration of the journal is applied, an LDAP admin bind (2 seconds each), and the background jobs. |
+
+`/api/ready` returns `{"status": "ok" | "degraded" | "down", "checks": {...}}`:
+
+- `down` (HTTP 503): database unreachable or migrations behind. The backend cannot work.
+- `degraded` (HTTP 200): LDAP does not answer, or the retention job has not succeeded within twice its interval (daily). The public application form still works; logins and member changes do not.
+- `ok` (HTTP 200): everything fine. `checks.jobs` lists `lastRunAt`, `lastOkAt` and `lastError` of the retention job and, when authentik is configured, the welcome mail worker.
+
+Suggested Uptime Kuma monitors:
+
+1. HTTP(s) - Keyword on `/mitgliedsantrag` with a word of the form: the whole chain through the proxy and the frontend.
+2. HTTP(s) - Json Query on `/api/ready`: expression `status`, expected value `ok` (alerts on `degraded` too), or `status != "down"` to alert only on outages.
+
+On SIGTERM (`docker compose stop`, redeploy) the backend stops its jobs and accepting requests, lets running requests finish for up to 10 seconds, closes the database connections and exits 0.
+
 ## Updates and rollback
 
 Set `IMAGE_TAG` in `.env` to the version to run - e.g. `1.2.3`, or `1` to
@@ -167,7 +189,6 @@ Adjust `container_name` in the acquisition to match the compose project.
 | `action` | Written when |
 | --- | --- |
 | `AUTH_FAILED` | a login was refused, with the account that was tried |
-| `AUTH_SUCCESS` | a login worked |
 | `ACCESS_DENIED` | correct password, but not a field leader |
 | `RATE_LIMITED` | a rate limit was hit, with the path |
 | `CAPTCHA_FAILED` | the public application form was submitted without a valid captcha |

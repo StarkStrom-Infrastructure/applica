@@ -1,0 +1,20 @@
+{
+  "auditLog": {
+    "title": "Audit-Protokoll",
+    "hint": "Wer hat wann was getan - nur Kennungen, Anzahlen und Feldnamen, keine Werte. Einträge werden nach der konfigurierten Aufbewahrungsfrist gelöscht.",
+    "noAccess": "Nur der Vorstand darf das Protokoll lesen.",
+    "empty": "Keine Einträge",
+    "allActions": "Alle Aktionen",
+    "range": "Zeitraum",
+    "rangeStart": "Von",
+    "rangeEnd": "Bis",
+    "failed": "Das Protokoll konnte nicht geladen werden.",
+    "columns": {
+      "time": "Zeitpunkt",
+      "action": "Aktion",
+      "actor": "Von",
+      "target": "Ziel",
+      "details": "Details"
+    }
+  }
+}

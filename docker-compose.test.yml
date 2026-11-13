@@ -64,8 +64,10 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      # Not before the directory answers: the backend binds at once, and a
+      # container that is not resolvable yet fails with "LDAP unavailable"
       openldap:
-        condition: service_started
+        condition: service_healthy
     # The mock provider derives its issuer from the host name, so the backend
     # and the browser have to reach it under the same one (the browser maps
     # oidc.local to 127.0.0.1, see docs/3-test-stack.md)
@@ -118,6 +120,13 @@ services:
       - ldap_v2_config:/etc/openldap/slapd.d
       - ldap_v2_data:/var/lib/openldap/openldap-data
       - ./bootstrap.ldif:/container/services/openldap-bootstrap/assets/ldif/data/custom/10-bootstrap.ldif:ro
+    # Healthy once the bootstrapped suffix answers an authenticated search
+    healthcheck:
+      test: ["CMD-SHELL", "ldapsearch -x -H ldap://localhost:3890 -D cn=admin,dc=example,dc=com -w admin123 -b dc=example,dc=com -s base dn >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 10s
     networks:
       - applica-test
 

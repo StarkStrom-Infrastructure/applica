@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
 import { prettyJSON } from 'hono/pretty-json';
-import { fields, courses, auth, ldapUser, members, metadata, membershipApplications, dunning, me } from './routes';
+import { fields, courses, auth, ldapUser, members, metadata, membershipApplications, dunning, me, auditLog, health } from './routes';
 import { limitBodySize } from './middleware/limitBodySize'
 import { requestIdMiddleware } from './middleware/requestId'
 import { requestLog } from './middleware/requestLog'
@@ -19,6 +19,9 @@ import { verifyMailServer } from './services/emailService'
 import { authMode, oidcEnabled, oidcConfig } from './auth/oidc'
 import { startRetentionJob } from './services/retention'
 import { startAuthentikRecoveryWorker } from './services/authentikRecovery'
+import { closeDb } from './db/db'
+import { flushAuditLog } from './services/auditLog'
+import { createShutdown } from './shutdown'
 import { captchaEnabled, captchaProvider, createAltchaChallenge } from './common/captcha'
 
 // The environment was validated by ./checkConfig, the first import
@@ -39,11 +42,11 @@ if (config.isProduction && !config.ldap.url.startsWith('ldaps://') && !config.ld
 
 // Deletes membership applications that were never confirmed or were
 // rejected long ago (docs/6-membership-application.md)
-startRetentionJob()
+const retentionTimer = startRetentionJob()
 
 // Sends the welcome mail of new members once authentik knows them
 // (only when AUTHENTIK_URL and AUTHENTIK_TOKEN are set)
-startAuthentikRecoveryWorker()
+const recoveryTimer = startAuthentikRecoveryWorker()
 
 // Reports in the log whether the mail server answers at all
 void verifyMailServer()
@@ -123,6 +126,10 @@ app.use(
   })
 )
 
+// Liveness and readiness (docs/5-deployment.md): before the rate limit, a
+// monitor polling them must not be locked out. /ready caches its result.
+app.route('/', health.app)
+
 // Apply rate limiting middleware to all HTTP methods
 // Tunable because it depends on the deployment: a club of 500 behind one
 // office NAT needs more headroom than the default, and the browser tests
@@ -141,6 +148,8 @@ app.use(
 app.route('/', membershipApplications.app);
 // Same reason: the board check must not sit behind the field-leader catch-all
 app.route('/', dunning.app);
+// Board only as well, and it must not sit behind the field-leader catch-all
+app.route('/', auditLog.app);
 // Member self-service: same reason, the field-leader catch-all must not see it
 app.route('/', me.app);
 
@@ -177,11 +186,24 @@ app.onError((err, c) => {
   }
 });
 
-export default {
+const server = Bun.serve({
   port: 8080,
   fetch: app.fetch,
   // Enforced by Bun before a single byte reaches the app. limitBodySize()
   // only reads Content-Length, which a chunked request simply omits - this
   // is what actually caps the body.
   maxRequestBodySize: MAX_BODY_BYTES,
-};
+})
+
+const shutdown = createShutdown({
+  timers: [retentionTimer, recoveryTimer],
+  server,
+  // Audit entries still being written go in first (at most 3 s), then the pools close
+  closeDb: async () => {
+    await Promise.race([flushAuditLog(), new Promise((resolve) => setTimeout(resolve, 3_000))])
+    await closeDb()
+  },
+  exit: (code) => process.exit(code),
+})
+process.on('SIGTERM', () => void shutdown('SIGTERM'))
+process.on('SIGINT', () => void shutdown('SIGINT'))

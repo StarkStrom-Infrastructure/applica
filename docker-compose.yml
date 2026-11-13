@@ -86,6 +86,7 @@ services:
       - RETENTION_MEMBER_MINIMISE_MONTHS=${RETENTION_MEMBER_MINIMISE_MONTHS:-}
       - RETENTION_MEMBER_DELETE_YEARS=${RETENTION_MEMBER_DELETE_YEARS:-}
       - RETENTION_DRY_RUN=${RETENTION_DRY_RUN:-}
+      - AUDIT_LOG_RETENTION_MONTHS=${AUDIT_LOG_RETENTION_MONTHS:-}
       # Behind Traefik: true, otherwise every rate limit counts all clients
       # together under the proxy's address
       - TRUST_PROXY=${TRUST_PROXY:-false}
@@ -104,6 +105,16 @@ services:
       - LOG_LEVEL=${LOG_LEVEL:-info}
     depends_on:
       - postgres
+    # Graceful shutdown waits up to 10 s for requests and 5 s for the DB close
+    stop_grace_period: 20s
+    # Liveness only (no database, no LDAP); res.ok fails on 404 and 5xx. The
+    # start period covers the migrations that run before the server starts.
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://localhost:8080/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     networks:
       - default
       - proxy

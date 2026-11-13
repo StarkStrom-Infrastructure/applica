@@ -1,0 +1,20 @@
+{
+  "auditLog": {
+    "title": "Audit log",
+    "hint": "Who did what, and when - ids, counts and field names only, never values. Entries are deleted after the configured retention period.",
+    "noAccess": "Only the board can read the audit log.",
+    "empty": "No entries",
+    "allActions": "All actions",
+    "range": "Period",
+    "rangeStart": "From",
+    "rangeEnd": "To",
+    "failed": "The audit log could not be loaded.",
+    "columns": {
+      "time": "Time",
+      "action": "Action",
+      "actor": "By",
+      "target": "Target",
+      "details": "Details"
+    }
+  }
+}

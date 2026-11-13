@@ -59,6 +59,7 @@ mode is on.
 | `RETENTION_MEMBER_MINIMISE_MONTHS` | off | Months after the end of the membership after which the personal data of a former member is cleared (bank details, address, phones, birth date, emergency contact, student id, study data, notes, both email addresses; the accepted application is stripped the same way). Suggested: `14`. Members with an open dunning case are skipped |
 | `RETENTION_MEMBER_DELETE_YEARS` | off | Years after the end of the membership after which a minimised member is deleted for good (with LDAP user, application, closed dunning cases). Suggested: `10` |
 | `RETENTION_DRY_RUN` | `false` | `true`: the member retention only logs counts and changes nothing. Use it for the first run |
+| `AUDIT_LOG_RETENTION_MONTHS` | `24` | Months after which entries of the persistent audit log (`audit_log` table) are deleted by the daily retention job. At least `1` |
 
 ### Rate limits
 

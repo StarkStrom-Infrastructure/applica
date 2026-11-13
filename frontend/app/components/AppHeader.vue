@@ -34,6 +34,7 @@ const navItems = computed(() =>
         { path: '/membership-applications', label: t('header.nav.applications'), badge: applicationsStore.pendingCount },
         { path: '/ldap-users', label: t('header.nav.ldap') },
         ...(dunningStore.allowed ? [{ path: '/dunning', label: t('header.nav.dunning') }] : []),
+        ...(userStore.isBoard ? [{ path: '/audit-log', label: t('header.nav.auditLog') }] : []),
         // Portal users who are members too: only with a linked record
         ...(myDataStore.data ? [{ path: MY_DATA_PATH, label: t('header.nav.myData') }] : []),
       ]

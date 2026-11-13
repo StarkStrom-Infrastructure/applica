@@ -16,7 +16,9 @@ describe('versioned declarations', () => {
   })
 
   test('the current version is not in the archive and has the current texts', () => {
-    expect(DECLARATIONS_VERSION).toBe('2026-11b')
+    expect(DECLARATIONS_VERSION).toBe('2026-11c')
+    expect(DECLARATIONS.privacy.body).toContain('löschen das Protokoll nach 24 Monaten')
+    expect(declarationSetFor('2026-11b').items.privacy?.body).not.toContain('Protokoll')
     expect(declarationSetFor(DECLARATIONS_VERSION).items).toBe(DECLARATIONS)
     expect(DECLARATIONS.statutes.body).toContain('Fassung vom 09.04.2021')
     expect(DECLARATIONS.sepa.body).toContain('wiederkehrende Zahlungen')

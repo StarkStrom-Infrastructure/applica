@@ -5,6 +5,7 @@
       "ldap": "LDAP",
       "applications": "Applications",
       "dunning": "Reminders",
+      "auditLog": "Audit log",
       "myData": "My data"
     },
     "colorMode": {
