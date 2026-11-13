@@ -12,6 +12,7 @@ type ApplicationAction = 'view' | 'pdf' | 'accept' | 'resend' | 'reject' | 'dele
 
 const { t, locale } = useI18n()
 const store = useMembershipApplicationsStore()
+const userStore = useUserStore()
 const notify = useNotification()
 const { confirm } = useConfirm()
 
@@ -259,7 +260,7 @@ function onAction(action: ApplicationAction, application: MembershipApplication)
                   <el-dropdown-item command="view" :icon="IconEye">
                     {{ t('application.portal.actions.view') }}
                   </el-dropdown-item>
-                  <el-dropdown-item command="pdf" :icon="IconFilePdf">
+                  <el-dropdown-item v-if="userStore.isBoard" command="pdf" :icon="IconFilePdf">
                     {{ t('application.portal.actions.pdf') }}
                   </el-dropdown-item>
                   <el-dropdown-item v-if="row.status === 'pending'" command="accept" :icon="IconCheck" divided>

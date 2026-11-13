@@ -306,12 +306,25 @@ export type ApplicationListItem = Omit<RawMembershipApplication, 'ibanEncrypted'
   ibanMasked: string | null
 }
 
-/** The detail view additionally has the readable bank details and signature */
+/** The detail view additionally has the readable bank details and signature (board only, see the route) */
 export type ApplicationDetail = ApplicationListItem & {
   iban: string | null
   bic: string | null
   signaturePng: string | null
   fieldIds: number[]
+}
+
+/**
+ * The detail view for a field leader: IBAN masked, BIC cut short, no
+ * signature. Only the board gets getApplicationById() as is.
+ */
+export function maskApplicationDetail(detail: ApplicationDetail): ApplicationDetail {
+  return {
+    ...detail,
+    iban: null,
+    bic: detail.bic ? `${detail.bic.slice(0, 4)}${'*'.repeat(Math.max(detail.bic.length - 4, 0))}` : null,
+    signaturePng: null,
+  }
 }
 
 function toListItem(row: RawMembershipApplication): ApplicationListItem {

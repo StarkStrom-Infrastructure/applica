@@ -1,4 +1,5 @@
-import { and, desc, eq } from 'drizzle-orm'
+import { createHash } from 'node:crypto'
+import { and, desc, eq, inArray } from 'drizzle-orm'
 import { sql } from 'drizzle-orm'
 import { HTTPException } from 'hono/http-exception'
 import { StatusCodes } from 'http-status-codes'
@@ -6,9 +7,9 @@ import { db } from '../db/index'
 import { dunningCases, members } from '../db/schema'
 import { logger } from '../common/logger'
 import { getEnv } from '../common/util'
-import type { DunningClaim, DunningNoticeOptions, DunningSkipReason } from '../models/dunning'
+import { semesterPeriod, type DunningClaim, type DunningNoticeOptions, type DunningSkipReason } from '../models/dunning'
 import { useAuditLog } from './auditLog'
-import { composeDunningEmail, generateDunningPdf, type DunningLetter } from './dunningLetter'
+import { composeDunningEmail, generateDunningPdf, letterFromSnapshot, snapshotOf, type DunningLetter } from './dunningLetter'
 import { sendMail, type MailContent } from './emailService'
 
 /** Arbitrary constant: the lock namespace for "one claim per member at a time" */
@@ -166,6 +167,74 @@ export type SendResult =
   | { memberId: number; status: 'sent'; caseId: number }
   | { memberId: number; status: 'skipped'; reason: DunningSkipReason }
 
+type DunningExecutor = Pick<typeof db, 'select'>
+
+/** Does the membership overlap every claimed semester? Partly covered claims are the board's call, per semester */
+function coversSemesters(member: Member, semesters: string[]): boolean {
+  return semesters.every((semester) => {
+    const { start, end } = semesterPeriod(semester)
+    return member.membershipStartDate <= end && (!member.membershipEndDate || member.membershipEndDate >= start)
+  })
+}
+
+/** Why a member gets no first notice for this claim, or null; the cases are read through `executor` */
+async function skipReasonFor(
+  executor: DunningExecutor,
+  member: Member | undefined,
+  claim: DunningClaim
+): Promise<DunningSkipReason | null> {
+  if (!member) return 'notFound'
+  if (member.payment === false) return 'exempt'
+  if (member.isHonoraryMember || member.membershipType === 'honorary') return 'honorary'
+  if (!coversSemesters(member, claim.semesters)) return 'notMember'
+  if (!recipientOf(member)) return 'noEmail'
+  const cases = await executor
+    .select({ semesters: dunningCases.semesters, status: dunningCases.status })
+    .from(dunningCases)
+    .where(and(eq(dunningCases.memberId, member.id), inArray(dunningCases.status, ['open', 'paid'])))
+  const overlaps = (status: 'open' | 'paid'): boolean =>
+    cases.some((row) => row.status === status && row.semesters.some((s) => claim.semesters.includes(s)))
+  if (overlaps('open')) return 'duplicate'
+  if (overlaps('paid') && !claim.overridePaid) return 'alreadyPaid'
+  return null
+}
+
+/** Identifies one selection and claim; the send must present the hash its dry run returned */
+export function claimHash(memberIds: number[], claim: DunningClaim): string {
+  return createHash('sha256')
+    .update(
+      JSON.stringify({
+        ids: [...new Set(memberIds)].sort((a, b) => a - b),
+        semesters: [...claim.semesters].sort(),
+        dueDate: claim.dueDate,
+        chargebackFeeCents: claim.chargebackFeeCents,
+        overridePaid: claim.overridePaid,
+      })
+    )
+    .digest('hex')
+}
+
+export type DryRunResult = {
+  count: number
+  total: number
+  hash: string
+  skipped: Array<{ memberId: number; reason: DunningSkipReason }>
+}
+
+/** What a send would do right now, without sending: how many mails, who is left out, and the hash to confirm with */
+export async function dryRunFirstNotices(memberIds: number[], claim: DunningClaim): Promise<DryRunResult> {
+  assertFutureDueDate(claim.dueDate)
+  const unique = [...new Set(memberIds)]
+  const rows = unique.length ? await db.select().from(members).where(inArray(members.id, unique)) : []
+  const byId = new Map(rows.map((m) => [m.id, m]))
+  const skipped: DryRunResult['skipped'] = []
+  for (const memberId of unique) {
+    const reason = await skipReasonFor(db, byId.get(memberId), claim)
+    if (reason) skipped.push({ memberId, reason })
+  }
+  return { count: unique.length - skipped.length, total: unique.length, hash: claimHash(unique, claim), skipped }
+}
+
 /**
  * Each member in a transaction of their own, with the mail sent inside it: a
  * failed mail leaves no case behind, and one failure doesn't stop the others.
@@ -174,21 +243,16 @@ export type SendResult =
  */
 async function sendFirstNoticeTo(memberId: number, claim: DunningClaim, signer: Signer): Promise<number> {
   const [member] = await db.select().from(members).where(eq(members.id, memberId))
-  if (!member) throw new Skip('notFound')
-  if (member.payment === false) throw new Skip('exempt')
-  const to = recipientOf(member)
-  if (!to) throw new Skip('noEmail')
-  const letter = firstNoticeLetter(member, claim, signer)
+  const early = await skipReasonFor(db, member, claim)
+  if (early) throw new Skip(early)
+  const to = recipientOf(member as Member) as string
+  const letter = firstNoticeLetter(member as Member, claim, signer)
 
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(${LOCK_NAMESPACE}::int, ${memberId}::int)`)
-    const open = await tx
-      .select({ semesters: dunningCases.semesters })
-      .from(dunningCases)
-      .where(and(eq(dunningCases.memberId, memberId), eq(dunningCases.status, 'open')))
-    if (open.some((row) => row.semesters.some((s) => claim.semesters.includes(s)))) {
-      throw new Skip('duplicate')
-    }
+    // Again under the lock: a concurrent send for the same member has committed by now
+    const late = await skipReasonFor(tx, member, claim)
+    if (late) throw new Skip(late)
     const [row] = await tx
       .insert(dunningCases)
       .values({
@@ -203,6 +267,7 @@ async function sendFirstNoticeTo(memberId: number, claim: DunningClaim, signer: 
         signerName: signer.name,
         signerPhone: letter.signerPhone,
         freeText: letter.freeText,
+        letterSnapshot: snapshotOf(letter),
         firstSentBy: signer.uid,
       })
       .returning({ id: dunningCases.id })
@@ -220,12 +285,18 @@ async function sendFirstNoticeTo(memberId: number, claim: DunningClaim, signer: 
 export async function sendFirstNotices(
   memberIds: number[],
   claim: DunningClaim,
-  signer: Signer
+  signer: Signer,
+  confirmHash: string
 ): Promise<SendResult[]> {
   assertFutureDueDate(claim.dueDate)
   dunningConfig()
+  if (confirmHash !== claimHash(memberIds, claim)) {
+    throw new HTTPException(StatusCodes.CONFLICT, {
+      message: 'The selection or the claim changed since the dry run; run the dry run again',
+    })
+  }
   const results: SendResult[] = []
-  for (const memberId of memberIds) {
+  for (const memberId of new Set(memberIds)) {
     try {
       const caseId = await sendFirstNoticeTo(memberId, claim, signer)
       useAuditLog().logDunningSent(caseId, memberId, 1, signer.uid)
@@ -286,6 +357,7 @@ export async function sendSecondNotice(
         signerName: signer.name,
         signerPhone: letter.signerPhone,
         freeText: letter.freeText,
+        letterSnapshot: snapshotOf(letter),
         secondSentAt: new Date(),
         secondSentBy: signer.uid,
         updatedAt: new Date(),
@@ -325,24 +397,49 @@ export async function listCases(status?: DunningCase['status']): Promise<unknown
     .orderBy(desc(dunningCases.firstSentAt))
 }
 
-export async function setStatus(id: number, status: DunningCase['status'], operatorUid: string): Promise<void> {
-  await caseOrThrow(id)
-  const closed = status !== 'open'
-  await db
-    .update(dunningCases)
-    .set({
-      status,
-      closedAt: closed ? new Date() : null,
-      closedBy: closed ? operatorUid : null,
-      updatedAt: new Date(),
-    })
-    .where(eq(dunningCases.id, id))
-  useAuditLog().logDunningStatusChanged(id, status, operatorUid)
+/** open can be closed as paid or cancelled; a closed case only goes back to open, with a reason */
+const allowedTransition = (from: DunningCase['status'], to: DunningCase['status']): boolean =>
+  from === 'open' ? to !== 'open' : to === 'open'
+
+export async function setStatus(
+  id: number,
+  status: DunningCase['status'],
+  operatorUid: string,
+  reason?: string
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [row] = await tx.select().from(dunningCases).where(eq(dunningCases.id, id)).for('update')
+    if (!row) throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Dunning case not found' })
+    if (!allowedTransition(row.status, status)) {
+      throw new HTTPException(StatusCodes.CONFLICT, { message: `A ${row.status} case cannot become ${status}` })
+    }
+    if (status === 'open' && !reason?.trim()) {
+      throw new HTTPException(StatusCodes.BAD_REQUEST, { message: 'A reason is required to reopen a case' })
+    }
+    const closed = status !== 'open'
+    await tx
+      .update(dunningCases)
+      .set({
+        status,
+        closedAt: closed ? new Date() : null,
+        closedBy: closed ? operatorUid : null,
+        updatedAt: new Date(),
+      })
+      .where(eq(dunningCases.id, id))
+  })
+  useAuditLog().logDunningStatusChanged(id, status, operatorUid, reason)
 }
 
-/** The notice as last sent, for download */
-export async function casePdf(id: number): Promise<Uint8Array<ArrayBuffer>> {
+/**
+ * The notice as last sent, from the letter stored at send time. A case from
+ * before snapshots is rebuilt from the current member row and settings, so
+ * its PDF can differ from what went out; `rebuilt` tells the caller.
+ */
+export async function casePdf(id: number): Promise<{ pdf: Uint8Array<ArrayBuffer>; rebuilt: boolean }> {
   const row = await caseOrThrow(id)
+  const stored = letterFromSnapshot(row.letterSnapshot)
+  if (stored) return { pdf: await generateDunningPdf(stored), rebuilt: false }
+  logger.warn('Dunning case without letter snapshot, PDF rebuilt from current data', { caseId: id })
   const member = await memberOrThrow(row.memberId)
   const second = row.stage === 2
   const letter = letterFor(
@@ -362,5 +459,5 @@ export async function casePdf(id: number): Promise<Uint8Array<ArrayBuffer>> {
     },
     second && row.secondSentAt ? row.secondSentAt : row.firstSentAt
   )
-  return generateDunningPdf(letter)
+  return { pdf: await generateDunningPdf(letter), rebuilt: true }
 }

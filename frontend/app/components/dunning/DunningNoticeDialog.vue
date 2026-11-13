@@ -79,6 +79,9 @@
       <el-button plain @click="visible = false">{{ t('common.actions.cancel') }}</el-button>
       <el-button :disabled="!formValid" :loading="busy" @click="loadPreview">{{ t('dunning.dialog.preview') }}</el-button>
       <el-button :disabled="!previewData" :loading="busy" @click="openPdf">{{ t('dunning.dialog.pdf') }}</el-button>
+      <p v-if="plan" class="mr-3 inline-block text-sm">
+        {{ t('dunning.dialog.confirmSend', { count: plan.count, skipped: plan.total - plan.count }) }}
+      </p>
       <el-button type="warning" :disabled="!previewData" :loading="busy" @click="send">{{ sendLabel }}</el-button>
     </template>
   </el-dialog>
@@ -92,7 +95,7 @@
  */
 import { computed, ref, watch } from 'vue'
 import type { Member } from '~/types/member'
-import type { DunningCase, DunningNoticeBody, DunningPreview } from '~/types/dunning'
+import type { DunningCase, DunningDryRun, DunningNoticeBody, DunningPreview } from '~/types/dunning'
 
 const visible = defineModel<boolean>('visible', { required: true })
 const props = withDefaults(
@@ -133,6 +136,7 @@ const signerName = access?.signerName ?? ''
 const signerPhone = ref(access?.signerPhone ?? '')
 const freeText = ref('')
 const previewData = ref<DunningPreview | null>(null)
+const plan = ref<DunningDryRun | null>(null)
 const busy = ref(false)
 
 function semesterLabel(semester: string): string {
@@ -149,7 +153,7 @@ const recipientsLabel = computed(() =>
     : t('dunning.dialog.recipients', props.members.length)
 )
 const sendLabel = computed(() =>
-  props.caseItem ? t('dunning.dialog.sendOne') : t('dunning.dialog.send', props.members.length)
+  props.caseItem || plan.value ? t('dunning.dialog.sendOne') : t('dunning.dialog.send', props.members.length)
 )
 const formValid = computed(
   () => !!dueDate.value && dueDate.value > isoDay(new Date()) && (!!props.caseItem || semesters.value.length > 0)
@@ -166,6 +170,10 @@ const body = computed<DunningNoticeBody>(() => ({
 
 watch(body, () => {
   previewData.value = null
+  plan.value = null
+})
+watch(visible, () => {
+  plan.value = null
 })
 
 const previewBody = (): DunningNoticeBody & { memberId?: number } =>
@@ -201,7 +209,15 @@ const send = (): Promise<void> =>
       await store.sendSecond(props.caseItem.id, body.value)
       notify.success(t('dunning.notify.sent', 1))
     } else {
-      const results = await store.sendFirst(props.members.map((m) => m.id), body.value)
+      const ids = props.members.map((m) => m.id)
+      // Two steps: the server counts first, the board confirms that number
+      if (!plan.value) {
+        const dry = await store.dryRun(ids, body.value)
+        if (dry.count === 0) notify.warn(t('dunning.notify.nothingToSend'))
+        else plan.value = dry
+        return
+      }
+      const results = await store.sendFirst(ids, body.value, plan.value.hash)
       const sent = results.filter((r) => r.status === 'sent').length
       if (sent > 0) notify.success(t('dunning.notify.sent', sent))
       const skipped = results.flatMap((r) => (r.status === 'skipped' ? [r] : []))
@@ -210,7 +226,7 @@ const send = (): Promise<void> =>
         const details = skipped
           .map((r) => `${byId.get(r.memberId)?.lastName ?? r.memberId}: ${t(`dunning.skip.${r.reason}`)}`)
           .join(', ')
-        notify.warning(t('dunning.notify.skipped', { details }))
+        notify.warn(t('dunning.notify.skipped', { details }))
       }
     }
     emit('done')

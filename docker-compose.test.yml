@@ -14,6 +14,7 @@ services:
       # Imprint and privacy policy are required on the public application form
       - NUXT_PUBLIC_IMPRINT_URL=https://example.org/impressum
       - NUXT_PUBLIC_PRIVACY_URL=https://example.org/datenschutz
+      - NUXT_PUBLIC_CAPTCHA_PROVIDER=${CAPTCHA_PROVIDER:-altcha}
     networks:
       - applica-test
 
@@ -73,7 +74,7 @@ services:
       - applica-test
 
   postgres:
-    image: postgres:17
+    image: postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
     container_name: applica-postgres-test
     ports:
       - "5432:5432"
@@ -82,7 +83,7 @@ services:
       POSTGRES_PASSWORD: testpass
       POSTGRES_DB: applica_test
     volumes:
-      - postgres_test_data:/var/lib/postgresql/data
+      - postgres_test_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s

@@ -39,3 +39,10 @@ export type DunningNoticeBody = {
 export type DunningSendResult =
   | { memberId: number; status: 'sent'; caseId: number }
   | { memberId: number; status: 'skipped'; reason: string }
+
+export type DunningDryRun = {
+  count: number
+  total: number
+  hash: string
+  skipped: Array<{ memberId: number; reason: string }>
+}

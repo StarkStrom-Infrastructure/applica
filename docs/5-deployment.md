@@ -59,6 +59,26 @@ docker compose up -d
 To roll back, set `IMAGE_TAG` to the previous version and run the same two
 commands. The About page of the app shows which version is running.
 
+### Upgrading from PostgreSQL 17
+
+Since 1.11.0 the compose file runs PostgreSQL 18 in a new volume
+`postgres18_data` (the 18 image keeps its data below `/var/lib/postgresql`).
+The old volume `postgres_data` is not touched, but a plain `up -d` starts with
+an empty database. Move the data once, before the update:
+
+```bash
+docker compose stop frontend backend
+docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > applica-pg17.dump
+docker compose pull && docker compose up -d postgres   # now 18, empty
+docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner' < applica-pg17.dump
+docker compose up -d
+```
+
+Check the member count in the app, then remove `postgres_data`
+(`docker volume rm <project>_postgres_data`) once you no longer need the way back.
+Rollback: set `IMAGE_TAG` to the previous version and the postgres image and
+volume back to `postgres:17` / `postgres_data`.
+
 ## Logs
 
 The backend writes JSON lines to stdout, one per request plus whatever goes

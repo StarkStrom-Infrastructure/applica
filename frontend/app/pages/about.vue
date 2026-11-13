@@ -3,6 +3,17 @@ definePageMeta({
   middleware: 'authorized',
 })
 
+/** licenses.json is generated from package metadata: only http(s) links are rendered */
+function safeUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : undefined
+  } catch {
+    return undefined
+  }
+}
+
 const { t, d } = useI18n()
 const { appVersion, appCommit } = useRuntimeConfig().public
 
@@ -164,7 +175,7 @@ const hasCustomLicense = computed(() =>
             </el-table-column>
             <el-table-column :label="t('about.columns.repository')" min-width="260">
               <template #default="{ row }">
-                <a v-if="row.repository" class="underline" :href="row.repository" target="_blank">{{ row.repository }}</a>
+                <a v-if="safeUrl(row.repository)" class="underline" :href="safeUrl(row.repository)" target="_blank" rel="noopener noreferrer">{{ row.repository }}</a>
                 <span v-else>—</span>
               </template>
             </el-table-column>
@@ -196,7 +207,7 @@ const hasCustomLicense = computed(() =>
             </el-table-column>
             <el-table-column :label="t('about.columns.repository')" min-width="260">
               <template #default="{ row }">
-                <a v-if="row.repository" class="underline" :href="row.repository" target="_blank">{{ row.repository }}</a>
+                <a v-if="safeUrl(row.repository)" class="underline" :href="safeUrl(row.repository)" target="_blank" rel="noopener noreferrer">{{ row.repository }}</a>
                 <span v-else>—</span>
               </template>
             </el-table-column>

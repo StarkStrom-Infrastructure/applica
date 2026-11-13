@@ -121,6 +121,8 @@ import { parsePaymentMethod } from '~/utils/paymentMethod'
 import { IconCheck, IconUpload } from '~/utils/icons'
 
 const { t } = useI18n()
+// Only the board imports bank details; for leaders those columns are ignored
+const canImportBank = computed(() => useUserStore().isBoard)
 
 type Props = {
   visible?: boolean
@@ -267,9 +269,9 @@ function parseCSV(text: string): void {
       applicationSignatureDate: formatDateForAPI(row.applicationSignatureDate),
       paymentMethod,
       // Paying by transfer keeps no bank details (the backend clears them too)
-      accountHolder: paymentMethod === 'transfer' ? null : row.accountHolder || null,
-      iban: paymentMethod === 'transfer' ? null : row.iban || null,
-      bic: paymentMethod === 'transfer' ? null : row.bic || null,
+      accountHolder: paymentMethod === 'transfer' || !canImportBank.value ? null : row.accountHolder || null,
+      iban: paymentMethod === 'transfer' || !canImportBank.value ? null : row.iban || null,
+      bic: paymentMethod === 'transfer' || !canImportBank.value ? null : row.bic || null,
       notes: row.notes || null,
     }
 

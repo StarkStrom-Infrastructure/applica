@@ -152,6 +152,22 @@ export async function getLdapUserByUid(client: Client, uid: string): Promise<Lda
 }
 
 /**
+ * The entryUUID of a person entry (operational attribute, stable for the
+ * life of the entry, never reused); null if no such uid exists
+ */
+export async function getLdapEntryUuid(client: Client, uid: string): Promise<string | null> {
+  const { searchEntries } = await client.search(PEOPLE_OU, {
+    scope: 'sub',
+    filter: `(uid=${escapeLdapFilter(uid)})`,
+    attributes: ['entryUUID'],
+    sizeLimit: 2,
+  })
+  const raw = searchEntries[0]?.['entryUUID']
+  const value = Array.isArray(raw) ? raw[0] : raw
+  return typeof value === 'string' && value ? value : null
+}
+
+/**
  * Update LDAP user attributes
  */
 export async function updateLdapUser(
@@ -272,7 +288,7 @@ export async function deleteLdapUser(client: Client, uid: string): Promise<void>
 
   // Delete from LDAP
   await client.del(user.dn)
-  logger.info(`User ${uid} deleted from LDAP`, { dn: user.dn })
+  logger.info(`User ${uid} deleted from LDAP`, { uid })
 
   // Clean up database records
   await deleteUserFromDatabase(user.uid)
@@ -288,7 +304,7 @@ export async function deleteLdapUserOnly(client: Client, uid: string): Promise<v
   }
 
   await client.del(user.dn)
-  logger.info(`User ${uid} deleted from LDAP`, { dn: user.dn })
+  logger.info(`User ${uid} deleted from LDAP`, { uid })
 }
 
 /**

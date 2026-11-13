@@ -25,6 +25,15 @@ app.get('/', async (c) => {
       StatusCodes.CONFLICT
     )
   }
+  if (member === 'mismatch') {
+    return c.json(
+      {
+        code: 'member_link_changed',
+        message: 'The login account behind your membership record has changed. Please contact the board.',
+      },
+      StatusCodes.CONFLICT
+    )
+  }
   if (!member) {
     return c.json(
       {

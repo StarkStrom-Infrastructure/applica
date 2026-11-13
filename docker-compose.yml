@@ -10,6 +10,7 @@ services:
       # Legally required on the public membership application form
       - NUXT_PUBLIC_IMPRINT_URL=${IMPRINT_URL}
       - NUXT_PUBLIC_PRIVACY_URL=${PRIVACY_URL}
+      - NUXT_PUBLIC_CAPTCHA_PROVIDER=${CAPTCHA_PROVIDER:-none}
       # API address for server-side rendering; empty = the public one
       - NUXT_API_BASE_URL=${NUXT_API_BASE_URL:-}
     labels:
@@ -58,6 +59,7 @@ services:
       - OIDC_REDIRECT_URI=${OIDC_REDIRECT_URI:-}
       - AUTHENTIK_URL=${AUTHENTIK_URL:-}
       - AUTHENTIK_TOKEN=${AUTHENTIK_TOKEN:-}
+      - AUTHENTIK_DELETE_USERS=${AUTHENTIK_DELETE_USERS:-}
       - OIDC_SCOPE=${OIDC_SCOPE:-}
       - OIDC_USERNAME_CLAIM=${OIDC_USERNAME_CLAIM:-}
       - OIDC_ALLOW_INSECURE=${OIDC_ALLOW_INSECURE:-false}
@@ -80,6 +82,9 @@ services:
       - SMTP_TIMEOUT_MS=${SMTP_TIMEOUT_MS:-}
       - APPLICATION_UNCONFIRMED_DAYS=${APPLICATION_UNCONFIRMED_DAYS:-14}
       - APPLICATION_REJECTED_DAYS=${APPLICATION_REJECTED_DAYS:-180}
+      - RETENTION_MEMBER_MINIMISE_MONTHS=${RETENTION_MEMBER_MINIMISE_MONTHS:-}
+      - RETENTION_MEMBER_DELETE_YEARS=${RETENTION_MEMBER_DELETE_YEARS:-}
+      - RETENTION_DRY_RUN=${RETENTION_DRY_RUN:-}
       # Behind Traefik: true, otherwise every rate limit counts all clients
       # together under the proxy's address
       - TRUST_PROXY=${TRUST_PROXY:-false}
@@ -113,7 +118,7 @@ services:
       - "traefik.docker.network=proxy"
 
   postgres:
-    image: postgres:17
+    image: postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
     container_name: postgres
     restart: unless-stopped
     environment:
@@ -121,12 +126,12 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres18_data:/var/lib/postgresql  # PostgreSQL 17 data stays in postgres_data, see docs/5-deployment.md
     networks:
       - default
 
 volumes:
-  postgres_data:
+  postgres18_data:
 
 networks:
   proxy:

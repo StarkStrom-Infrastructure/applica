@@ -56,7 +56,7 @@ mock.module('../../ldap', () => ({
       // A person lookup (ldapGuard): every uid exists below the people OU
       const person = /^\(uid=(.*)\)$/.exec(opts.filter)?.[1]
       if (person) {
-        return { searchEntries: [{ dn: `uid=${person},ou=people,dc=example,dc=org`, uid: person, mail: `${person}@example.org` }] }
+        return { searchEntries: [{ dn: `uid=${person},ou=people,dc=example,dc=org`, uid: person, mail: `${person}@example.org`, cn: `Name of ${person}`, entryUUID: `uuid-${person}` }] }
       }
       const uid = /\(memberuid=(.*)\)/i.exec(opts.filter)?.[1] ?? ''
       return { searchEntries: groupOf(dn).includes(uid) ? [{ dn }] : [] }
@@ -92,11 +92,16 @@ mock.module('../../services/ldapMatcher', () => ({
 type Row = Record<string, unknown>
 let selectRows: Row[] = []
 const lookups: unknown[] = []
+const sets: unknown[] = []
 
 function chain(): unknown {
   const query: Record<string, unknown> = {}
-  for (const method of ['from', 'limit', 'orderBy', 'set', 'returning', '$dynamic']) {
+  for (const method of ['from', 'limit', 'orderBy', 'returning', '$dynamic']) {
     query[method] = (): unknown => query
+  }
+  query['set'] = (values: unknown): unknown => {
+    sets.push(values)
+    return query
   }
   query['where'] = (condition: unknown): unknown => {
     lookups.push(condition)
@@ -190,6 +195,7 @@ beforeEach(() => {
   groups['cn=leaders,dc=example,dc=org'] = ['lead']
   selectRows = []
   lookups.length = 0
+  sets.length = 0
 })
 
 describe('the route table', () => {
@@ -223,6 +229,15 @@ describe('the route table', () => {
   })
 })
 
+describe('/api/dunning/access', () => {
+  test('the signer is the LDAP cn, not the name claim of the token', async () => {
+    groups['cn=board,dc=example,dc=org'] = ['vera']
+    const res = await call('GET', '/api/dunning/access', await signToken({ sub: 'vera', name: 'Forged Name', exp: exp() }, SECRET))
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ allowed: true, signerName: 'Name of vera' })
+  })
+})
+
 describe('/api/me', () => {
   const record = {
     id: 5,
@@ -235,6 +250,7 @@ describe('/api/me', () => {
     membershipType: 'regular',
     membershipStartDate: '2024-01-01',
     ldapUid: 'alice',
+    ldapEntryUuid: 'uuid-alice',
     notes: 'internal note',
     messaged: true,
     studentId: '123',
@@ -289,8 +305,22 @@ describe('/api/me', () => {
     expect((await call('GET', '/api/me', await memberToken('mallory'))).status).toBe(403)
   })
 
+  test('a uid now held by another LDAP entry is not the member', async () => {
+    selectRows = [{ ...record, ldapEntryUuid: 'uuid-of-the-former-owner' }]
+    const res = await call('GET', '/api/me', await memberToken('alice'))
+    expect(res.status).toBe(409)
+    expect(((await res.json()) as Record<string, unknown>)['code']).toBe('member_link_changed')
+    expect(sets).toEqual([])
+  })
+
+  test('a link from before the entryUUID column is stamped on the first lookup', async () => {
+    selectRows = [{ ...record, ldapEntryUuid: null }]
+    expect((await call('GET', '/api/me', await memberToken('alice'))).status).toBe(200)
+    expect(sets).toEqual([{ ldapEntryUuid: 'uuid-alice' }])
+  })
+
   test('a field leader may read their own record', async () => {
-    selectRows = [{ ...record, ldapUid: 'lead' }]
+    selectRows = [{ ...record, ldapUid: 'lead', ldapEntryUuid: 'uuid-lead' }]
     expect((await call('GET', '/api/me', await portalToken('lead'))).status).toBe(200)
   })
 

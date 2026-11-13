@@ -28,18 +28,23 @@
       "previewFirstOnly": "The preview shows the first selected member.",
       "preview": "Preview",
       "pdf": "View PDF",
+      "confirmSend": "{count} reminder(s) will be sent, {skipped} member(s) are left out. Send now?",
       "sendOne": "Send now",
       "send": "Send nothing | Send to 1 member | Send to {count} members"
     },
     "notify": {
       "sent": "No reminder sent | 1 reminder sent | {count} reminders sent",
       "skipped": "Not sent: {details}",
+      "nothingToSend": "Nothing to send: every selected member is left out",
       "failed": "Action failed"
     },
     "skip": {
       "notFound": "member not found",
       "noEmail": "no email address",
       "exempt": "exempt from the fee",
+      "honorary": "honorary member",
+      "notMember": "not a member in this semester",
+      "alreadyPaid": "already paid for this semester",
       "duplicate": "already has an open reminder for this semester",
       "sendFailed": "sending failed"
     },

@@ -1,0 +1,6 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["scripts/*.mjs", "app/**/__tests__/*.test.ts", "__tests__/*.test.ts"],
+  "ignoreDependencies": ["vue-tsc"],
+  "project": ["app/**/*.{ts,vue}", "server/**/*.ts"]
+}

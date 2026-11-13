@@ -153,7 +153,7 @@
           </el-button>
         </div>
         <div class="hidden md:flex gap-2">
-          <el-button type="warning" :icon="IconDownload" @click="openSepaExport">
+          <el-button v-if="userStore.isBoard" type="warning" :icon="IconDownload" @click="openSepaExport">
             {{ t('members.page.actions.sepaExport') }}
           </el-button>
           <el-dropdown trigger="click" @command="(cmd: 'plain' | 'bank') => exportMembersCsv(cmd === 'bank')">
@@ -163,7 +163,7 @@
             <template #dropdown>
               <el-dropdown-menu>
                 <el-dropdown-item command="plain">{{ t('members.page.actions.exportPlain') }}</el-dropdown-item>
-                <el-dropdown-item command="bank" :icon="IconExclamationTriangle" divided>
+                <el-dropdown-item v-if="userStore.isBoard" command="bank" :icon="IconExclamationTriangle" divided>
                   {{ t('members.page.actions.exportWithBankDetails') }}
                 </el-dropdown-item>
               </el-dropdown-menu>
@@ -343,6 +343,7 @@ const FETCH_ALL_MEMBERS_LIMIT = 5000
 
 const { t, locale } = useI18n()
 const store = useMembersStore()
+const userStore = useUserStore()
 const notify = useNotification()
 const { confirm } = useConfirm()
 const logger = useLogger('MembersPage')
@@ -747,6 +748,13 @@ const saveMember = async (data: MemberCreate | MemberUpdate): Promise<void> => {
   }
 }
 
+/** Row numbers and reasons from the server, never the rows themselves */
+const importRowErrorsText = (errors: Array<{ row: number; message: string }>): string =>
+  t('members.page.notify.importRowErrors', {
+    count: errors.length,
+    rows: errors.slice(0, 5).map((e) => `${e.row}: ${e.message}`).join('; '),
+  })
+
 const handleImport = async (members: MemberCreate[]): Promise<void> => {
   try {
     logger.info(`Importing ${members.length} members...`)
@@ -775,6 +783,7 @@ const handleImport = async (members: MemberCreate[]): Promise<void> => {
     }
 
     notify.success(successDetail, { title: t('members.page.notify.importCompleteTitle'), life: 5000 })
+    if (response.errors?.length) notify.warn(importRowErrorsText(response.errors), { life: 15000 })
     importDialogVisible.value = false
     await refreshMembers()
     await store.fetchStats()
@@ -787,7 +796,8 @@ const handleImport = async (members: MemberCreate[]): Promise<void> => {
     }
   } catch (err: any) {
     logger.error('Import failed', err)
-    notify.error(err?.message || t('members.page.notify.importFailed'))
+    const rowErrors = err?.data?.errors
+    notify.error(Array.isArray(rowErrors) && rowErrors.length ? importRowErrorsText(rowErrors) : err?.message || t('members.page.notify.importFailed'))
   }
 }
 

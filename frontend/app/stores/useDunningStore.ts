@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import type {
   DunningAccess,
   DunningCase,
+  DunningDryRun,
   DunningNoticeBody,
   DunningPreview,
   DunningSendResult,
@@ -69,10 +70,22 @@ export const useDunningStore = defineStore('dunning', () => {
     })
   }
 
-  async function sendFirst(memberIds: number[], body: DunningNoticeBody): Promise<DunningSendResult[]> {
-    const { results } = await useNuxtApp().$api<{ results: DunningSendResult[] }>('/dunning/send', {
+  /** What a send would do now; its hash must come back with the send */
+  async function dryRun(memberIds: number[], body: DunningNoticeBody): Promise<DunningDryRun> {
+    return await useNuxtApp().$api<DunningDryRun>('/dunning/send/dry-run', {
       method: 'POST',
       body: { memberIds, ...body },
+    })
+  }
+
+  async function sendFirst(
+    memberIds: number[],
+    body: DunningNoticeBody,
+    confirmHash: string
+  ): Promise<DunningSendResult[]> {
+    const { results } = await useNuxtApp().$api<{ results: DunningSendResult[] }>('/dunning/send', {
+      method: 'POST',
+      body: { memberIds, confirmHash, ...body },
     })
     return results
   }
@@ -101,6 +114,7 @@ export const useDunningStore = defineStore('dunning', () => {
     fetchOpenCases,
     preview,
     previewPdf,
+    dryRun,
     sendFirst,
     sendSecond,
     setStatus,

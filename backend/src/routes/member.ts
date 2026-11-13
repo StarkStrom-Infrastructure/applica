@@ -1,13 +1,14 @@
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { StatusCodes } from 'http-status-codes'
-import { requireFieldLeader, getOperatorUid, isBoardMember } from '../middleware/auth'
+import { requireFieldLeader, requireBoard, getOperatorUid, isBoardMember } from '../middleware/auth'
 import { assertLdapTargetAllowed, isLdapTargetAllowed } from '../services/ldapGuard'
 import { useAuditLog } from '../services/auditLog'
 import * as memberService from '../services/memberService'
 import * as pdfService from '../services/pdfService'
 import * as ldapUserService from '../services/ldapUserService'
 import { proposeLdapLinks, bulkLinkMembers } from '../services/ldapMatcher'
+import { autoLinkTarget } from '../services/ldapMatchScore'
 import {
   InsertMember,
   InsertMemberImport,
@@ -19,6 +20,7 @@ import { LdapUserFilterSchema } from '../models/ldapUser'
 import { getLdapClient, safeUnbind } from '../ldap'
 import { z } from 'zod'
 import { isUniqueViolation } from '../db/errors'
+import { HTTPException } from 'hono/http-exception'
 import { logger } from '../common/logger'
 import { validationErrorResponse, validationIssues } from '../common/validation'
 
@@ -42,6 +44,37 @@ async function guardLdapUid(uid: string, operatorUid: string, boardOnly = false)
 // Protect all routes - requires authentication and current field-leader
 // group membership (re-checked per request, matching /ldap/users/*)
 app.use('/*', requireFieldLeader())
+
+const BANK_FIELDS = ['iban', 'bic', 'accountHolder'] as const
+
+/**
+ * Bank details are changed by the board only. A leader may send the form back
+ * with bank fields left out, empty or (accountHolder, bic) unchanged.
+ */
+function bankFieldsTouched(data: Record<string, unknown>, current?: Record<string, unknown> | null): boolean {
+  return BANK_FIELDS.some((key) => {
+    const value = data[key]
+    if (value === undefined || value === null || value === '') return false
+    return !current || current[key] !== value
+  })
+}
+
+async function assertBankAccess(data: Record<string, unknown>, operatorUid: string, current?: Record<string, unknown> | null): Promise<void> {
+  if (bankFieldsTouched(data, current) && !(await isBoardMember(operatorUid))) {
+    throw new HTTPException(StatusCodes.FORBIDDEN, { message: 'Only the board can set or change bank details' })
+  }
+}
+
+/** Field leaders see the account holder masked like the IBAN (the board sees it as is) */
+async function forOperator<T extends { accountHolder?: string | null } | Array<{ accountHolder?: string | null }>>(
+  operatorUid: string,
+  data: T
+): Promise<T> {
+  if (await isBoardMember(operatorUid)) return data
+  const mask = <M extends { accountHolder?: string | null }>(m: M): M =>
+    m.accountHolder ? { ...m, accountHolder: maskValue(m.accountHolder) as string } : m
+  return (Array.isArray(data) ? data.map(mask) : mask(data)) as T
+}
 
 function maskValue(value: unknown): unknown {
   if (typeof value !== 'string') {
@@ -135,20 +168,20 @@ function memberValidationHook(action: 'create' | 'update') {
 app.get('/members', zValidator('query', MemberFilter), async (c) => {
   const filter = c.req.valid('query')
   const members = await memberService.getMembers(filter)
-  return c.json(members, StatusCodes.OK)
+  return c.json(await forOperator(getOperatorUid(c), members), StatusCodes.OK)
 })
 
 /**
  * GET /members/bank-details - readable bank details of all members.
  *
  * The only way to the decrypted IBANs (SEPA export, CSV export including
- * bank details), so every call is written to the audit log.
+ * bank details): board only, and every call is written to the audit log.
  */
-app.get('/members/bank-details', async (c) => {
+app.get('/members/bank-details', requireBoard(), async (c) => {
   const details = await memberService.getBankDetails()
 
   const { logBankDetailsExported } = useAuditLog()
-  logBankDetailsExported(details.length, getOperatorUid(c))
+  logBankDetailsExported(details.map((d) => d.id), getOperatorUid(c))
 
   return c.json(details, StatusCodes.OK)
 })
@@ -219,7 +252,7 @@ app.get('/members/:id', zValidator('param', z.object({ id: z.coerce.number() }))
     return c.json({ message: 'Member not found' }, StatusCodes.NOT_FOUND)
   }
 
-  return c.json(member, StatusCodes.OK)
+  return c.json(await forOperator(getOperatorUid(c), member), StatusCodes.OK)
 })
 
 /**
@@ -233,7 +266,7 @@ app.get('/members/by-ldap/:uid', zValidator('param', z.object({ uid: z.string().
     return c.json({ message: 'Member not found' }, StatusCodes.NOT_FOUND)
   }
 
-  return c.json(member, StatusCodes.OK)
+  return c.json(await forOperator(getOperatorUid(c), member), StatusCodes.OK)
 })
 
 /**
@@ -241,13 +274,14 @@ app.get('/members/by-ldap/:uid', zValidator('param', z.object({ uid: z.string().
  */
 app.post('/members', zValidator('json', InsertMember, memberValidationHook('create')), async (c) => {
   const data = c.req.valid('json')
+  await assertBankAccess(data, getOperatorUid(c))
   if (data.ldapUid) await guardLdapUid(data.ldapUid, getOperatorUid(c))
   const member = await memberService.createMember(data, getRequestLocale(c))
   
   // Log member creation for audit trail
   const { logMemberCreated, logLdapUserCreated, logMemberLdapLinked } = useAuditLog()
   const operatorUid = getOperatorUid(c)
-  logMemberCreated(member.id, member.membershipNumber || '', member.firstName || '', member.lastName || '', operatorUid)
+  logMemberCreated(member.id, member.membershipNumber || '', operatorUid)
   
   // Log automatic LDAP user creation and linking if it happened
   if (member.ldapUid) {
@@ -264,19 +298,29 @@ app.post('/members', zValidator('json', InsertMember, memberValidationHook('crea
 app.post(
   '/members/import',
   zValidator('json', z.object({ 
-    members: z.array(InsertMemberImport),
+    members: z.array(InsertMemberImport).max(memberService.MAX_IMPORT_ROWS),
     autoLinkLdap: z.boolean().optional().default(true)
   })),
   async (c) => {
     const { members, autoLinkLdap } = c.req.valid('json')
-    const results = await memberService.bulkCreateMembersFromImport(members as any)
+    for (const row of members) await assertBankAccess(row, getOperatorUid(c))
+    let imported
+    try {
+      imported = await memberService.bulkCreateMembersFromImport(members as any)
+    } catch (err) {
+      if (err instanceof memberService.ImportRowsRejected) {
+        return c.json({ message: err.message, errors: err.errors }, StatusCodes.BAD_REQUEST)
+      }
+      throw err
+    }
+    const results = imported.created
     
     // Log member imports for audit trail
     const { logMemberCreated, logMemberLdapLinked } = useAuditLog()
     const operatorUid = getOperatorUid(c)
     
     results.forEach((member) => {
-      logMemberCreated(member.id, member.membershipNumber || '', member.firstName || '', member.lastName || '', operatorUid)
+      logMemberCreated(member.id, member.membershipNumber || '', operatorUid)
     })
 
     // Attempt automatic LDAP linking if enabled
@@ -294,10 +338,14 @@ app.post(
         if (membersWithoutLdap.length > 0) {
           const proposals = await proposeLdapLinks(client, membersWithoutLdap)
           
-          // Auto-link only high-confidence matches (score >= 80)
-          const candidates = proposals
-            .filter(p => !p.isUnmatched && p.matchScore >= 80 && p.proposedUser)
-            .map(p => ({ memberId: p.memberId, ldapUid: p.proposedUser!.uid }))
+          // Unattended: only the exact mail address of a still unlinked account
+          // links; name-only matches stay proposals for the board
+          const linkedUids = await memberService.getLinkedLdapUids()
+          const candidates = proposals.flatMap((p) => {
+            const member = membersWithoutLdap.find((m) => m.id === p.memberId)
+            const target = member ? autoLinkTarget(member, p, linkedUids) : null
+            return target ? [{ memberId: p.memberId, ldapUid: target.uid }] : []
+          })
           // Never auto-link leader/board accounts for a non-board operator
           const highConfidenceLinks = []
           for (const link of candidates) {
@@ -320,7 +368,7 @@ app.post(
             })
           }
           
-          unmatchedCount = proposals.filter(p => p.isUnmatched || p.matchScore < 80).length
+          unmatchedCount = membersWithoutLdap.length - linkedCount
         }
       } catch (err) {
         logger.warn('Automatic LDAP linking after import failed', { err: String(err) })
@@ -331,7 +379,8 @@ app.post(
     }
     
     return c.json({ 
-      imported: results.length, 
+      imported: results.length,
+      errors: imported.errors,
       linkedToLdap: linkedCount,
       unmatchedMembers: unmatchedCount,
       members: results 
@@ -354,12 +403,19 @@ app.put(
     // A new ldapUid, or a mail sync into the account the member is linked to,
     // must not reach a leader/board account
     const before = await memberService.getMemberById(id)
+    await assertBankAccess(data, operatorUid, before)
     if (data.ldapUid && data.ldapUid !== before?.ldapUid) await guardLdapUid(data.ldapUid, operatorUid)
     // Only the board writes the LDAP mail (authentik recovery address); others
     // change the member record only
     const touchesLdapMail = !!before?.ldapUid && ('emailPrivate' in data || 'emailUniversity' in data)
     const syncLdapMail = await isBoardMember(operatorUid)
-    if (touchesLdapMail && syncLdapMail) await guardLdapUid(before.ldapUid as string, operatorUid)
+    // Names and phone are synced into the linked account too: same guard, so
+    // a leader cannot rewrite a leader or board account through its member
+    const touchesLdapIdentity =
+      !!before?.ldapUid && ['firstName', 'lastName', 'phoneMobile', 'phoneLandline'].some((key) => key in data)
+    if (before?.ldapUid && (touchesLdapIdentity || (touchesLdapMail && syncLdapMail))) {
+      await guardLdapUid(before.ldapUid, operatorUid)
+    }
 
     let member
     try {
@@ -373,11 +429,14 @@ app.put(
     
     // Log member update for audit trail
     const { logMemberUpdated, logLdapUserUpdated } = useAuditLog()
-    if (touchesLdapMail && syncLdapMail) logLdapUserUpdated(before.ldapUid as string, ['mail'], operatorUid)
+    if (before?.ldapUid && (touchesLdapIdentity || (touchesLdapMail && syncLdapMail))) {
+      logLdapUserUpdated(before.ldapUid, [...(touchesLdapMail && syncLdapMail ? ['mail'] : []), ...(touchesLdapIdentity ? ['name/phone'] : [])], operatorUid)
+    }
     const changedFields = Object.keys(data)
     logMemberUpdated(id, member.membershipNumber || '', changedFields, operatorUid)
     
-    return c.json(touchesLdapMail && !syncLdapMail ? { ...member, ldapMailSynced: false } : member, StatusCodes.OK)
+    const shown = await forOperator(operatorUid, member)
+    return c.json(touchesLdapMail && !syncLdapMail ? { ...shown, ldapMailSynced: false } : shown, StatusCodes.OK)
   }
 )
 
@@ -398,7 +457,7 @@ app.post(
     const { logMemberUpdated } = useAuditLog()
     logMemberUpdated(member.id, member.membershipNumber || '', ['membershipEndDate', 'terminatedBy'], getOperatorUid(c))
 
-    return c.json(member, StatusCodes.OK)
+    return c.json(await forOperator(getOperatorUid(c), member), StatusCodes.OK)
   }
 )
 
@@ -458,11 +517,13 @@ app.post('/members/bulk-delete', zValidator('json', BulkMemberIds), async (c) =>
       await memberService.deleteMember(id)
       deleted++
       if (member) {
-        logMemberDeleted(id, member.membershipNumber || '', member.firstName, member.lastName, operatorUid)
+        logMemberDeleted(id, member.membershipNumber || '', operatorUid)
         if (member.ldapUid) logLdapUserDeleted(member.ldapUid, operatorUid)
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err)
+      // Only deliberate refusals (HTTPException) carry text meant for the client
+      const message = err instanceof HTTPException ? err.message : 'Delete failed'
+      if (!(err instanceof HTTPException)) logger.error('Bulk member delete failed', { id, err })
       failed.push({ id, error: message })
     }
   }
@@ -505,7 +566,7 @@ app.delete('/members/:id', zValidator('param', DeleteMember), async (c) => {
   // Log member deletion for audit trail
   if (member) {
     const { logMemberDeleted, logLdapUserDeleted } = useAuditLog()
-    logMemberDeleted(id, member.membershipNumber || '', member.firstName, member.lastName, operatorUid)
+    logMemberDeleted(id, member.membershipNumber || '', operatorUid)
     if (member.ldapUid) logLdapUserDeleted(member.ldapUid, operatorUid)
   }
   
@@ -544,7 +605,7 @@ app.post(
     const { logMemberLdapLinked } = useAuditLog()
     logMemberLdapLinked(id, ldapUid, operatorUid)
     
-    return c.json(member, StatusCodes.OK)
+    return c.json(await forOperator(getOperatorUid(c), member), StatusCodes.OK)
   }
 )
 
@@ -568,7 +629,7 @@ app.post(
       logMemberLdapUnlinked(id, memberBefore.ldapUid, operatorUid)
     }
     
-    return c.json(member, StatusCodes.OK)
+    return c.json(await forOperator(getOperatorUid(c), member), StatusCodes.OK)
   }
 )
 
@@ -602,7 +663,7 @@ app.post(
         operatorUid,
       })
 
-      return c.json({ message }, StatusCodes.INTERNAL_SERVER_ERROR)
+      return c.json({ message: 'Failed to create LDAP user' }, StatusCodes.INTERNAL_SERVER_ERROR)
     }
   }
 )

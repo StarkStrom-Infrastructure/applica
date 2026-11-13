@@ -199,11 +199,34 @@ bilingual; it is rendered in the language of the board member who accepted.
   optional; the emergency contact and the university mail address are
   required, because the club needs both.
 - **Retention:** unconfirmed applications are deleted after 14 days,
-  rejected ones after 180 days (`APPLICATION_UNCONFIRMED_DAYS` /
+  rejected ones 180 days after the decision (submission if there is none) (`APPLICATION_UNCONFIRMED_DAYS` /
   `APPLICATION_REJECTED_DAYS`). A job in the backend runs at startup and
   then daily.
 - Accepted applications keep the signature and the consents as evidence of
-  the mandate; they are deleted with the member.
+  the mandate; they are deleted together with the member (same transaction),
+  and stripped of bank details, address and signature when the member is
+  minimised (see Data protection below). Accepted applications whose member
+  is already gone are removed by the retention job as well.
+
+## Data protection
+
+- **Readable bank data is for the board.** Field leaders see the masked IBAN
+  and a shortened BIC; the readable IBAN, BIC and signature (application
+  detail and PDF, SEPA/CSV export with bank details) need the board group,
+  and every read is written to the audit log (application id, or the member
+  ids of an export). IBAN, BIC and account holder can only be set or changed
+  by the board (create, import and edit; 403 otherwise).
+- **Former members** (`RETENTION_MEMBER_MINIMISE_MONTHS`, suggested 14):
+  the personal data is cleared, the membership record stays (id, number,
+  names, membership dates, fee flags, dunning cases). Both email addresses
+  go too: a dunning case keeps its own recipient address, and a member with
+  an open case is never minimised. After `RETENTION_MEMBER_DELETE_YEARS`
+  (suggested 10) the member is deleted. Both are off unless set; start with
+  `RETENTION_DRY_RUN=true`, which only logs counts.
+- **Deleting a member** removes its accepted application and closed dunning
+  cases, the LDAP user and (opt-in `AUTHENTIK_DELETE_USERS`) the Authentik
+  user. It is refused with 409 while a dunning case is open; the foreign key
+  from `dunning_cases` is `RESTRICT` as the safety net behind that check.
 
 ## The declarations
 

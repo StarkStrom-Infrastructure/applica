@@ -70,6 +70,7 @@
           "direct_debit": "SEPA direct debit",
           "transfer": "Bank transfer (no bank details)"
         },
+        "boardOnly": "Bank details can only be entered and changed by the board.",
         "transferHint": "No bank details are stored; the member is not part of the SEPA export.",
         "transferRemovesStored": "The stored bank details ({iban}) are deleted when you save."
       },
@@ -329,6 +330,7 @@
         "importCompleteTitle": "Import Complete",
         "emptyResponse": "Empty response from server",
         "noMembersImported": "No members were imported",
+        "importRowErrors": "{count} row(s) not imported: {rows}",
         "importFailed": "Failed to import members",
         "openBulkLinkHint": "Open \"Auto-Link to LDAP\" to link remaining members",
         "ldapLinkingTitle": "LDAP Linking",

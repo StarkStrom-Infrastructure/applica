@@ -1,6 +1,7 @@
 import { relations, sql } from 'drizzle-orm'
 import {
   boolean,
+  jsonb,
   integer,
   pgEnum,
   pgTable,
@@ -111,6 +112,8 @@ export const members = pgTable('members', {
 
   // Verknüpfungen
   ldapUid: varchar('ldap_uid', { length: 255 }), // Optional: LDAP User
+  // entryUUID of that LDAP entry at link time: a reused uid must not inherit the link
+  ldapEntryUuid: varchar('ldap_entry_uuid', { length: 64 }),
   
   // Zahlung
   payment: boolean('payment').default(true), // Optional payment flag (e.g., honorary member opt-out for SEPA)
@@ -118,6 +121,8 @@ export const members = pgTable('members', {
   
   // Metadaten
   notes: varchar('notes', { length: 2000 }),
+  // Set by the retention job once the personal data of a former member was cleared
+  minimisedAt: timestamp('minimised_at'),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 }, (t) => ({
@@ -133,7 +138,8 @@ export const dunningCases = pgTable('dunning_cases', {
   id: serial('id').primaryKey(),
   memberId: integer('member_id')
     .notNull()
-    .references(() => members.id, { onDelete: 'cascade' }),
+    // restrict: a member with an open claim is never deleted by accident (see deleteMember)
+    .references(() => members.id, { onDelete: 'restrict' }),
   semesters: text('semesters').array().notNull(),
   semesterFeeCents: integer('semester_fee_cents').notNull(),
   chargebackFeeCents: integer('chargeback_fee_cents').notNull().default(0),
@@ -149,6 +155,8 @@ export const dunningCases = pgTable('dunning_cases', {
   firstSentAt: timestamp('first_sent_at').notNull().defaultNow(),
   firstSentBy: varchar('first_sent_by', { length: 255 }).notNull(),
   firstDueDate: date('first_due_date').notNull(),
+  // Every input of the notice sent last (address, bank details, amounts), so its PDF stays as sent; null on cases from before
+  letterSnapshot: jsonb('letter_snapshot'),
   secondSentAt: timestamp('second_sent_at'),
   secondSentBy: varchar('second_sent_by', { length: 255 }),
   closedAt: timestamp('closed_at'),

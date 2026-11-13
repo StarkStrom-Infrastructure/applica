@@ -1,8 +1,9 @@
 import { db } from '../db/index'
 import { membershipApplications } from '../db/schema'
-import { and, eq, lt } from 'drizzle-orm'
+import { and, eq, isNull, lt, or } from 'drizzle-orm'
 import { logger } from '../common/logger'
 import { deleteExpiredChallenges } from '../common/captchaReplay'
+import { runMemberRetention } from './memberRetention'
 
 /**
  * Retention of membership applications (see docs/6-membership-application.md).
@@ -25,7 +26,16 @@ async function deleteOlderThan(
   const cutoff = new Date(Date.now() - maxAgeDays * DAY_MS)
   const deleted = await db
     .delete(membershipApplications)
-    .where(and(eq(membershipApplications.status, status), lt(membershipApplications.createdAt, cutoff)))
+    .where(
+      and(
+        eq(membershipApplications.status, status),
+        // The clock of a rejection starts with the decision, not the submission
+        or(
+          lt(membershipApplications.reviewedAt, cutoff),
+          and(isNull(membershipApplications.reviewedAt), lt(membershipApplications.createdAt, cutoff))
+        )
+      )
+    )
     .returning({ id: membershipApplications.id })
 
   if (deleted.length > 0) {
@@ -45,6 +55,8 @@ export async function runRetention(): Promise<{ unconfirmed: number; rejected: n
   const rejected = await deleteOlderThan('rejected', REJECTED_MAX_AGE_DAYS)
   // Used captcha challenges only matter until they expire
   await deleteExpiredChallenges()
+  // Former members, off unless configured (services/memberRetention.ts)
+  await runMemberRetention().catch((err) => logger.error('Member retention failed', { err: String(err) }))
   return { unconfirmed, rejected }
 }
 

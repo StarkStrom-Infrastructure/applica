@@ -85,7 +85,11 @@ export async function bulkLinkMembers(
       try {
         result = await db
           .update(members)
-          .set({ ldapUid, updatedAt: new Date() })
+          .set({
+            ldapUid,
+            ldapEntryUuid: client ? await ldapUserService.getLdapEntryUuid(client, ldapUid).catch(() => null) : null,
+            updatedAt: new Date(),
+          })
           .where(and(eq(members.id, memberId), isNull(members.ldapUid)))
           .returning()
       } catch (err) {

@@ -9,6 +9,7 @@ import * as ldapUserService from '../services/ldapUserService'
 import * as dunningService from '../services/dunningService'
 import { composeDunningEmail, generateDunningPdf, type DunningLetter } from '../services/dunningLetter'
 import {
+  DunningDryRun,
   DunningFilter,
   DunningPreview,
   DunningSecondNotice,
@@ -20,23 +21,28 @@ export const app = new Hono()
 
 const IdParam = zValidator('param', z.object({ id: z.coerce.number().int().positive() }))
 
-function signerOf(c: Context): dunningService.Signer {
-  const uid = getOperatorUid(c)
-  const payload = c.get('jwtPayload') as { name?: string } | undefined
-  return { uid, name: payload?.name || uid }
-}
-
-async function ldapMobile(uid: string): Promise<string> {
+/**
+ * The operator as the letters name them: the LDAP cn, read here, never the
+ * name claim of the token (the signature of a legal notice is not client input).
+ * Without a readable entry the uid stands in.
+ */
+async function ldapSigner(uid: string): Promise<{ name: string; mobile: string }> {
   let client
   try {
     client = await getLdapClient()
-    return (await ldapUserService.getLdapUserByUid(client, uid))?.mobile || ''
+    const user = await ldapUserService.getLdapUserByUid(client, uid)
+    return { name: user?.cn?.trim() || uid, mobile: user?.mobile || '' }
   } catch (err) {
-    logger.warn('Could not read the signer phone from LDAP', { err: String(err) })
-    return ''
+    logger.warn('Could not read the signer from LDAP', { err: String(err) })
+    return { name: uid, mobile: '' }
   } finally {
     await safeUnbind(client)
   }
+}
+
+async function signerOf(c: Context): Promise<dunningService.Signer> {
+  const uid = getOperatorUid(c)
+  return { uid, name: (await ldapSigner(uid)).name }
 }
 
 /**
@@ -52,11 +58,11 @@ app.get('/dunning/access', requireAuth(), async (c) => {
     return false
   })
   if (!allowed) return c.json({ allowed: false })
-  const { name } = signerOf(c)
+  const { name, mobile } = await ldapSigner(uid)
   return c.json({
     allowed: true,
     signerName: name,
-    signerPhone: await ldapMobile(uid),
+    signerPhone: mobile,
     semesterFeeCents: dunningService.semesterFeeFromEnv(),
   })
 })
@@ -84,24 +90,29 @@ app.get('/dunning', zValidator('query', DunningFilter), async (c) =>
 
 app.post('/dunning/preview', zValidator('json', DunningPreview), async (c) => {
   const { memberId, ...claim } = c.req.valid('json')
-  return c.json(previewBody(await dunningService.previewFirstNotice(memberId, claim, signerOf(c))))
+  return c.json(previewBody(await dunningService.previewFirstNotice(memberId, claim, await signerOf(c))))
 })
 
 app.post('/dunning/preview/pdf', zValidator('json', DunningPreview), async (c) => {
   const { memberId, ...claim } = c.req.valid('json')
-  const { letter } = await dunningService.previewFirstNotice(memberId, claim, signerOf(c))
+  const { letter } = await dunningService.previewFirstNotice(memberId, claim, await signerOf(c))
   return pdfResponse(c, await generateDunningPdf(letter), 'mahnung-vorschau.pdf')
 })
 
-app.post('/dunning/send', zValidator('json', DunningSend), async (c) => {
+app.post('/dunning/send/dry-run', zValidator('json', DunningDryRun), async (c) => {
   const { memberIds, ...claim } = c.req.valid('json')
-  return c.json({ results: await dunningService.sendFirstNotices(memberIds, claim, signerOf(c)) })
+  return c.json(await dunningService.dryRunFirstNotices(memberIds, claim))
+})
+
+app.post('/dunning/send', zValidator('json', DunningSend), async (c) => {
+  const { memberIds, confirmHash, ...claim } = c.req.valid('json')
+  return c.json({ results: await dunningService.sendFirstNotices(memberIds, claim, await signerOf(c), confirmHash) })
 })
 
 app.post('/dunning/:id/second/preview', IdParam, zValidator('json', DunningSecondNotice), async (c) =>
   c.json(
     previewBody(
-      await dunningService.previewSecondNotice(c.req.valid('param').id, c.req.valid('json'), signerOf(c))
+      await dunningService.previewSecondNotice(c.req.valid('param').id, c.req.valid('json'), await signerOf(c))
     )
   )
 )
@@ -110,22 +121,27 @@ app.post('/dunning/:id/second/preview/pdf', IdParam, zValidator('json', DunningS
   const { letter } = await dunningService.previewSecondNotice(
     c.req.valid('param').id,
     c.req.valid('json'),
-    signerOf(c)
+    await signerOf(c)
   )
   return pdfResponse(c, await generateDunningPdf(letter), 'mahnung-vorschau.pdf')
 })
 
 app.post('/dunning/:id/second', IdParam, zValidator('json', DunningSecondNotice), async (c) => {
-  await dunningService.sendSecondNotice(c.req.valid('param').id, c.req.valid('json'), signerOf(c))
+  await dunningService.sendSecondNotice(c.req.valid('param').id, c.req.valid('json'), await signerOf(c))
   return c.json({ ok: true })
 })
 
 app.patch('/dunning/:id', IdParam, zValidator('json', DunningStatusUpdate), async (c) => {
-  await dunningService.setStatus(c.req.valid('param').id, c.req.valid('json').status, getOperatorUid(c))
+  const { status, reason } = c.req.valid('json')
+  await dunningService.setStatus(c.req.valid('param').id, status, getOperatorUid(c), reason)
   return c.json({ ok: true })
 })
 
 app.get('/dunning/:id/pdf', IdParam, async (c) => {
   const { id } = c.req.valid('param')
-  return pdfResponse(c, await dunningService.casePdf(id), `mahnung-${id}.pdf`)
+  const { pdf, rebuilt } = await dunningService.casePdf(id)
+  const response = pdfResponse(c, pdf, `mahnung-${id}.pdf`)
+  // A case from before snapshots: the PDF is rebuilt from current data and may differ from what was sent
+  if (rebuilt) response.headers.set('X-Letter-Rebuilt', 'true')
+  return response
 })

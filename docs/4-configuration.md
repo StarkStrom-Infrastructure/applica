@@ -49,6 +49,9 @@ file has to pass them as well.
 | `DUNNING_SEMESTER_FEE_CENTS` | `1500` | Membership fee per semester in cents |
 | `APPLICATION_UNCONFIRMED_DAYS` | `14` | After how many days an application whose email was never confirmed is deleted |
 | `APPLICATION_REJECTED_DAYS` | `180` | After how many days a rejected application is deleted |
+| `RETENTION_MEMBER_MINIMISE_MONTHS` | off | Months after the end of the membership after which the personal data of a former member is cleared (bank details, address, phones, birth date, emergency contact, student id, study data, notes, both email addresses; the accepted application is stripped the same way). Suggested: `14`. Members with an open dunning case are skipped |
+| `RETENTION_MEMBER_DELETE_YEARS` | off | Years after the end of the membership after which a minimised member is deleted for good (with LDAP user, application, closed dunning cases). Suggested: `10` |
+| `RETENTION_DRY_RUN` | `false` | `true`: the member retention only logs counts and changes nothing. Use it for the first run |
 
 ### Rate limits
 
@@ -203,7 +206,8 @@ welcome mail is sent at once.
 | Variable | Description |
 | --- | --- |
 | `AUTHENTIK_URL` | Base URL of Authentik, e.g. `https://idp.example.org` |
-| `AUTHENTIK_TOKEN` | API token of a service account. Keep it in a secret. The only permission needed is to view users (`authentik_core.view_user`); the backend only reads. |
+| `AUTHENTIK_TOKEN` | API token of a service account. Keep it in a secret. Needs to view users (`authentik_core.view_user`); with `AUTHENTIK_DELETE_USERS` also to delete them (`authentik_core.delete_user`). |
+| `AUTHENTIK_DELETE_USERS` | `true`: deleting a member also deletes its Authentik user (looked up by the LDAP uid). Best effort: without the permission the backend logs `authentik user not deleted: token lacks delete_user` and deletes the member anyway. Default off |
 
 ### Logging
 
@@ -218,6 +222,7 @@ welcome mail is sent at once.
 | `NUXT_PUBLIC_API_BASE_URL` | Public URL of the backend API, as the browser reaches it, e.g. `https://api.example.org/api`. `docker-compose.yml` sets it from `PUBLIC_API_BASE_URL`. |
 | `NUXT_API_BASE_URL` | Optional. API URL for requests the frontend server makes itself (server-side rendering), when the public URL isn't reachable from there - e.g. `http://backend:8080/api` inside Docker. Defaults to the public URL. |
 | `NUXT_PUBLIC_IMPRINT_URL`, `NUXT_PUBLIC_PRIVACY_URL` | Imprint and privacy policy of the club, shown in the footer and on the application form. Required by law once the form is public; a link that isn't configured is left out. `docker-compose.yml` sets them from `IMPRINT_URL` / `PRIVACY_URL`. |
+| `NUXT_PUBLIC_CAPTCHA_PROVIDER` | Same value as the backend's `CAPTCHA_PROVIDER`; it only decides what the frontend's Content-Security-Policy lets through (ALTCHA worker, Turnstile). `docker-compose.yml` sets it from `CAPTCHA_PROVIDER`. |
 
 ## Deployment
 

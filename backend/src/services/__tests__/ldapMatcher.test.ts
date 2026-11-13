@@ -55,3 +55,48 @@ describe('ldapMatcher first name check', () => {
     expect(p.alternativeMatches.every((u) => u.givenName === 'Anna')).toBe(true)
   })
 })
+
+describe('automatic linking (autoLinkTarget)', () => {
+  const mail = (uid: string, email: string): LdapUser => ldap(uid, 'Anna', 'Müller', email)
+  const proposalFor = (m: MemberIdentity, users: LdapUser[]): ReturnType<typeof matcher.proposeFor> =>
+    matcher.proposeFor(m, users)
+
+  test('the exact mail address of an unlinked account links', () => {
+    const users = [mail('amueller', 'anna@example.org')]
+    const m = member(1, 'Anna', 'Müller', 'Anna@Example.org')
+    expect(matcher.autoLinkTarget(m, proposalFor(m, users), new Set())?.uid).toBe('amueller')
+  })
+
+  test('a name-only match stays a proposal', () => {
+    const users = [mail('amueller', 'someone-else@example.org')]
+    const m = member(1, 'Anna', 'Müller', 'anna@example.org')
+    const proposal = proposalFor(m, users)
+    expect(proposal.proposedUser?.uid).toBe('amueller')
+    expect(matcher.autoLinkTarget(m, proposal, new Set())).toBeNull()
+  })
+
+  test('the generated uid alone is not enough, a reused uid must not link', () => {
+    const users = [mail('amueller', 'new-owner@example.org')]
+    const m = member(1, 'Anna', 'Müller')
+    expect(matcher.proposeFor(m, users).proposedUser?.uid).toBe('amueller')
+    expect(matcher.autoLinkTarget(m, proposalFor(m, users), new Set())).toBeNull()
+  })
+
+  test('an account already linked to a member is never taken', () => {
+    const users = [mail('amueller', 'anna@example.org')]
+    const m = member(1, 'Anna', 'Müller', 'anna@example.org')
+    expect(matcher.autoLinkTarget(m, proposalFor(m, users), new Set(['amueller']))).toBeNull()
+  })
+
+  test('a different first name with the same mail does not link', () => {
+    const users = [mail('amueller', 'family@example.org')]
+    const m = member(1, 'Andreas', 'Müller', 'family@example.org')
+    expect(matcher.autoLinkTarget(m, proposalFor(m, users), new Set())).toBeNull()
+  })
+
+  test('two candidate accounts are ambiguous', () => {
+    const users = [mail('amueller', 'anna@example.org'), mail('amueller2', 'anna@example.org')]
+    const m = member(1, 'Anna', 'Müller', 'anna@example.org')
+    expect(matcher.autoLinkTarget(m, proposalFor(m, users), new Set())).toBeNull()
+  })
+})

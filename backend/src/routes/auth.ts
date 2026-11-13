@@ -26,7 +26,7 @@ import {
   HANDSHAKE_COOKIE,
   HANDSHAKE_MAX_AGE_SECONDS,
 } from '../auth/oidc'
-import { isPortalUser, isMember, memberSelfServiceEnabled, MEMBER_ROLE } from '../middleware/auth'
+import { isPortalUser, isMember, isBoardMember, memberSelfServiceEnabled, MEMBER_ROLE } from '../middleware/auth'
 
 export const app = new Hono().basePath('/auth')
 
@@ -234,7 +234,8 @@ app.post('/login', zValidator('json', Login, (result, c) => {
     logAuthenticationAttempt(req.userName, true, 'Successful login', clientIp(c))
 
     return c.json({
-      user: payload,
+      // isBoard only steers the UI (hides bank inputs); the routes check the group themselves
+      user: { ...payload, isBoard: await isBoardMember(payload.sub).catch(() => false) },
       token: await signToken(payload, env<{ JWT_SECRET: string }>(c).JWT_SECRET),
     })
   } catch (err) {
@@ -264,10 +265,11 @@ app.post('/login', zValidator('json', Login, (result, c) => {
 // Also for member tokens: the frontend asks who it is dealing with
 app.use('*', requireAuth({ allowMember: true }))
 
-app.get('/verify', (c) => {
-  const user = c.get('jwtPayload')
+app.get('/verify', async (c) => {
+  const user = c.get('jwtPayload') as { sub?: string; role?: string }
+  const isBoard = user.role !== MEMBER_ROLE && !!user.sub && (await isBoardMember(user.sub).catch(() => false))
 
   return c.json({
-    user: user,
+    user: { ...user, isBoard },
   })
 })

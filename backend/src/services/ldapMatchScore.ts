@@ -160,3 +160,31 @@ export function proposeFor(member: MemberIdentity, allLdapUsers: LdapUser[]): Ld
       : undefined,
   }
 }
+
+const lower = (value: string | null | undefined): string => (value ?? '').trim().toLowerCase()
+
+/** The LDAP mail is exactly one of the member's addresses */
+export function emailMatchesExactly(member: MemberIdentity, ldapUser: LdapUser): boolean {
+  const mail = lower(ldapUser.mail)
+  return mail !== '' && (mail === lower(member.emailUniversity) || mail === lower(member.emailPrivate))
+}
+
+/**
+ * The one LDAP user an unattended import may link: same first name, exactly
+ * the member's mail address (a uid that merely looks right is not enough, uids
+ * get reused) and not linked to another member. Name-only matches stay
+ * proposals for a human; several candidates are ambiguous and link nothing.
+ */
+export function autoLinkTarget(
+  member: MemberIdentity,
+  proposal: LdapUserProposal,
+  linkedUids: ReadonlySet<string>
+): LdapUser | null {
+  const candidates = new Map<string, LdapUser>()
+  for (const user of [proposal.proposedUser, ...proposal.alternativeMatches]) {
+    if (user && firstNameMatches(member, user) && emailMatchesExactly(member, user) && !linkedUids.has(user.uid)) {
+      candidates.set(user.uid, user)
+    }
+  }
+  return candidates.size === 1 ? [...candidates.values()][0] : null
+}

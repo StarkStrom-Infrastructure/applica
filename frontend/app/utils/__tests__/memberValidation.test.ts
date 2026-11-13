@@ -156,6 +156,12 @@ describe('creating a member', () => {
     expect(fieldsOf(issues)).toEqual(['accountHolder', 'iban', 'bic'])
   })
 
+  test('a field leader does not need, and is not checked on, bank details', () => {
+    const form = newMember({ accountHolder: '', iban: '', bic: '' })
+    expect(validateMemberForm(form, { mode: 'create', bankDetails: false, ibanErrorKey })).toEqual([])
+    expect(validateMemberForm(newMember({ iban: 'garbage' }), { mode: 'create', bankDetails: false, ibanErrorKey })).toEqual([])
+  })
+
   test('paying by transfer needs no bank details', () => {
     expect(create(newMember({ paymentMethod: 'transfer', accountHolder: '', iban: '', bic: '' }))).toEqual([])
   })

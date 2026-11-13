@@ -38,6 +38,29 @@ export type DunningLetter = {
   issuedAt: Date
 }
 
+/** The letter as stored with its case: every input of the PDF, dates as ISO strings */
+export const snapshotOf = (letter: DunningLetter): Record<string, unknown> =>
+  JSON.parse(JSON.stringify(letter)) as Record<string, unknown>
+
+/** Back from the stored JSON; null if it is not a letter (then the caller falls back) */
+export function letterFromSnapshot(raw: unknown): DunningLetter | null {
+  if (!raw || typeof raw !== 'object') return null
+  const o = raw as Record<string, unknown>
+  const issuedAt = new Date(String(o['issuedAt']))
+  const firstSentAt = o['firstSentAt'] ? new Date(String(o['firstSentAt'])) : null
+  if (
+    (o['stage'] !== 1 && o['stage'] !== 2) ||
+    !Array.isArray(o['semesters']) ||
+    typeof o['dueDate'] !== 'string' ||
+    typeof o['bankDetails'] !== 'string' ||
+    Number.isNaN(issuedAt.getTime()) ||
+    (firstSentAt && Number.isNaN(firstSentAt.getTime()))
+  ) {
+    return null
+  }
+  return { ...(o as unknown as DunningLetter), issuedAt, firstSentAt }
+}
+
 /** A calendar day stays that day; a moment in time is shown as the club's local day */
 const formatDate = (date: string | Date, locale: Locale): string =>
   new Date(date).toLocaleDateString(COPY[locale].dateLocale, {

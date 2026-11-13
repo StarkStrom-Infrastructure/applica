@@ -70,6 +70,7 @@
           "direct_debit": "SEPA-Lastschrift",
           "transfer": "Überweisung (ohne Bankverbindung)"
         },
+        "boardOnly": "Bankdaten können nur vom Vorstand erfasst und geändert werden.",
         "transferHint": "Es wird keine Bankverbindung gespeichert; das Mitglied ist nicht im SEPA-Export.",
         "transferRemovesStored": "Die gespeicherte Bankverbindung ({iban}) wird beim Speichern gelöscht."
       },
@@ -329,6 +330,7 @@
         "importCompleteTitle": "Import abgeschlossen",
         "emptyResponse": "Leere Antwort vom Server",
         "noMembersImported": "Es wurden keine Mitglieder importiert",
+        "importRowErrors": "{count} Zeile(n) nicht importiert: {rows}",
         "importFailed": "Mitglieder konnten nicht importiert werden",
         "openBulkLinkHint": "\"LDAP automatisch verknüpfen\" öffnen, um verbleibende Mitglieder zu verknüpfen",
         "ldapLinkingTitle": "LDAP-Verknüpfung",

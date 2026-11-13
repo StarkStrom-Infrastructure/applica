@@ -4,6 +4,8 @@ export type User = {
   exp: number
   /** 'member': self-service token, only good for /me. Absent for portal users. */
   role?: 'member'
+  /** Set by /auth/login and /auth/verify: in the board group (the routes check it themselves) */
+  isBoard?: boolean
 }
 
 export type LoginResponse = {

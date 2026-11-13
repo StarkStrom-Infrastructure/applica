@@ -1,7 +1,7 @@
 import { db } from '../db/index'
 import { isUniqueViolation } from '../db/errors'
-import { members, memberFields } from '../db/schema'
-import { eq, or, ilike, isNull, and, sql, desc, inArray, ne, type SQL } from 'drizzle-orm'
+import { members, memberFields, dunningCases, membershipApplications } from '../db/schema'
+import { eq, or, ilike, isNull, isNotNull, and, sql, desc, inArray, ne, type SQL } from 'drizzle-orm'
 import type {
   RawMember,
   InsertMemberType,
@@ -20,7 +20,9 @@ import { sendEmail } from './emailService'
 import { authentikEnabled, enqueueWelcomeMail } from './authentikRecovery'
 import { getLdapClient, safeUnbind, ldapConfig } from '../ldap'
 import { Client, Change, Attribute } from 'ldapts'
+import { z } from 'zod'
 import * as ldapUserService from './ldapUserService'
+import { deleteAuthentikUser } from './authentikUsers'
 import { normalizeSpecialCharacters, randomPassword } from '../common/util'
 import { encrypt, decryptSafe, maskIban } from '../common/crypto'
 
@@ -33,6 +35,24 @@ type CreateLdapUserOptions = {
  * goes through here: the list and the detail view only ever carry a masked
  * IBAN, the readable one is handed out by getBankDetails() alone.
  */
+/**
+ * The entryUUID of the LDAP entry a member is being linked to. Best effort:
+ * without it the link is stored unstamped and getOwnMember stamps it on the
+ * next successful lookup.
+ */
+async function entryUuidOf(ldapUid: string, existing?: Client): Promise<string | null> {
+  let client = existing
+  try {
+    client ??= await getLdapClient()
+    return await ldapUserService.getLdapEntryUuid(client, ldapUid)
+  } catch (err) {
+    logger.warn('Could not read the LDAP entryUUID for a link', { ldapUid, err: String(err) })
+    return null
+  } finally {
+    if (!existing) await safeUnbind(client)
+  }
+}
+
 export type MemberWithMaskedBank = Omit<RawMember, 'iban' | 'bic' | 'ibanEncrypted' | 'bicEncrypted'> & {
   ibanMasked: string | null
   bic: string | null
@@ -219,10 +239,10 @@ export async function getMembers(filter?: MemberFilterType): Promise<MemberWithM
       .limit(filter?.limit || 50)
       .orderBy(sql`(CASE WHEN ${members.membershipNumber} ~ '^[0-9]+$' THEN ${members.membershipNumber}::numeric END) DESC NULLS LAST`, desc(members.membershipNumber), desc(members.id), members.lastName, members.firstName)
 
-    logger.info('Members fetched', { count: result.length, filter })
+    logger.info('Members fetched', { count: result.length })
     return result.map(toMaskedMember)
   } catch (err) {
-    logger.error('Failed to fetch members', { err, filter })
+    logger.error('Failed to fetch members', { err })
     throw new Error('Failed to fetch members', { cause: err })
   }
 }
@@ -270,6 +290,12 @@ export async function getMemberByLdapUid(ldapUid: string): Promise<MemberWithMas
   }
 }
 
+/** Every LDAP uid already linked to a member record */
+export async function getLinkedLdapUids(): Promise<Set<string>> {
+  const rows = await db.select({ ldapUid: members.ldapUid }).from(members).where(isNotNull(members.ldapUid))
+  return new Set(rows.map((r) => r.ldapUid as string))
+}
+
 /** What a member may see of their own record: no notes, flags or other internals */
 export type OwnMember = Pick<
   MemberWithMaskedBank,
@@ -281,8 +307,31 @@ export type OwnMember = Pick<
   | 'accountHolder' | 'ibanMasked' | 'bic' | 'paymentMethod'
 >
 
+/**
+ * The uid is only a name: the stored entryUUID must be that of the entry
+ * answering to it today. A record without one (linked before the column
+ * existed) is stamped now; an account that was deleted and recreated under
+ * the same uid is not the member.
+ */
+async function linkStillValid(row: RawMember, ldapUid: string): Promise<boolean> {
+  const current = await entryUuidOf(ldapUid)
+  if (!current) {
+    logger.warn('Linked LDAP entry not readable, member link not honoured', { memberId: row.id })
+    return false
+  }
+  if (!row.ldapEntryUuid) {
+    await db.update(members).set({ ldapEntryUuid: current }).where(eq(members.id, row.id))
+    return true
+  }
+  if (row.ldapEntryUuid !== current) {
+    logger.warn('LDAP entry behind the linked uid changed, member link not honoured', { memberId: row.id })
+    return false
+  }
+  return true
+}
+
 /** The member's own record, found only through the LDAP uid of the token */
-export async function getOwnMember(ldapUid: string): Promise<OwnMember | null | 'ambiguous'> {
+export async function getOwnMember(ldapUid: string): Promise<OwnMember | null | 'ambiguous' | 'mismatch'> {
   // Two hits are enough to know: several records on one uid (the column has
   // no unique index yet, docs/7-todo.md) must never hand out an arbitrary one
   let rows
@@ -297,6 +346,7 @@ export async function getOwnMember(ldapUid: string): Promise<OwnMember | null | 
     logger.warn('LDAP uid is linked to more than one member record', { count: rows.length })
     return 'ambiguous'
   }
+  if (!(await linkStillValid(rows[0], ldapUid))) return 'mismatch'
   const m = toMaskedMember(rows[0])
   return {
     membershipNumber: m.membershipNumber,
@@ -368,7 +418,7 @@ export async function createMember(data: InsertMemberType, locale: 'en' | 'de' =
       if (ldapUid) {
         await db
           .update(members)
-          .set({ ldapUid, updatedAt: new Date() })
+          .set({ ldapUid, ldapEntryUuid: await entryUuidOf(ldapUid), updatedAt: new Date() })
           .where(eq(members.id, newMember.id))
 
         // Send welcome email with password recovery link
@@ -398,7 +448,7 @@ export async function createMember(data: InsertMemberType, locale: 'en' | 'de' =
         }
       }
 
-      logger.info('Member created', { id: newMember.id, name: `${memberData.firstName} ${memberData.lastName}`, ldapUid })
+      logger.info('Member created', { id: newMember.id, ldapUid })
       return toMaskedMember({ ...newMember, ldapUid })
     } catch (err: any) {
       lastError = err
@@ -437,37 +487,60 @@ export async function createMember(data: InsertMemberType, locale: 'en' | 'de' =
   throw new Error('Failed to create member', { cause: lastError })
 }
 
-/**
- * Bulk create members from CSV import with data cleaning and validation
- */
-export async function bulkCreateMembersFromImport(data: InsertMemberImportType[]): Promise<MemberWithMaskedBank[]> {
+/** Rows per import request; the route rejects bigger files */
+export const MAX_IMPORT_ROWS = 2000
+
+/** A row that was not imported: its position and what is wrong, never its data */
+export type ImportRowError = { row: number; message: string }
+
+export class ImportRowsRejected extends Error {
+  constructor(readonly total: number, readonly errors: ImportRowError[]) {
+    super(`All ${total} rows failed validation`)
+  }
+}
+
+const ImportEmail = z.string().trim().email()
+
+/** Bulk create members from CSV import: the valid rows are imported, the others reported by row number */
+export async function bulkCreateMembersFromImport(
+  data: InsertMemberImportType[]
+): Promise<{ created: MemberWithMaskedBank[]; errors: ImportRowError[] }> {
   try {
     if (data.length === 0) {
-      return []
+      return { created: [], errors: [] }
+    }
+    if (data.length > MAX_IMPORT_ROWS) {
+      throw new HTTPException(StatusCodes.BAD_REQUEST, { message: `At most ${MAX_IMPORT_ROWS} rows per import` })
     }
 
     const cleanedData: InsertMemberType[] = []
-    const errors: { row: number; error: string }[] = []
+    const errors: ImportRowError[] = []
     const recordsNeedingNumbers: number[] = [] // Track indices that need membership numbers
 
     // Phase 1: Validate and clean data
     for (let i = 0; i < data.length; i++) {
       const record = data[i]
       try {
-        // Validate date fields are in correct format before processing
-        if (record.birthDate && !isValidDateFormat(record.birthDate)) {
-          throw new Error(`Invalid birthDate format: "${record.birthDate}" (expected YYYY-MM-DD)`)
+        // Validate date fields are real calendar days before processing
+        for (const field of ['birthDate', 'applicationSignatureDate', 'membershipStartDate', 'membershipEndDate'] as const) {
+          if (!isValidDateFormat(record[field])) throw new Error(`${field} is not a valid date (expected YYYY-MM-DD)`)
         }
-        if (record.applicationSignatureDate && !isValidDateFormat(record.applicationSignatureDate)) {
-          throw new Error(`Invalid applicationSignatureDate format: "${record.applicationSignatureDate}" (expected YYYY-MM-DD)`)
+        const emails: Partial<Record<'emailPrivate' | 'emailUniversity', string | null>> = {}
+        for (const field of ['emailPrivate', 'emailUniversity'] as const) {
+          const raw = record[field]
+          if (raw === undefined || raw === null || raw.trim() === '') {
+            emails[field] = null
+            continue
+          }
+          const parsed = ImportEmail.safeParse(raw)
+          if (!parsed.success) throw new Error(`${field} is not a single valid email address`)
+          emails[field] = parsed.data
         }
-        if (record.membershipStartDate && !isValidDateFormat(record.membershipStartDate)) {
-          throw new Error(`Invalid membershipStartDate format: "${record.membershipStartDate}" (expected YYYY-MM-DD)`)
-        }
-        
+
         // Apply data cleaning
         const cleaned: any = {
           ...clearBankDetailsForTransfer(record, record.paymentMethod),
+          ...emails,
           // Phone numbers to +49… where that is unambiguous (common/phone)
           phoneLandline: cleanPhoneNumber(record.phoneLandline),
           phoneMobile: cleanPhoneNumber(record.phoneMobile),
@@ -483,15 +556,15 @@ export async function bulkCreateMembersFromImport(data: InsertMemberImportType[]
 
         cleanedData.push(cleaned)
       } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : String(err)
-        errors.push({ row: i + 1, error: `${record.firstName || '?'} ${record.lastName || '?'}: ${errorMessage}` })
-        logger.warn(`Failed to clean data for row ${i + 1}`, { error: errorMessage, data: data[i] })
+        const message = err instanceof Error ? err.message : String(err)
+        errors.push({ row: i + 1, message })
       }
     }
 
     if (cleanedData.length === 0) {
-      const errorSummary = errors.map(e => e.error).join('; ')
-      throw new Error(`All ${data.length} rows failed validation: ${errorSummary}`)
+      // Row numbers only: the rows hold personal data
+      logger.warn('All rows failed CSV import validation', { rows: errors.map((e) => e.row) })
+      throw new ImportRowsRejected(data.length, errors)
     }
 
     // Phase 2: Generate missing membership numbers (once, not in a loop to avoid race conditions)
@@ -522,20 +595,21 @@ export async function bulkCreateMembersFromImport(data: InsertMemberImportType[]
     })
 
     if (errors.length > 0) {
-      logger.warn('Some rows failed during CSV import', { errors })
+      logger.warn('Some rows failed during CSV import', { rows: errors.map((e) => e.row) })
     }
 
-    return result.map(toMaskedMember)
+    return { created: result.map(toMaskedMember), errors }
   } catch (err) {
+    if (err instanceof HTTPException || err instanceof ImportRowsRejected) throw err
     logger.error('Failed to bulk create members from import', { err, count: data.length })
-    throw new Error(`CSV import failed: ${err instanceof Error ? err.message : String(err)}`, { cause: err })
+    throw new Error('CSV import failed', { cause: err })
   }
 }
 
 /**
  * Validate date format (YYYY-MM-DD)
  */
-function isValidDateFormat(dateStr: string | null | undefined): boolean {
+export function isValidDateFormat(dateStr: string | null | undefined): boolean {
   if (!dateStr) return true // null/empty is ok
   if (typeof dateStr !== 'string') return false
   
@@ -546,14 +620,11 @@ function isValidDateFormat(dateStr: string | null | undefined): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
     return false
   }
-  
-  // Validate actual date values
-  const [, month, day] = trimmed.split('-').map(Number)
-  if (month < 1 || month > 12 || day < 1 || day > 31) {
-    return false
-  }
-  
-  return true
+
+  // A real calendar day: 2026-02-31 does not roll over to March
+  const [year, month, day] = trimmed.split('-').map(Number)
+  const date = new Date(Date.UTC(year, month - 1, day))
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
 }
 
 /**
@@ -633,7 +704,7 @@ export async function updateMember(
             err: message,
           })
           throw new HTTPException(StatusCodes.BAD_REQUEST, {
-            message: `LDAP update failed: ${message}`,
+            message: 'LDAP update failed',
           })
         }
       }
@@ -641,10 +712,15 @@ export async function updateMember(
 
     // Switching to (or staying on) transfer drops whatever bank details are stored
     const changes = clearBankDetailsForTransfer(data, data.paymentMethod ?? currentMember.paymentMethod)
+    // A changed link is stamped with the new entry (or cleared with the link)
+    const relinked = 'ldapUid' in data && (data.ldapUid ?? null) !== currentMember.ldapUid
+    const entryStamp = relinked
+      ? { ldapEntryUuid: data.ldapUid ? await entryUuidOf(data.ldapUid, client) : null }
+      : {}
 
     const result = await db
       .update(members)
-      .set({ ...withEncryptedBankDetails(changes), updatedAt: new Date() })
+      .set({ ...withEncryptedBankDetails(changes), ...entryStamp, updatedAt: new Date() })
       .where(eq(members.id, id))
       .returning()
 
@@ -722,7 +798,13 @@ export async function bulkTerminateMemberships(
 }
 
 /**
- * Hard delete a member (only for data cleanup)
+ * Hard delete a member: the LDAP user, the authentik user (opt-in, best
+ * effort), the accepted application(s) with signature and IBAN, and closed
+ * dunning cases go with it.
+ *
+ * 409 while a dunning case is open: the claim must not vanish with the member.
+ * The FK dunning_cases.member_id is RESTRICT as the safety net behind this
+ * check (a case opened between check and delete, or any other delete path).
  */
 export async function deleteMember(id: number): Promise<void> {
   let client
@@ -735,18 +817,54 @@ export async function deleteMember(id: number): Promise<void> {
 
     const member = existing[0]
 
-    if (member.ldapUid) {
-      client = await getLdapClient()
-      await ldapUserService.deleteLdapUserOnly(client, member.ldapUid)
+    const open = await db
+      .select({ id: dunningCases.id })
+      .from(dunningCases)
+      .where(and(eq(dunningCases.memberId, id), eq(dunningCases.status, 'open')))
+      .limit(1)
+    if (open.length > 0) {
+      throw new HTTPException(StatusCodes.CONFLICT, {
+        message: 'Member has an open dunning case, close it before deleting the member',
+      })
     }
 
-    const result = await db.delete(members).where(eq(members.id, id)).returning()
+    if (member.ldapUid) {
+      client = await getLdapClient()
+      if (await ldapUserService.getLdapUserByUid(client, member.ldapUid)) {
+        await ldapUserService.deleteLdapUserOnly(client, member.ldapUid)
+      } else {
+        logger.warn('LDAP user of the member no longer exists, deleting the member only', { id })
+      }
+    }
 
-    if (result.length === 0) {
+    let deleted: number
+    try {
+      deleted = await db.transaction(async (tx) => {
+        // Closed cases are history of this member; open ones are refused by the FK
+        await tx.delete(dunningCases).where(and(eq(dunningCases.memberId, id), ne(dunningCases.status, 'open')))
+        // The accepted application(s): signature, IBAN and address would otherwise outlive the member
+        await tx.delete(membershipApplications).where(eq(membershipApplications.memberId, id))
+        const result = await tx.delete(members).where(eq(members.id, id)).returning({ id: members.id })
+        return result.length
+      })
+    } catch (err) {
+      if (['23001', '23503'].includes(pgErrorCode(err) ?? '')) {
+        // restrict_violation (RESTRICT) or foreign_key_violation (NO ACTION)
+        throw new HTTPException(StatusCodes.CONFLICT, {
+          message: 'Member has an open dunning case, close it before deleting the member',
+        })
+      }
+      throw err
+    }
+
+    if (deleted === 0) {
       throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Member not found' })
     }
 
     logger.info('Member deleted', { id, ldapUid: member.ldapUid || null })
+
+    // Last and never fatal: the member is gone either way
+    if (member.ldapUid) await deleteAuthentikUser(member.ldapUid)
   } catch (err) {
     logger.error('Failed to delete member', { err, id })
     if (err instanceof HTTPException) throw err
@@ -891,7 +1009,7 @@ async function createLdapUser(
       await addUserToGroups(client, uid, ldapConfig.defaultGroups)
     }
     
-    logger.info('LDAP user created', { uid, memberId: member.id, email: member.emailUniversity || member.emailPrivate, groups: ldapConfig.defaultGroups })
+    logger.info('LDAP user created', { uid, memberId: member.id, groups: ldapConfig.defaultGroups })
     
     return { uid, password: tempPassword }
   } catch (err) {
@@ -985,7 +1103,7 @@ export async function linkLdapUser(memberId: number, ldapUid: string): Promise<M
     try {
       result = await db
         .update(members)
-        .set({ ldapUid, updatedAt: new Date() })
+        .set({ ldapUid, ldapEntryUuid: await entryUuidOf(ldapUid), updatedAt: new Date() })
         .where(eq(members.id, memberId))
         .returning()
     } catch (err) {
@@ -1014,7 +1132,7 @@ export async function unlinkLdapUser(memberId: number): Promise<MemberWithMasked
   try {
     const result = await db
       .update(members)
-      .set({ ldapUid: null, updatedAt: new Date() })
+      .set({ ldapUid: null, ldapEntryUuid: null, updatedAt: new Date() })
       .where(eq(members.id, memberId))
       .returning()
 

@@ -28,6 +28,19 @@ const SECRET_KEYS = new Set([
   'authorization',
   'cookie',
   'signaturepng',
+  // Personal data: log ids (member, job, uid), never the person's details
+  'email',
+  'mail',
+  'to',
+  'name',
+  'membername',
+  'firstname',
+  'lastname',
+  'search',
+  'emailprivate',
+  'emailuniversity',
+  'phonemobile',
+  'phonelandline',
 ])
 
 const MAX_DEPTH = 6
@@ -64,7 +77,9 @@ function redact(value: unknown, depth = 0, seen = new WeakSet<object>()): unknow
 
   const out: Meta = {}
   for (const [key, entry] of Object.entries(source)) {
-    out[key] = SECRET_KEYS.has(key.toLowerCase()) ? REDACTED : redact(entry, depth + 1, seen)
+    // An Error's own `name` is its class (TypeError), not a person's name
+    const keep = value instanceof Error && key === 'name'
+    out[key] = !keep && SECRET_KEYS.has(key.toLowerCase()) ? REDACTED : redact(entry, depth + 1, seen)
   }
   return out
 }

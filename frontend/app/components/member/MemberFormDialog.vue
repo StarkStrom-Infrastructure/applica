@@ -349,7 +349,8 @@
             </small>
             <small v-else-if="byTransfer" class="block text-text-muted">{{ t('members.form.paymentMethod.transferHint') }}</small>
           </div>
-          <template v-if="!byTransfer">
+          <small v-if="!byTransfer && !canEditBank" class="col-span-2 text-text-muted">{{ t('members.form.paymentMethod.boardOnly') }}</small>
+          <template v-if="!byTransfer && canEditBank">
             <div class="col-span-2">
               <label :for="fieldId('accountHolder')" class="block text-sm font-semibold mb-2">{{ t('members.fields.accountHolder') }}{{ mode === 'create' ? ' *' : '' }}</label>
               <el-input
@@ -534,6 +535,8 @@ import {
 } from '~/utils/memberValidation'
 
 const { t } = useI18n()
+// Bank details are the board's: leaders neither see nor send those fields
+const canEditBank = computed(() => useUserStore().isBoard)
 const { suggestPhoneNumber, ibanErrorKey } = useFormValidation()
 
 type Props = {
@@ -659,6 +662,7 @@ const currentIssues = (): MemberFieldIssue[] =>
   validateMemberForm(form, {
     mode: props.mode,
     removeBankDetails: removeBankDetails.value,
+    bankDetails: canEditBank.value,
     ibanErrorKey,
   })
 
@@ -836,9 +840,13 @@ const handleSubmit = (): void => {
       membershipStartDate: form.membershipStartDate,
       applicationSignaturePlace: form.applicationSignaturePlace || null,
       applicationSignatureDate: form.applicationSignatureDate || null,
-      accountHolder: byTransfer.value ? null : form.accountHolder || null,
-      iban: byTransfer.value ? null : form.iban || null,
-      bic: byTransfer.value ? null : form.bic || null,
+      ...(canEditBank.value
+        ? {
+            accountHolder: byTransfer.value ? null : form.accountHolder || null,
+            iban: byTransfer.value ? null : form.iban || null,
+            bic: byTransfer.value ? null : form.bic || null,
+          }
+        : {}),
       notes: form.notes || null,
       courseId: form.courseId || null,
       degree: form.degree || null,
@@ -878,7 +886,9 @@ const handleSubmit = (): void => {
       // the form never sees the real IBAN, so it can't send it back
       ...(byTransfer.value
         ? { accountHolder: null, iban: null, bic: null }
-        : {
+        : !canEditBank.value
+          ? {}
+          : {
             accountHolder: form.accountHolder || null,
             ...(removeBankDetails.value ? { iban: null, bic: null } : {}),
             ...(!removeBankDetails.value && form.iban ? { iban: form.iban } : {}),

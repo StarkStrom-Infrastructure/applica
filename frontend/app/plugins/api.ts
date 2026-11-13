@@ -18,7 +18,7 @@ export default defineNuxtPlugin((nuxtApp) => {
       options.headers.set('X-Locale', $i18n.locale.value)
 
       logger.debug('API request started', {
-        request,
+        request: String(request).split('?')[0],
         method: options.method || 'GET',
       })
     },
@@ -26,16 +26,22 @@ export default defineNuxtPlugin((nuxtApp) => {
       const requestId = response.headers.get('x-request-id') || 'unknown'
       const responseData = (response as any)?._data
 
+      // Request URLs can carry tokens in the query and error bodies can echo
+      // personal data: production logs get the path and status only
+      const dev = import.meta.dev
+      const path = String(request).split('?')[0]
       logger.warn('API request failed', {
-        request,
+        request: dev ? request : path,
         method: options.method || 'GET',
         status: response.status,
         statusText: response.statusText,
         requestId,
-        responseData,
+        ...(dev ? { responseData } : {}),
       })
 
       if (response.status === 401 && route.path !== '/login') {
+        // An expired or rejected token must not linger in the cookie or store
+        userStore.logout()
         await nuxtApp.runWithContext(() => navigateTo('/login'))
       }
 

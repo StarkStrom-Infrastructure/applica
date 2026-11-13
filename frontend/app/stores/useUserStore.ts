@@ -8,6 +8,9 @@ export const useUserStore = defineStore('user', () => {
   /** A club member without portal access (self-service) */
   const $isMember = computed(() => $user.value?.role === 'member')
 
+  /** Board members only: readable bank data and changing it (the backend enforces it) */
+  const $isBoard = computed(() => $user.value?.isBoard === true)
+
   const jwtToken = useCookie<string | null>('jwtToken', {
     sameSite: 'lax',
     secure: !import.meta.dev,
@@ -42,6 +45,7 @@ export const useUserStore = defineStore('user', () => {
     token: jwtToken,
     isLoggedIn: $isLoggedIn,
     isMember: $isMember,
+    isBoard: $isBoard,
     login,
     logout,
     verify,

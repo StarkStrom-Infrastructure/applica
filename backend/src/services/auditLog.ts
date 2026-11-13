@@ -12,9 +12,9 @@
 import { logger } from '../common/logger'
 
 export const useAuditLog = (): {
-  logMemberCreated: (memberId: number, membershipNumber: string, firstName: string, lastName: string, operatorUid?: string) => void
+  logMemberCreated: (memberId: number, membershipNumber: string, operatorUid?: string) => void
   logMemberUpdated: (memberId: number, membershipNumber: string, changedFields: string[], operatorUid?: string) => void
-  logMemberDeleted: (memberId: number, membershipNumber: string, firstName: string, lastName: string, operatorUid?: string) => void
+  logMemberDeleted: (memberId: number, membershipNumber: string, operatorUid?: string) => void
   logMemberLdapLinked: (memberId: number, ldapUid: string, operatorUid?: string) => void
   logMemberLdapUnlinked: (memberId: number, ldapUid: string, operatorUid?: string) => void
   logLdapUserUpdated: (uid: string, changedFields: string[], operatorUid?: string) => void
@@ -24,14 +24,15 @@ export const useAuditLog = (): {
   logPasswordChanged: (username: string, operatorUid?: string) => void
   logAccessDenied: (username: string, resource: string, reason: string, ip?: string) => void
   logDunningSent: (caseId: number, memberId: number, stage: number, operatorUid?: string) => void
-  logDunningStatusChanged: (caseId: number, status: string, operatorUid?: string) => void
+  logDunningStatusChanged: (caseId: number, status: string, operatorUid?: string, reason?: string) => void
   logMembershipApplicationSubmitted: (applicationId: number, anonymizedIp: string) => void
   logMembershipApplicationConfirmed: (applicationId: number) => void
   logMembershipApplicationAccepted: (applicationId: number, memberId: number, operatorUid?: string) => void
   logMembershipApplicationRejected: (applicationId: number, operatorUid?: string) => void
   logMembershipApplicationConfirmationResent: (applicationId: number, operatorUid?: string) => void
   logMembershipApplicationDeleted: (applicationId: number, operatorUid?: string) => void
-  logBankDetailsExported: (memberCount: number, operatorUid?: string) => void
+  logBankDetailsExported: (memberIds: number[], operatorUid?: string) => void
+  logApplicationBankDetailsRead: (applicationId: number, operatorUid?: string) => void
 } => {
   /**
    * Log successful member creation
@@ -39,15 +40,12 @@ export const useAuditLog = (): {
   const logMemberCreated = (
     memberId: number,
     membershipNumber: string,
-    firstName: string,
-    lastName: string,
     operatorUid?: string
   ): void => {
     logger.info('AUDIT: Member created', {
       action: 'MEMBER_CREATED',
       memberId,
       membershipNumber,
-      memberName: `${firstName} ${lastName}`,
       operator: operatorUid || 'system',
       timestamp: new Date().toISOString(),
     })
@@ -78,15 +76,12 @@ export const useAuditLog = (): {
   const logMemberDeleted = (
     memberId: number,
     membershipNumber: string,
-    firstName: string,
-    lastName: string,
     operatorUid?: string
   ): void => {
     logger.warn('AUDIT: Member deleted', {
       action: 'MEMBER_DELETED',
       memberId,
       membershipNumber,
-      memberName: `${firstName} ${lastName}`,
       operator: operatorUid || 'system',
       timestamp: new Date().toISOString(),
     })
@@ -283,11 +278,12 @@ export const useAuditLog = (): {
     })
   }
 
-  const logDunningStatusChanged = (caseId: number, status: string, operatorUid?: string): void => {
+  const logDunningStatusChanged = (caseId: number, status: string, operatorUid?: string, reason?: string): void => {
     logger.info('AUDIT: Dunning status changed', {
       action: 'DUNNING_STATUS_CHANGED',
       caseId,
       status,
+      ...(reason ? { reason } : {}),
       operatorUid: operatorUid || 'unknown',
       timestamp: new Date().toISOString(),
     })
@@ -324,10 +320,21 @@ export const useAuditLog = (): {
    * Log every read of the decrypted bank details - they only leave the
    * system deliberately (SEPA export, CSV export with bank details)
    */
-  const logBankDetailsExported = (memberCount: number, operatorUid?: string): void => {
+  const logBankDetailsExported = (memberIds: number[], operatorUid?: string): void => {
     logger.info('AUDIT: Bank details exported', {
       action: 'BANK_DETAILS_EXPORTED',
-      memberCount,
+      memberCount: memberIds.length,
+      memberIds,
+      operatorUid: operatorUid || 'unknown',
+      timestamp: new Date().toISOString(),
+    })
+  }
+
+  /** The readable IBAN, BIC and signature of an application were opened */
+  const logApplicationBankDetailsRead = (applicationId: number, operatorUid?: string): void => {
+    logger.info('AUDIT: Application bank details read', {
+      action: 'APPLICATION_BANK_DETAILS_READ',
+      applicationId,
       operatorUid: operatorUid || 'unknown',
       timestamp: new Date().toISOString(),
     })
@@ -335,6 +342,7 @@ export const useAuditLog = (): {
 
   return {
     logBankDetailsExported,
+    logApplicationBankDetailsRead,
     logMembershipApplicationSubmitted,
     logMembershipApplicationConfirmed,
     logMembershipApplicationAccepted,

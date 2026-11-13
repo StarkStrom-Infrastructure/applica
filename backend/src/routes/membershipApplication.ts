@@ -6,7 +6,7 @@ import { logger } from '../common/logger'
 import { rateLimit } from '../middleware/rateLimit'
 import { limitBodySize } from '../middleware/limitBodySize'
 import { clientIp } from '../common/clientIp'
-import { requireFieldLeader, getOperatorUid } from '../middleware/auth'
+import { requireFieldLeader, requireBoard, getOperatorUid, isBoardMember } from '../middleware/auth'
 import * as pdfService from '../services/pdfService'
 import { useAuditLog } from '../services/auditLog'
 import * as applicationService from '../services/membershipApplicationService'
@@ -284,7 +284,8 @@ portal.get('/membership-applications/count', async (c) => {
 })
 
 /**
- * GET /membership-applications/:id - detail, with readable bank details
+ * GET /membership-applications/:id - detail. The board gets the readable
+ * IBAN, BIC and signature (audited); field leaders the masked values.
  */
 portal.get('/membership-applications/:id', zValidator('param', idParam), async (c) => {
   const { id } = c.req.valid('param')
@@ -294,15 +295,26 @@ portal.get('/membership-applications/:id', zValidator('param', idParam), async (
     return c.json({ message: 'Application not found' }, StatusCodes.NOT_FOUND)
   }
 
+  const operatorUid = getOperatorUid(c)
+  if (!(await isBoardMember(operatorUid))) {
+    return c.json(applicationService.maskApplicationDetail(application), StatusCodes.OK)
+  }
+
+  const { logApplicationBankDetailsRead } = useAuditLog()
+  logApplicationBankDetailsRead(id, operatorUid)
   return c.json(application, StatusCodes.OK)
 })
 
 /**
  * GET /membership-applications/:id/pdf - the application for the records
+ * (readable IBAN and signature: board only, audited)
  */
-portal.get('/membership-applications/:id/pdf', zValidator('param', idParam), async (c) => {
+portal.get('/membership-applications/:id/pdf', requireBoard(), zValidator('param', idParam), async (c) => {
   const { id } = c.req.valid('param')
   const doc = await pdfService.generateApplicationPdf(id, requestLocale(c))
+
+  const { logApplicationBankDetailsRead } = useAuditLog()
+  logApplicationBankDetailsRead(id, getOperatorUid(c))
 
   return c.body(doc, StatusCodes.OK, {
     'Content-Type': 'application/pdf',
@@ -340,7 +352,7 @@ portal.post(
 
     const { logMemberCreated, logMembershipApplicationAccepted } = useAuditLog()
     const operatorUid = getOperatorUid(c)
-    logMemberCreated(member.id, member.membershipNumber || '', member.firstName, member.lastName, operatorUid)
+    logMemberCreated(member.id, member.membershipNumber || '', operatorUid)
     logMembershipApplicationAccepted(id, member.id, operatorUid)
 
     return c.json(member, StatusCodes.CREATED)

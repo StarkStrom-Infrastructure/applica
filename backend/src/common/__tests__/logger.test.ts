@@ -38,11 +38,11 @@ describe('redaction', () => {
 
   test('everything else stays, or the line is useless for debugging', () => {
     const line = capture(() =>
-      logger.error('Failed to create member', { data: { firstName: 'Leak', courseId: 999999 } })
+      logger.error('Failed to create member', { data: { status: 'Leak', courseId: 999999 } })
     )
 
     const meta = JSON.parse(line).meta
-    expect(meta.data.firstName).toBe('Leak')
+    expect(meta.data.status).toBe('Leak')
     expect(meta.data.courseId).toBe(999999)
   })
 
@@ -111,5 +111,22 @@ describe('URLs in the meta', () => {
     const meta = JSON.parse(line).meta
     expect(meta.url).toBe('https://portal.example.org/api/membership-applications/confirm?token=[redacted]&a=1')
     expect(meta.err.message).toBe('request to https://idp.example.org/token?code=[redacted] failed')
+  })
+})
+
+describe('personal data', () => {
+  test('mail addresses, names and search text are masked, ids stay', () => {
+    const line = capture(() =>
+      logger.error('x', { memberId: 7, to: 'a@b.de', filter: { search: 'Erika', firstName: 'E' }, uid: 'u1' }),
+    )
+    expect(line).not.toContain('a@b.de')
+    expect(line).not.toContain('Erika')
+    expect(line).toContain('"memberId":7')
+    expect(line).toContain('"uid":"u1"')
+  })
+
+  test('an Error keeps its class name', () => {
+    const line = capture(() => logger.error('x', { err: new TypeError('boom') }))
+    expect(line).toContain('TypeError')
   })
 })

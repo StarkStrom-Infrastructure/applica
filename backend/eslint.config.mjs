@@ -7,8 +7,19 @@ export default [
   pluginJs.configs.recommended,
   ...tseslint.configs.recommended,
   {
+    // Type-aware rules need the TypeScript project
+    files: ['src/**/*.ts'],
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+    rules: {
+      '@typescript-eslint/no-floating-promises': 'warn',
+      '@typescript-eslint/no-misused-promises': 'warn',
+      '@typescript-eslint/switch-exhaustiveness-check': 'warn',
+    },
+  },
+  {
     languageOptions: { globals: globals.browser },
     rules: {
+      eqeqeq: 'warn',
       '@typescript-eslint/explicit-function-return-type': 'warn',
       '@typescript-eslint/no-explicit-any': 'off',
       // ignoreRestSiblings: dropping fields via destructuring + rest is the

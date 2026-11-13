@@ -28,18 +28,23 @@
       "previewFirstOnly": "Die Vorschau zeigt das erste ausgewählte Mitglied.",
       "preview": "Vorschau",
       "pdf": "PDF ansehen",
+      "confirmSend": "{count} Mahnung(en) werden gesendet, {skipped} Mitglied(er) ausgelassen. Jetzt senden?",
       "sendOne": "Jetzt senden",
       "send": "Nichts senden | An 1 Mitglied senden | An {count} Mitglieder senden"
     },
     "notify": {
       "sent": "Keine Mahnung versendet | 1 Mahnung versendet | {count} Mahnungen versendet",
       "skipped": "Nicht versendet: {details}",
+      "nothingToSend": "Nichts zu senden: Alle gewählten Mitglieder werden ausgelassen",
       "failed": "Aktion fehlgeschlagen"
     },
     "skip": {
       "notFound": "Mitglied nicht gefunden",
       "noEmail": "keine E-Mail-Adresse",
       "exempt": "vom Beitrag befreit",
+      "honorary": "Ehrenmitglied",
+      "notMember": "in diesem Semester kein Mitglied",
+      "alreadyPaid": "für dieses Semester schon bezahlt",
       "duplicate": "hat für dieses Semester schon eine offene Mahnung",
       "sendFailed": "Versand fehlgeschlagen"
     },

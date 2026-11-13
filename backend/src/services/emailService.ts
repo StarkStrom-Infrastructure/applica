@@ -130,10 +130,10 @@ export const sendEmail = async (email: string, username: string, _locale: Suppor
             }
         });
 
-        logger.info('Welcome email sent successfully', { to: email, username });
+        logger.info('Welcome email sent successfully', { username });
         return info;
     } catch (error) {
-        logger.error('Error sending welcome email', { err: String(error), to: email });
+        logger.error('Error sending welcome email', { err: String(error) });
         throw new Error('Email send failed', { cause: error });
     }
 };
@@ -245,10 +245,10 @@ export const sendMail = async (
             ...(attachments ? { attachments } : {}),
         });
 
-        logger.info('Email sent successfully', { to, ...context });
+        logger.info('Email sent successfully', { ...context });
         return info;
     } catch (error) {
-        logger.error('Error sending email', { to, ...context, ...describeMailError(error) });
+        logger.error('Error sending email', { ...context, ...describeMailError(error) });
         throw new Error('Email send failed', { cause: error });
     }
 };

@@ -84,8 +84,11 @@ duplicates, and the confirmed count must match the number of members sent.
 ### Import and export
 
 - **CSV import** of new members, with a preview and a list of the rows that
-  would be skipped. Imported members are linked to matching LDAP users
-  automatically where the match is certain.
+  would be skipped. At most 2000 rows per import; rows that fail (not a real
+  calendar date, not a single valid email address) are reported by row number
+  and the rest is imported. Imported members are linked automatically only
+  where the LDAP account is unlinked and its mail is exactly the member's
+  address; name-only matches stay proposals.
   Phone numbers are converted to `+49…` where that is unambiguous:
   - spaces, `/`, `-`, `.` and parentheses go (`0151/234 56-78`, `(089) 123456`)
   - a leading `0` becomes `+49`, `00<country>` becomes `+<country>`
@@ -128,7 +131,19 @@ member list and choose **Dunning notice**. Nothing is sent automatically.
 - **Overview:** the member list shows the open notice per member; the page
   lists all cases, with date and sender of each notice, and marks them paid or
   cancelled. A member with an open case for a semester gets no further case for
-  it. Cases are deleted with their member.
+  it, and none for a paid one unless explicitly overridden. Cases are deleted
+  with their member.
+- **Sending:** a dry run counts the notices and names the members left out
+  (honorary members, members whose membership does not cover every claimed
+  semester, exempt members, no address, duplicates); the send must present the
+  hash of that dry run, so a changed selection or claim is refused. Semesters
+  run from 2000 to next year.
+- **Status:** an open case becomes paid or cancelled; a closed one only goes
+  back to open, with a reason (written to the audit log).
+- **PDF:** the notice is stored as sent (address, name, bank details, amounts)
+  and downloaded from that. Cases from before this have no stored letter; their
+  PDF is rebuilt from current data (response header `X-Letter-Rebuilt`).
+- **Signature:** the signer's name is the LDAP `cn` of the sending board member.
 
 ## LDAP users
 
@@ -142,7 +157,9 @@ Field leaders cannot change, delete or link accounts of the leader and board
 groups, or accounts outside `LDAP_PEOPLE_OU`; changing a mail address and
 deleting LDAP users (also by deleting a member) is for the board. Changing a
 member's email updates the LDAP mail only when the board does it. An LDAP user
-belongs to at most one member.
+belongs to at most one member. The link also stores the account's `entryUUID`:
+if the uid is later reused by another account, the member page (`/me`) answers
+409 instead of showing the old member's data.
 
 ## Audit log
 

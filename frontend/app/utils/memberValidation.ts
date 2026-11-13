@@ -98,6 +98,8 @@ export type MemberValidationOptions = {
    * the IBAN field is not sent and not checked
    */
   removeBankDetails?: boolean
+  /** False for field leaders: bank details are the board's, so they are neither required nor checked */
+  bankDetails?: boolean
   /**
    * The i18n key of what is wrong with an IBAN, or null when it is fine -
    * injected so this file needs no IBAN library of its own
@@ -156,9 +158,10 @@ export function validateMemberForm(form: MemberFormValues, options: MemberValida
     requireValue('applicationSignaturePlace')
     requireValue('applicationSignatureDate')
     requireValue('paymentMethod')
-    requireValue('accountHolder', !byTransfer)
-    requireValue('iban', !byTransfer)
-    requireValue('bic', !byTransfer)
+    const bank = options.bankDetails !== false && !byTransfer
+    requireValue('accountHolder', bank)
+    requireValue('iban', bank)
+    requireValue('bic', bank)
     requireValue('courseId', isStudent)
     requireValue('degree', isStudent)
     requireValue('fields', isStudent)
@@ -190,7 +193,7 @@ export function validateMemberForm(form: MemberFormValues, options: MemberValida
   // The masked value (DE89 **** 3000) can't be sent back - the backend
   // refuses it so it can't overwrite the real IBAN.
   const iban = text(form.iban)
-  if (iban && !byTransfer && !(mode === 'edit' && options.removeBankDetails)) {
+  if (iban && options.bankDetails !== false && !byTransfer && !(mode === 'edit' && options.removeBankDetails)) {
     if (iban.includes('*')) {
       flag('iban', 'members.form.errors.maskedIban')
     } else {
