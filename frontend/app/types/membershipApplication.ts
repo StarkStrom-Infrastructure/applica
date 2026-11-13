@@ -30,6 +30,7 @@ export type MembershipApplication = {
   consentSepaAt: string | null
   consentNdaAt: string | null
   consentPrivacyAt: string | null
+  consentPublicationAt: string | null
   confirmedAt: string | null
   rejectionReason: string | null
   reviewedBy: string | null

@@ -30,10 +30,10 @@ Holds the application until it is accepted or deleted. Field names mirror
 | Address | `street`, `house_number`, `postal_code`, `city` |
 | Contact | `phone_landline`, `phone_mobile`, `email_university`, `email_private` |
 | Studies | `course_id`, `degree`, `semester`, fields of interest (join table `membership_application_fields`) |
-| Emergency contact | `emergency_contact_name`, `emergency_contact_phone` |
+| Emergency contact | `emergency_contact_name`, `emergency_contact_phone` (optional, only as a pair) |
 | SEPA | `account_holder`, `iban_encrypted`, `bic_encrypted` |
 | Signature | `signature_png` (data URL of the drawn signature), `signed_place`, `signed_at` |
-| Consents | `consent_statutes_at`, `consent_sepa_at`, `consent_nda_at`, `consent_privacy_at` (timestamps, NULL = not given) |
+| Consents | `consent_statutes_at`, `consent_sepa_at`, `consent_nda_at`, `consent_privacy_at`, and the voluntary `consent_publication_at` (timestamps, NULL = not given) |
 | Process | `status`, `confirmation_token_hash` (kept after confirming, cleared on rejection), `confirmation_expires_at`, `confirmed_at`, `rejection_reason`, `reviewed_by`, `reviewed_at`, `member_id`, `submitted_ip`, `created_at`, `updated_at` |
 
 `status`: `unconfirmed` → `pending` → `accepted` | `rejected`.
@@ -43,6 +43,7 @@ Holds the application until it is accepted or deleted. Field names mirror
 - `emergency_contact_name`, `emergency_contact_phone` - the paper form asks
   for them, the member record has nowhere to put them
 - `iban`/`bic` become encrypted columns (see below)
+- `publication_consent_at` - the voluntary publication consent, carried over from the application on accept; the board can clear it (withdrawal, audited as a member update), nobody can set it later
 - `application_id` - which application a member came from
 
 ## Encryption of bank details
@@ -76,8 +77,9 @@ IBAN and BIC are encrypted at rest, in the applications table and in
    and contact → studies and interests → emergency contact → SEPA →
    declarations → review. The data lives in the browser until it is sent.
 2. **Sign** - the applicant draws their signature once on a canvas. The four
-   declarations (statutes, SEPA mandate, NDA, privacy) are shown in full,
-   each with its own checkbox and its own timestamp.
+   declarations (statutes, SEPA mandate, NDA, privacy notice) are shown in full,
+   each with its own checkbox and its own timestamp. A fifth, the
+   publication of photos and name, is voluntary and unticked.
 3. **Send** - `POST /api/membership-applications` stores the application as
    `unconfirmed` and sends a mail with a confirmation link to the portal
    page `/mitgliedsantrag/bestaetigen?token=…` (valid 7 days).
@@ -165,7 +167,7 @@ The public endpoints are the first ones reachable without a login, so:
 New page **Applications**, built like the members page: table with status,
 name, date and a burger menu (view, PDF, resend the confirmation mail for
 unconfirmed applications, accept, reject, delete). The detail
-dialog shows all data, the signature and the four consents with their
+dialog shows all data, the signature and the consents with their
 timestamps. The header has a badge with the number of pending applications.
 
 Accepting opens a dialog with the proposed start date; rejecting asks for
@@ -193,11 +195,18 @@ bilingual; it is rendered in the language of the board member who accepted.
 
 ## Data protection
 
-- The form shows the privacy declaration of the paper form (page 3) and
-  links to it.
+- The form shows the privacy notice (a notice, acknowledged with a
+  checkbox - not a consent) and links to the club's privacy policy.
+  **`NUXT_PUBLIC_PRIVACY_URL` is required in production**: the frontend
+  server refuses to start without it (it is a runtime variable, so the
+  image build cannot check it).
+- Publication of photos and name is a separate, optional consent. Ticking
+  it is not a condition of the membership. Field leaders and the board see
+  it in the member list (column, filter) and the member detail.
 - Only the fields of the paper form are asked for. The landline stays
-  optional; the emergency contact and the university mail address are
-  required, because the club needs both.
+  optional, as are course, degree, semester, fields of interest and the
+  emergency contact (name and phone only together); the university mail
+  address is required.
 - **Retention:** unconfirmed applications are deleted after 14 days,
   rejected ones 180 days after the decision (submission if there is none) (`APPLICATION_UNCONFIRMED_DAYS` /
   `APPLICATION_REJECTED_DAYS`). A job in the backend runs at startup and
@@ -230,7 +239,7 @@ bilingual; it is rendered in the language of the board member who accepted.
 
 ## The declarations
 
-The wording of the four declarations lives in one place,
+The wording of the declarations lives in one place,
 `backend/src/i18n/locales/de/declarations.json`, taken word for word from the
 paper form; `backend/src/common/declarations.ts` is the typed access to it.
 (German text belongs with the other German text, and the spell checker skips
@@ -244,7 +253,8 @@ is filled with the applicant's name, in the form and in the PDF alike.
 
 `DECLARATIONS_VERSION` is stored with every application
 (`membership_applications.declarations_version`) and printed on the PDF.
-**Raise it whenever a wording changes**, so a later change does not silently
+**Raise it whenever a wording changes** (2026-11: new privacy notice, separate
+publication consent), so a later change does not silently
 rewrite what older applicants accepted.
 
 The declarations are German only; the German wording is the binding one, and

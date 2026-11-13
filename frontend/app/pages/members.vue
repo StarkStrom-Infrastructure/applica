@@ -196,6 +196,11 @@
               :value="option.value"
             />
           </el-select>
+          <el-select v-model="publicationFilter" class="w-48" :aria-label="t('members.fields.publicationConsent')">
+            <el-option value="all" :label="t('members.page.filter.publicationAll')" />
+            <el-option value="yes" :label="t('members.page.filter.publicationYes')" />
+            <el-option value="no" :label="t('members.page.filter.publicationNo')" />
+          </el-select>
           <el-input v-model="globalSearch" :prefix-icon="IconSearch" :placeholder="t('members.page.filter.searchPlaceholder')" class="w-56" />
         </div>
       </div>
@@ -259,6 +264,12 @@
           <template #default="{ row }">
             <el-tag v-if="!hasEnded(row.membershipEndDate)" type="success">{{ t('members.page.table.status.active') }}</el-tag>
             <el-tag v-else type="danger">{{ t('members.page.table.status.ended', { date: formatDate(row.membershipEndDate) }) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('members.fields.publicationConsent')" min-width="130">
+          <template #default="{ row }">
+            <el-tag v-if="row.publicationConsentAt" type="success">{{ t('common.yes') }}</el-tag>
+            <el-tag v-else type="info">{{ t('common.no') }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column v-if="dunningStore.allowed" :label="t('dunning.memberColumn')" min-width="170">
@@ -394,6 +405,8 @@ const activeFilterOptions = computed(() => [
 ])
 
 const membershipTypeFilter = ref('')
+/** Consent to publish photos and name; filtered in the browser like the type */
+const publicationFilter = ref<'all' | 'yes' | 'no'>('all')
 const globalSearch = ref('')
 const currentPage = ref(1)
 const pageSize = ref(50)
@@ -407,6 +420,10 @@ const filteredMembers = computed(() => {
 
   if (membershipTypeFilter.value) {
     members = members.filter((m) => m.membershipType === membershipTypeFilter.value)
+  }
+
+  if (publicationFilter.value !== 'all') {
+    members = members.filter((m) => Boolean(m.publicationConsentAt) === (publicationFilter.value === 'yes'))
   }
 
   const term = globalSearch.value.trim().toLowerCase()
@@ -476,7 +493,7 @@ function onSortChange({ prop, order }: { prop: string; order: 'ascending' | 'des
   sortState.value = { prop, order }
 }
 
-watch([membershipTypeFilter, globalSearch, activeFilter], () => {
+watch([membershipTypeFilter, publicationFilter, globalSearch, activeFilter], () => {
   currentPage.value = 1
 })
 
@@ -528,6 +545,7 @@ const exportMembersCsv = async (withBankDetails = false): Promise<void> => {
     { key: 'talkedTo', label: t('members.fields.talkedTo') },
     { key: 'briefedAboutClub', label: t('members.fields.briefedAboutClub') },
     { key: 'briefedAboutSecurity', label: t('members.fields.briefedAboutSecurity') },
+    { key: 'publicationConsentAt', label: t('members.fields.publicationConsent') },
     { key: 'paymentMethod', label: t('members.fields.paymentMethod') },
     { key: 'accountHolder', label: t('members.fields.accountHolder') },
     { key: 'ibanMasked', label: t('members.fields.iban') },

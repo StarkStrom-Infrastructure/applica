@@ -34,6 +34,10 @@
       "talkedTo": "Gespräch geführt",
       "briefedAboutClub": "Über Verein informiert",
       "briefedAboutSecurity": "Über Sicherheit informiert",
+      "publicationConsent": "Veröffentlichung",
+      "publicationConsentGiven": "Einwilligung erteilt am {date}",
+      "publicationConsentWithdraw": "Einwilligung zur Veröffentlichung widerrufen",
+      "publicationConsentNone": "Keine Einwilligung",
       "notes": "Notizen"
     },
     "form": {
@@ -256,6 +260,9 @@
       },
       "filter": {
         "allTypesPlaceholder": "Alle Typen",
+        "publicationAll": "Veröffentlichung: alle",
+        "publicationYes": "Veröffentlichung erlaubt",
+        "publicationNo": "Keine Einwilligung",
         "searchPlaceholder": "Suche",
         "activeOptions": {
           "all": "Alle Mitglieder",

@@ -19,6 +19,14 @@ const phoneValidator = z.union([
 
 const trimmedNullableString = z.union([z.string().trim(), z.null()]).optional()
 
+/** Emergency contact: name and phone together or not at all (an empty string counts as not given) */
+const emergencyPairIssue = {
+  message: 'Emergency contact needs both name and phone, or neither',
+  path: ['emergencyContactPhone'],
+}
+const emergencyPairOk = (v: { emergencyContactName?: string | null; emergencyContactPhone?: string | null }): boolean =>
+  Boolean(v.emergencyContactName?.trim()) === Boolean(v.emergencyContactPhone?.trim())
+
 /**
  * direct_debit: the fee is collected by SEPA direct debit, the form asks for
  * bank details. transfer: the member pays by transfer, no bank details are
@@ -39,7 +47,7 @@ export function clearBankDetailsForTransfer<T extends Record<string, unknown>>(
 }
 
 // Schema for creating a new member
-export const InsertMember = BaseSchema.pick({
+const InsertMemberFields = BaseSchema.pick({
   membershipNumber: true,
   firstName: true,
   lastName: true,
@@ -76,6 +84,7 @@ export const InsertMember = BaseSchema.pick({
   briefedAboutSecurity: true,
   emergencyContactName: true,
   emergencyContactPhone: true,
+  publicationConsentAt: true,
 }).extend({
   membershipNumber: z.union([z.string().trim(), z.null()]).optional(),
   firstName: z.string().trim().min(1, 'First name required'),
@@ -109,6 +118,7 @@ export const InsertMember = BaseSchema.pick({
   phoneMobile: phoneValidator,
   emergencyContactName: trimmedNullableString,
   emergencyContactPhone: phoneValidator,
+  publicationConsentAt: z.coerce.date().nullable().optional(),
   courseId: z.number().int().positive().optional(),
   degree: z.union([z.string().trim().max(50), z.null()]).optional(),
   semester: z.number().int().optional(),
@@ -119,6 +129,8 @@ export const InsertMember = BaseSchema.pick({
   // Additional field for client-side data, not stored directly in members table
   fields: z.array(z.number().int().positive()).optional(),
 })
+
+export const InsertMember = InsertMemberFields.refine(emergencyPairOk, emergencyPairIssue)
 
 // Schema for updating a member
 export const UpdateMember = BaseSchema.partial().pick({
@@ -158,6 +170,7 @@ export const UpdateMember = BaseSchema.partial().pick({
   briefedAboutSecurity: true,
   emergencyContactName: true,
   emergencyContactPhone: true,
+  publicationConsentAt: true,
 }).extend({
   membershipNumber: z.string().trim().min(1, 'Membership number required').optional(),
   firstName: z.string().trim().min(1, 'First name required').optional(),
@@ -188,6 +201,8 @@ export const UpdateMember = BaseSchema.partial().pick({
   phoneMobile: phoneValidator,
   emergencyContactName: trimmedNullableString,
   emergencyContactPhone: phoneValidator,
+  // Update can only withdraw (null); a consent is given by the applicant
+  publicationConsentAt: z.null().optional(),
   courseId: z.number().int().positive().optional(),
   degree: z.union([z.string().trim().max(50), z.null()]).optional(),
   semester: z.number().int().optional(),
@@ -195,7 +210,11 @@ export const UpdateMember = BaseSchema.partial().pick({
   talkedTo: z.boolean().optional(),
   briefedAboutClub: z.boolean().optional(),
   briefedAboutSecurity: z.boolean().optional(),
-})
+}).refine(
+  // A partial update may carry only one of the two; the pair is judged when both are sent
+  (v) => v.emergencyContactName === undefined || v.emergencyContactPhone === undefined || emergencyPairOk(v),
+  emergencyPairIssue
+)
 
 // Schema for filtering members
 export const MemberFilter = z.object({
@@ -222,7 +241,7 @@ export type UpdateMemberType = z.infer<typeof UpdateMember>
 export type MemberFilterType = z.infer<typeof MemberFilter>
 
 // Relaxed schema for CSV imports - no strict validation
-export const InsertMemberImport = InsertMember.extend({
+export const InsertMemberImport = InsertMemberFields.extend({
   // Allow any email format in CSV imports
   emailPrivate: z.string().optional().nullable(),
   emailUniversity: z.string().optional().nullable(),

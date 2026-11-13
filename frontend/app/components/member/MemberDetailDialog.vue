@@ -97,6 +97,12 @@
             <p class="text-text-color">{{ member.isHonoraryMember ? t('common.yes') : t('common.no') }}</p>
           </div>
           <div>
+            <label class="text-sm font-semibold text-text-secondary">{{ t('members.fields.publicationConsent') }}</label>
+            <p class="text-text-color">
+              {{ member.publicationConsentAt ? t('members.fields.publicationConsentGiven', { date: formatDate(member.publicationConsentAt) }) : t('members.fields.publicationConsentNone') }}
+            </p>
+          </div>
+          <div>
             <label class="text-sm font-semibold text-text-secondary">{{ t('members.fields.membershipStartDate') }}</label>
             <p class="text-text-color">{{ formatDate(member.membershipStartDate) }}</p>
           </div>

@@ -46,6 +46,7 @@ const consents = computed(() => [
   { key: 'sepa', at: application?.consentSepaAt ?? null },
   { key: 'nda', at: application?.consentNdaAt ?? null },
   { key: 'privacy', at: application?.consentPrivacyAt ?? null },
+  { key: 'publication', at: application?.consentPublicationAt ?? null },
 ])
 </script>
 

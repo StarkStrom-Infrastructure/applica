@@ -1,7 +1,8 @@
 {
   "application": {
     "title": "Membership application",
-    "intro": "This form applies for membership of Musterverein e.V. After submitting you get an email with a confirmation link - your application only reaches us after that.",
+    "optional": "Voluntary - you can submit the application without ticking this.",
+      "intro": "This form applies for membership of Musterverein e.V. After submitting you get an email with a confirmation link - your application only reaches us after that.",
     "steps": {
       "person": "Person & contact",
       "studies": "Studies & interests",
@@ -23,12 +24,12 @@
       "phoneLandline": "Landline (optional)",
       "emailUniversity": "University email",
       "emailPrivate": "Private email",
-      "course": "Course of study",
-      "degree": "Degree",
-      "semester": "Semester",
+      "course": "Course of study (optional)",
+      "degree": "Degree (optional)",
+      "semester": "Semester (optional)",
       "interests": "Fields of interest (optional)",
-      "emergencyContactName": "Emergency contact: name",
-      "emergencyContactPhone": "Emergency contact: phone",
+      "emergencyContactName": "Emergency contact: name (optional)",
+      "emergencyContactPhone": "Emergency contact: phone (optional)",
       "accountHolder": "Account holder",
       "iban": "IBAN",
       "bic": "BIC",
@@ -42,7 +43,7 @@
       "design": "Design",
       "other": "Other"
     },
-    "emergencyHint": "Who should we contact in case of an accident?",
+    "emergencyHint": "Who should we contact in case of an accident? Both or neither.",
     "sepa": {
       "title": "SEPA direct debit mandate",
       "text": "I authorise Musterverein e.V. to collect payments from my account by direct debit. At the same time I instruct my bank to honour the direct debits drawn on my account by Musterverein e.V.",
@@ -55,7 +56,8 @@
       "statutes": "Statutes and aims accepted",
       "sepa": "SEPA direct debit mandate given",
       "nda": "Non-disclosure declaration given",
-      "privacy": "Privacy declaration acknowledged"
+      "privacy": "Privacy notice acknowledged",
+      "publication": "Photos, videos and social media"
     },
     "signature": {
       "label": "Signature",
@@ -88,6 +90,7 @@
     },
     "errors": {
       "required": "Please fill this in",
+      "emergencyPair": "Give name and phone, or leave both empty",
       "consentRequired": "Required",
       "signatureRequired": "Please sign",
       "submitFailed": "The application could not be submitted.",

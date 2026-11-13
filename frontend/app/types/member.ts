@@ -42,6 +42,8 @@ export type Member = {
   talkedTo: boolean
   briefedAboutClub: boolean
   briefedAboutSecurity: boolean
+  /** Consent to publish photos and name; null = not given or withdrawn */
+  publicationConsentAt?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -85,6 +87,8 @@ export type MemberCreate = {
 }
 
 export type MemberUpdate = {
+  /** Only null: the board can withdraw the consent */
+  publicationConsentAt?: null
   membershipNumber?: string | null
   firstName?: string
   lastName?: string

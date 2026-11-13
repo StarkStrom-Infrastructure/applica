@@ -148,6 +148,13 @@
       "when": 1794600580760,
       "tag": "0020_little_vapor",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1794602913688,
+      "tag": "0021_publication_consent",
+      "breakpoints": true
     }
   ]
 }

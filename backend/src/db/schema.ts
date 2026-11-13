@@ -106,9 +106,12 @@ export const members = pgTable('members', {
   ibanEncrypted: varchar('iban_encrypted', { length: 500 }),
   bicEncrypted: varchar('bic_encrypted', { length: 500 }),
   
-  // Notfallkontakt (aus dem Mitgliedsantrag)
+  // Notfallkontakt (aus dem Mitgliedsantrag, freiwillig)
   emergencyContactName: varchar('emergency_contact_name', { length: 200 }),
   emergencyContactPhone: varchar('emergency_contact_phone', { length: 50 }),
+
+  // Consent to publish photos/name; NULL = not given or withdrawn
+  publicationConsentAt: timestamp('publication_consent_at'),
 
   // Verknüpfungen
   ldapUid: varchar('ldap_uid', { length: 255 }), // Optional: LDAP User
@@ -260,6 +263,8 @@ export const membershipApplications = pgTable('membership_applications', {
   consentSepaAt: timestamp('consent_sepa_at'),
   consentNdaAt: timestamp('consent_nda_at'),
   consentPrivacyAt: timestamp('consent_privacy_at'),
+  // Freiwillig: Veröffentlichung von Fotos/Namen; NULL = nicht erteilt
+  consentPublicationAt: timestamp('consent_publication_at'),
   // Fassung der Erklärungen, der zugestimmt wurde (common/declarations.ts)
   declarationsVersion: varchar('declarations_version', { length: 20 }),
 

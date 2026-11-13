@@ -33,9 +33,11 @@ const application = {
   emailUniversity: null, emailPrivate: 'a@example.org', emergencyContactName: null, emergencyContactPhone: null,
   signedPlace: 'M', signedAt: '2026-01-01', accountHolder: 'A B', ibanEncrypted: null, bicEncrypted: null,
   courseId: null, degree: null, semester: null, signaturePng: null,
+  consentPublicationAt: new Date('2026-01-02T10:00:00Z'),
 }
 let insertErrors: unknown[] = []
 let inserts = 0
+const inserted: Row[] = []
 let claimable = true
 const updates: Row[] = []
 
@@ -60,9 +62,10 @@ mock.module('../../db/index', () => ({
     update: (): unknown => chain(() => []),
     delete: (): unknown => chain(() => []),
     insert: (): unknown => ({
-      values: () => ({
+      values: (v: Row) => ({
         returning: (): Promise<unknown> => {
           inserts += 1
+          inserted.push(v)
           const err = insertErrors.shift()
           if (err) return Promise.reject(err as Error)
           return Promise.resolve([{ id: 42, firstName: 'A', lastName: 'B', membershipNumber: '5' }])
@@ -98,6 +101,7 @@ beforeEach(() => {
   inserts = 0
   claimable = true
   updates.length = 0
+  inserted.length = 0
 })
 
 describe('pg error fields', () => {
@@ -131,6 +135,11 @@ describe('membership number collision with a wrapped error', () => {
 })
 
 describe('acceptApplication', () => {
+  test('carries the publication consent over to the member', async () => {
+    await acceptApplication(7, '2026-02-01', 'board')
+    expect(inserted[0]?.['publicationConsentAt']).toEqual(new Date('2026-01-02T10:00:00Z'))
+  })
+
   test('claims, creates the member and links it', async () => {
     const m = await acceptApplication(7, '2026-02-01', 'board')
     expect((m as Row)['id']).toBe(42)

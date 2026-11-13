@@ -9,6 +9,7 @@ import { createMember } from './memberService'
 import {
   DECLARATIONS,
   DECLARATIONS_VERSION,
+  OPTIONAL_DECLARATIONS,
   DECLARATION_ORDER,
   PRIVACY_NOTE,
   type DeclarationKey,
@@ -54,7 +55,7 @@ export async function createApplication(
   data: InsertMembershipApplicationType,
   submittedIp?: string
 ): Promise<{ application: RawMembershipApplication; token: string }> {
-  const { fields: fieldIds, iban, bic, website, captchaToken, consentStatutes, consentSepa, consentNda, consentPrivacy, ...rest } = data
+  const { fields: fieldIds, iban, bic, website, captchaToken, consentStatutes, consentSepa, consentNda, consentPrivacy, consentPublication, ...rest } = data
 
   if (website) {
     // The honeypot is invisible in the form; only bots fill it in
@@ -73,6 +74,7 @@ export async function createApplication(
         ...rest,
         phoneLandline: rest.phoneLandline || null,
         emailUniversity: rest.emailUniversity || null,
+        emergencyContactName: rest.emergencyContactName || null,
         emergencyContactPhone: rest.emergencyContactPhone || null,
         ibanEncrypted: encrypt(iban),
         bicEncrypted: encrypt(bic),
@@ -81,6 +83,7 @@ export async function createApplication(
         consentSepaAt: consentSepa ? now : null,
         consentNdaAt: consentNda ? now : null,
         consentPrivacyAt: consentPrivacy ? now : null,
+        consentPublicationAt: consentPublication ? now : null,
         // Which wording was accepted - see common/declarations.ts
         declarationsVersion: DECLARATIONS_VERSION,
         status: 'unconfirmed',
@@ -277,7 +280,7 @@ export async function getFormMetadata(): Promise<{
   declarations: {
     version: string
     privacyNote: string
-    items: Array<{ key: DeclarationKey; title: string; body: string; confirmation: string }>
+    items: Array<{ key: DeclarationKey; title: string; body: string; confirmation: string; optional: boolean }>
   }
 }> {
   const [courseRows, fieldRows] = await Promise.all([
@@ -296,6 +299,7 @@ export async function getFormMetadata(): Promise<{
         title: DECLARATIONS[key].title,
         body: DECLARATIONS[key].body,
         confirmation: DECLARATIONS[key].confirmation,
+        optional: OPTIONAL_DECLARATIONS.includes(key),
       })),
     },
   }
@@ -434,6 +438,8 @@ export async function acceptApplication(
       emailPrivate: application.emailPrivate,
       emergencyContactName: application.emergencyContactName,
       emergencyContactPhone: application.emergencyContactPhone,
+      // Carried over so the member record shows what the applicant allowed
+      publicationConsentAt: application.consentPublicationAt,
       membershipType: 'regular',
       isHonoraryMember: false,
       membershipStartDate,

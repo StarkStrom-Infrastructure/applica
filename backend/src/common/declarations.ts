@@ -15,12 +15,16 @@ import declarationsDe from '../i18n/locales/de/declarations.json'
  *
  * `DECLARATIONS_VERSION` is stored with every application, so a later change
  * to the wording does not silently rewrite what older applicants accepted.
- * Raise it whenever a text changes.
+ * Raise it whenever a text changes (2026-11: new privacy notice, separate
+ * optional publication consent).
  */
 
-export const DECLARATIONS_VERSION = '2026-01'
+export const DECLARATIONS_VERSION = '2026-11'
 
-export type DeclarationKey = 'statutes' | 'sepa' | 'nda' | 'privacy'
+export type DeclarationKey = 'statutes' | 'sepa' | 'nda' | 'privacy' | 'publication'
+
+/** Optional and unticked by default: the club may not require it (Art. 7 Abs. 4 DSGVO) */
+export const OPTIONAL_DECLARATIONS: readonly DeclarationKey[] = ['publication']
 
 export type Declaration = {
   /** Heading as the paper form has it */

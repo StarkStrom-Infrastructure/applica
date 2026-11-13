@@ -63,3 +63,25 @@ describe('clearBankDetailsForTransfer', () => {
     expect(clearBankDetailsForTransfer(withBank, undefined)).toBe(withBank)
   })
 })
+
+describe('emergency contact and publication consent of a member', () => {
+  const base = { firstName: 'A', lastName: 'B', membershipStartDate: '2026-01-01' }
+
+  test('name and phone are optional, but only as a pair', () => {
+    expect(InsertMember.safeParse(base).success).toBe(true)
+    expect(InsertMember.safeParse({ ...base, emergencyContactName: 'E', emergencyContactPhone: '+49 170 7654321' }).success).toBe(true)
+    expect(InsertMember.safeParse({ ...base, emergencyContactName: 'E', emergencyContactPhone: null }).success).toBe(false)
+    expect(InsertMember.safeParse({ ...base, emergencyContactName: null, emergencyContactPhone: '+49 170 7654321' }).success).toBe(false)
+  })
+
+  test('an update judges the pair only when both are sent', () => {
+    expect(UpdateMember.safeParse({ emergencyContactName: 'E' }).success).toBe(true)
+    expect(UpdateMember.safeParse({ emergencyContactName: null, emergencyContactPhone: null }).success).toBe(true)
+    expect(UpdateMember.safeParse({ emergencyContactName: 'E', emergencyContactPhone: null }).success).toBe(false)
+  })
+
+  test('the board can withdraw the publication consent, not grant it', () => {
+    expect(UpdateMember.safeParse({ publicationConsentAt: null }).success).toBe(true)
+    expect(UpdateMember.safeParse({ publicationConsentAt: '2026-01-01T00:00:00Z' }).success).toBe(false)
+  })
+})

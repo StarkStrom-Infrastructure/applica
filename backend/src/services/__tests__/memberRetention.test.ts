@@ -210,6 +210,7 @@ describe.skipIf(!TEST_DB)('members in PostgreSQL (TEST_DATABASE_URL)', () => {
         bicEncrypted: 'enc',
         accountHolder: 'Max Muster',
         emergencyContactName: 'Mama',
+        publicationConsentAt: new Date('2025-01-02T10:00:00Z'),
         studentId: '123',
         faculty: 'Inf',
         notes: 'note',
@@ -246,6 +247,7 @@ describe.skipIf(!TEST_DB)('members in PostgreSQL (TEST_DATABASE_URL)', () => {
         ibanEncrypted: 'enc',
         accountHolder: 'Max Muster',
         signaturePng: 'data:image/png;base64,AAAA',
+        consentPublicationAt: new Date('2025-01-02T10:00:00Z'),
         status,
         memberId,
         updatedAt: old ? new Date(Date.now() - 3 * 86_400_000) : new Date(),
@@ -296,6 +298,8 @@ describe.skipIf(!TEST_DB)('members in PostgreSQL (TEST_DATABASE_URL)', () => {
       }
       expect([m.firstName, m.lastName, m.membershipStartDate, m.membershipEndDate !== null, m.payment]).toEqual(['Max', 'Old', '2015-01-01', true, true])
       expect(m.membershipNumber).not.toBeNull()
+      // proof of consent for photos that may stay published: kept
+      expect(m.publicationConsentAt).toEqual(new Date('2025-01-02T10:00:00Z'))
       expect(byId.get(recent)!.minimisedAt).toBeNull()
       expect(byId.get(recent)!.iban).not.toBeNull()
       expect(byId.get(active)!.minimisedAt).toBeNull()
@@ -304,6 +308,7 @@ describe.skipIf(!TEST_DB)('members in PostgreSQL (TEST_DATABASE_URL)', () => {
       expect(await count(schema.dunningCases)).toBe(1)
       const [app] = await db.select().from(schema.membershipApplications).where(eq(schema.membershipApplications.id, appId))
       expect(app).toMatchObject({ ibanEncrypted: null, accountHolder: null, signaturePng: null, street: null, firstName: 'Max' })
+      expect(app!.consentPublicationAt).toEqual(new Date('2025-01-02T10:00:00Z'))
 
       // second run: nothing left to do
       expect((await retention.runMemberRetention({ minimiseMonths: 14, deleteYears: null, dryRun: false }))?.minimised).toBe(0)

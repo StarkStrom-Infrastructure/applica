@@ -57,8 +57,9 @@ export const InsertMembershipApplication = z.object({
   fields: z.array(z.number().int().positive()).max(20).optional(),
 
   // Emergency contact - who to call in an accident
-  emergencyContactName: z.string().trim().min(1, 'Emergency contact required').max(200),
-  emergencyContactPhone: phoneValidator,
+  // Optional, but name and phone only together (see refine below)
+  emergencyContactName: z.string().trim().max(200).optional(),
+  emergencyContactPhone: z.union([phoneValidator, z.literal('')]).optional(),
 
   // SEPA
   accountHolder: z.string().trim().min(1, 'Account holder required').max(255),
@@ -80,6 +81,8 @@ export const InsertMembershipApplication = z.object({
   consentSepa: requiredConsent,
   consentNda: requiredConsent,
   consentPrivacy: requiredConsent,
+  // Voluntary: publication of photos and name. Absent or false = not given.
+  consentPublication: z.boolean().optional(),
 
   // Spam protection: a field hidden in the form that only bots fill in
   website: z.union([z.literal(''), z.undefined()]).optional(),
@@ -88,6 +91,10 @@ export const InsertMembershipApplication = z.object({
   // in the route, not here, because the check is asynchronous.
   captchaToken: z.string().max(5000).optional(),
 })
+  .refine((v) => Boolean(v.emergencyContactName) === Boolean(v.emergencyContactPhone), {
+    message: 'Emergency contact needs both name and phone, or neither',
+    path: ['emergencyContactPhone'],
+  })
 
 export const ConfirmMembershipApplication = z.object({
   token: z.string().min(20).max(100),

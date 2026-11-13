@@ -39,6 +39,21 @@ const valid = {
 }
 
 describe('InsertMembershipApplication', () => {
+  test('the publication consent is optional', () => {
+    expect(InsertMembershipApplication.safeParse(valid).success).toBe(true)
+    expect(InsertMembershipApplication.safeParse({ ...valid, consentPublication: true }).success).toBe(true)
+    expect(InsertMembershipApplication.safeParse({ ...valid, consentPublication: false }).success).toBe(true)
+  })
+
+  test('the emergency contact is optional, but name and phone only as a pair', () => {
+    const { emergencyContactName: _n, emergencyContactPhone: _p, ...without } = valid
+    expect(InsertMembershipApplication.safeParse(without).success).toBe(true)
+    expect(InsertMembershipApplication.safeParse({ ...valid, emergencyContactName: '', emergencyContactPhone: '' }).success).toBe(true)
+    expect(InsertMembershipApplication.safeParse({ ...without, emergencyContactName: 'Erika' }).success).toBe(false)
+    expect(InsertMembershipApplication.safeParse({ ...without, emergencyContactPhone: '+49 170 7654321' }).success).toBe(false)
+    expect(InsertMembershipApplication.safeParse({ ...valid, emergencyContactPhone: 'abc' }).success).toBe(false)
+  })
+
   test('the private email is normalised to lower case', () => {
     const parsed = InsertMembershipApplication.parse(valid)
     expect(parsed.emailPrivate).toBe('max.mustermann@example.org')

@@ -233,6 +233,7 @@ export async function generateApplicationPdf(
       sepa: application.consentSepaAt,
       nda: application.consentNdaAt,
       privacy: application.consentPrivacyAt,
+      publication: application.consentPublicationAt,
     }
     const applicantName = [application.firstName, application.lastName].filter(Boolean).join(' ')
 

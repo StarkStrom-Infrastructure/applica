@@ -58,13 +58,15 @@ test('an application travels from the public form to a member', async ({ page })
 
   await test.step('the declarations are shown in full and confirmed one by one', async () => {
     const boxes = page.locator('.el-checkbox')
-    await expect(boxes).toHaveCount(4)
+    await expect(boxes).toHaveCount(5)
 
     // The wording comes from the backend and is what the PDF later prints
     await expect(page.getByText('Mit untenstehender Unterschrift')).toBeVisible()
     await expect(page.getByText(`Ich, Nora ${lastName}, verpflichte mich`)).toBeVisible()
 
-    for (let i = 0; i < 4; i++) {
+    // The fifth, the publication consent, is voluntary and starts unticked
+    await expect(boxes.nth(4)).not.toHaveClass(/is-checked/)
+    for (let i = 0; i < 5; i++) {
       await boxes.nth(i).click()
       await expect(boxes.nth(i)).toHaveClass(/is-checked/)
     }
@@ -168,6 +170,8 @@ test('an application travels from the public form to a member', async ({ page })
     const shown = (await detail.innerText()).match(/[A-Z]{2}[0-9*]{2}[0-9*]+/)?.[0] ?? ''
     expect(shown, 'the detail dialog must not show a readable IBAN').toContain('*')
     expect(await detail.innerText()).not.toContain('DE89370400440532013000')
+    // The voluntary publication consent was ticked and is carried over to the member
+    expect(await detail.innerText()).toContain('Einwilligung erteilt am')
 
     await page.keyboard.press('Escape')
   })

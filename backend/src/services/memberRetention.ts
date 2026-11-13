@@ -19,7 +19,8 @@ import { deleteMember } from './memberService'
  *
  * Members with an open dunning case are never touched. Minimising clears
  * everything but the membership record: id, number, names, membership dates,
- * fee/payment flags and the dunning cases stay. The university address goes
+ * fee/payment flags, the dunning cases and the publication consent
+ * (proof for photos that may stay published) stay. The university address goes
  * as well: dunning cases keep their own recipient address, and an open case
  * (the only one that needs a contact) blocks minimising anyway. The accepted
  * application of the member is stripped the same way (it holds IBAN, address

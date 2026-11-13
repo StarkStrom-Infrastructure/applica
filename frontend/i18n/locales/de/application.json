@@ -1,7 +1,8 @@
 {
   "application": {
     "title": "Mitgliedsantrag",
-    "intro": "Mit diesem Formular beantragst du die Mitgliedschaft bei Musterverein e.V. Nach dem Absenden bekommst du eine E-Mail mit einem Bestätigungslink – erst danach geht dein Antrag bei uns ein.",
+    "optional": "Freiwillig – du kannst den Antrag auch ohne dieses Häkchen absenden.",
+      "intro": "Mit diesem Formular beantragst du die Mitgliedschaft bei Musterverein e.V. Nach dem Absenden bekommst du eine E-Mail mit einem Bestätigungslink – erst danach geht dein Antrag bei uns ein.",
     "steps": {
       "person": "Person & Kontakt",
       "studies": "Studium & Interessen",
@@ -23,12 +24,12 @@
       "phoneLandline": "Telefon Festnetz (optional)",
       "emailUniversity": "E-Mail Hochschule",
       "emailPrivate": "E-Mail Privat",
-      "course": "Studiengang",
-      "degree": "Abschluss",
-      "semester": "Semester",
+      "course": "Studiengang (optional)",
+      "degree": "Abschluss (optional)",
+      "semester": "Semester (optional)",
       "interests": "Interessensgebiete (optional)",
-      "emergencyContactName": "Notfallkontakt: Name",
-      "emergencyContactPhone": "Notfallkontakt: Telefon",
+      "emergencyContactName": "Notfallkontakt: Name (optional)",
+      "emergencyContactPhone": "Notfallkontakt: Telefon (optional)",
       "accountHolder": "Name des Kontoinhabers",
       "iban": "IBAN",
       "bic": "BIC",
@@ -42,7 +43,7 @@
       "design": "Gestaltung",
       "other": "Sonstiges"
     },
-    "emergencyHint": "Wer soll z. B. bei einem Unfall verständigt werden?",
+    "emergencyHint": "Wer soll z. B. bei einem Unfall verständigt werden? Beide Angaben oder keine.",
     "sepa": {
       "title": "SEPA-Lastschriftmandat",
       "text": "Ich ermächtige den Musterverein e.V., Zahlungen von meinem Konto mittels Lastschrift einzuziehen. Zugleich weise ich mein Kreditinstitut an, die vom Musterverein e.V. auf mein Konto gezogenen Lastschriften einzulösen.",
@@ -55,7 +56,8 @@
       "statutes": "Satzung und Ziele anerkannt",
       "sepa": "SEPA-Lastschriftmandat erteilt",
       "nda": "Verschwiegenheitserklärung abgegeben",
-      "privacy": "Datenschutzerklärung zur Kenntnis genommen"
+      "privacy": "Datenschutzhinweise zur Kenntnis genommen",
+      "publication": "Fotos, Videos und Social Media"
     },
     "signature": {
       "label": "Unterschrift",
@@ -88,6 +90,7 @@
     },
     "errors": {
       "required": "Bitte ausfüllen",
+      "emergencyPair": "Bitte Name und Telefon angeben oder beides leer lassen",
       "consentRequired": "Erforderlich",
       "signatureRequired": "Bitte unterschreiben",
       "submitFailed": "Antrag konnte nicht abgesendet werden.",

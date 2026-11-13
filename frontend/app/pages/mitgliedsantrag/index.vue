@@ -16,8 +16,8 @@ const notify = useNotification()
 const { isValidEmail, isValidPhone, validateIbanFormat } = useFormValidation()
 const { privacyUrl } = useRuntimeConfig().public
 
-type DeclarationKey = 'statutes' | 'sepa' | 'nda' | 'privacy'
-type Declaration = { key: DeclarationKey; title: string; body: string; confirmation: string }
+type DeclarationKey = 'statutes' | 'sepa' | 'nda' | 'privacy' | 'publication'
+type Declaration = { key: DeclarationKey; title: string; body: string; confirmation: string; optional?: boolean }
 type Metadata = {
   courses: Array<{ id: number; name: string }>
   fields: Array<{ id: number; name: string }>
@@ -35,6 +35,7 @@ const CONSENT_FIELDS = {
   sepa: 'consentSepa',
   nda: 'consentNda',
   privacy: 'consentPrivacy',
+  publication: 'consentPublication',
 } as const
 const consentFieldFor = (key: DeclarationKey): (typeof CONSENT_FIELDS)[DeclarationKey] => CONSENT_FIELDS[key]
 
@@ -88,6 +89,8 @@ const form = ref({
   consentSepa: false,
   consentNda: false,
   consentPrivacy: false,
+  // Voluntary, unticked by default
+  consentPublication: false,
   // Honeypot: hidden in the layout, only bots fill it in
   website: '',
 })
@@ -159,10 +162,14 @@ function validateStep(): boolean {
   }
 
   if (step.value === 1) {
-    if (!requireFields('emergencyContactName', 'emergencyContactPhone')) {
+    // Optional, but name and phone only together
+    const hasName = Boolean(form.value.emergencyContactName.trim())
+    const hasPhone = Boolean(form.value.emergencyContactPhone.trim())
+    if (hasName !== hasPhone) {
+      errors.value = { [hasName ? 'emergencyContactPhone' : 'emergencyContactName']: t('application.errors.emergencyPair') }
       return false
     }
-    if (!isValidPhone(form.value.emergencyContactPhone)) {
+    if (hasPhone && !isValidPhone(form.value.emergencyContactPhone)) {
       errors.value = { emergencyContactPhone: t('validation.phone.invalidFormat') }
       return false
     }
@@ -220,6 +227,8 @@ async function submit(): Promise<void> {
         ...rest,
         faculty: isOtherFaculty.value ? facultyOther : faculty,
         phoneLandline: rest.phoneLandline || undefined,
+        emergencyContactName: rest.emergencyContactName.trim() || undefined,
+        emergencyContactPhone: rest.emergencyContactPhone.trim() || undefined,
         degree: rest.degree || undefined,
         captchaToken: captchaToken.value || undefined,
       },
@@ -399,6 +408,7 @@ async function submit(): Promise<void> {
               <h3 class="font-semibold">{{ declaration.title }}</h3>
               <p class="text-sm whitespace-pre-line text-justify">{{ declarationText(declaration) }}</p>
               <FormField :error="errors[consentFieldFor(declaration.key)]">
+                <small v-if="declaration.optional" class="text-text-secondary">{{ t('application.consents.optional') }}</small>
                 <el-checkbox v-model="form[consentFieldFor(declaration.key)]">
                   <span class="whitespace-normal">{{ declaration.confirmation }}</span>
                 </el-checkbox>

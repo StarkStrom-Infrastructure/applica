@@ -497,6 +497,12 @@
         </div>
       </div>
 
+      <!-- The applicant gives the consent; the board can only record its withdrawal -->
+      <div v-if="mode === 'edit' && canEditBank && member?.publicationConsentAt" class="flex items-center gap-3">
+        <el-checkbox id="withdrawPublication" v-model="withdrawPublication" />
+        <label for="withdrawPublication">{{ t('members.fields.publicationConsentWithdraw') }}</label>
+      </div>
+
       <!-- Notes -->
       <div>
         <h3 class="font-semibold text-lg mb-3 border-b border-surface-border pb-2 text-text-color">{{ t('members.form.sections.notes') }}</h3>
@@ -567,6 +573,7 @@ const logger = useLogger('MemberFormDialog')
 // Editing: an empty IBAN field means "keep what is stored", so removing a
 // bank account needs its own switch
 const removeBankDetails = ref(false)
+const withdrawPublication = ref(false)
 // Paying by transfer: the bank fields are hidden and nothing of them is sent
 const byTransfer = computed(() => form.paymentMethod === 'transfer')
 
@@ -744,6 +751,7 @@ watch(
     form.iban = ''
     form.bic = newMember.bic || ''
     removeBankDetails.value = false
+    withdrawPublication.value = false
     form.notes = newMember.notes || ''
   },
   { immediate: true }
@@ -895,6 +903,7 @@ const handleSubmit = (): void => {
             ...(!removeBankDetails.value && form.bic ? { bic: form.bic } : {}),
           }),
       notes: form.notes || null,
+      ...(withdrawPublication.value ? { publicationConsentAt: null } : {}),
     }
     emit('save', update)
   }

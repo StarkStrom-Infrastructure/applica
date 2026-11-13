@@ -34,6 +34,10 @@
       "talkedTo": "Talked To",
       "briefedAboutClub": "Briefed About Club",
       "briefedAboutSecurity": "Briefed About Security",
+      "publicationConsent": "Publication",
+      "publicationConsentGiven": "Consent given on {date}",
+      "publicationConsentWithdraw": "Withdraw publication consent",
+      "publicationConsentNone": "No consent",
       "notes": "Notes"
     },
     "form": {
@@ -256,6 +260,9 @@
       },
       "filter": {
         "allTypesPlaceholder": "All Types",
+        "publicationAll": "Publication: all",
+        "publicationYes": "Publication allowed",
+        "publicationNo": "No consent",
         "searchPlaceholder": "Search",
         "activeOptions": {
           "all": "All Members",

@@ -404,6 +404,10 @@ app.put(
     // must not reach a leader/board account
     const before = await memberService.getMemberById(id)
     await assertBankAccess(data, operatorUid, before)
+    // Withdrawing the publication consent is the board's to record
+    if ('publicationConsentAt' in data && !(await isBoardMember(operatorUid))) {
+      return c.json({ message: 'Only the board can change the publication consent' }, StatusCodes.FORBIDDEN)
+    }
     if (data.ldapUid && data.ldapUid !== before?.ldapUid) await guardLdapUid(data.ldapUid, operatorUid)
     // Only the board writes the LDAP mail (authentik recovery address); others
     // change the member record only
