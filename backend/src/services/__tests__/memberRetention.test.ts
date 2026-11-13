@@ -1,5 +1,5 @@
 import { resetConfig } from '../../config'
-import { afterAll, afterEach, beforeAll, describe, expect, mock, spyOn, test } from 'bun:test'
+import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
 
 /**
@@ -136,21 +136,19 @@ describe.skipIf(!TEST_DB)('members in PostgreSQL (TEST_DATABASE_URL)', () => {
   let retention: typeof import('../memberRetention')
   let memberService: typeof import('../memberService')
   let realFetch: typeof fetch
-  let realLdap: Record<string, unknown>
-  let realDb: Record<string, unknown>
+  let restoreLdap: () => void
+  let restoreDb: () => void
 
   beforeAll(async () => {
-    realLdap = { ...(await import('../../ldap')) }
-    realDb = { ...(await import('../../db/index')) }
-    const real = await import('../../db/db')
+    const { drizzle } = await import('drizzle-orm/postgres-js')
+    const postgres = (await import('postgres')).default
     schema = await import('../../db/schema')
-    void mock.module('../../db/index', () => ({ ...real, ...schema }))
-    void mock.module('../../ldap', () => ({
-      ...realLdap,
-      getLdapClient: async (): Promise<unknown> => fakeClient,
+    db = drizzle(postgres(TEST_DB as string), { schema })
+    restoreDb = (await import('../../db/db')).overrideDb(db)
+    restoreLdap = (await import('../../ldap')).overrideLdap({
+      getLdapClient: async (): Promise<never> => fakeClient as never,
       safeUnbind: async (): Promise<void> => undefined,
-    }))
-    db = real.db
+    })
     const orm = await import('drizzle-orm')
     sql = orm.sql
     eq = orm.eq
@@ -180,8 +178,8 @@ describe.skipIf(!TEST_DB)('members in PostgreSQL (TEST_DATABASE_URL)', () => {
   })
 
   afterAll(() => {
-    void mock.module('../../ldap', () => realLdap)
-    void mock.module('../../db/index', () => realDb)
+    restoreLdap()
+    restoreDb()
   })
 
   const yearsAgo = (years: number, extraDays = 0): string => {

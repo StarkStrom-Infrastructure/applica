@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, mock, spyOn, test } from 'bun:test'
+import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import { resetConfig } from '../../config'
 import { readdirSync, readFileSync } from 'node:fs'
 
@@ -26,20 +26,20 @@ resetConfig()
 
 // uid -> entryUUID of the directory right now
 const directory: Record<string, string> = {}
-const realLdap = { ...(await import('../../ldap')) }
-mock.module('../../ldap', () => ({
-  ...realLdap,
-  getLdapClient: async (): Promise<unknown> => ({
+const { overrideLdap } = await import('../../ldap')
+const restoreLdap = overrideLdap({
+  getLdapClient: async (): Promise<never> => ({
     search: async (_dn: string, opts: { filter: string }): Promise<unknown> => {
       const uid = /^\(uid=(.*)\)$/.exec(opts.filter)?.[1] ?? ''
       return { searchEntries: directory[uid] ? [{ dn: `uid=${uid}`, entryUUID: directory[uid] }] : [] }
     },
     unbind: async (): Promise<void> => undefined,
-  }),
+  }) as never,
   safeUnbind: async (): Promise<void> => undefined,
-}))
+})
 afterAll(() => {
-  mock.module('../../ldap', () => realLdap)
+  restoreLdap()
+  restoreDb?.()
   for (const key of setForThisFile) delete process.env[key]
   resetConfig()
 })
@@ -66,6 +66,8 @@ describe('import date validation', () => {
   })
 })
 
+let restoreDb: (() => void) | undefined
+
 describe.skipIf(!TEST_DB)('members in PostgreSQL (TEST_DATABASE_URL)', () => {
   let db: typeof import('../../db/index')['db']
   let schema: typeof import('../../db/schema')
@@ -85,10 +87,8 @@ describe.skipIf(!TEST_DB)('members in PostgreSQL (TEST_DATABASE_URL)', () => {
     const { drizzle } = await import('drizzle-orm/postgres-js')
     const postgres = (await import('postgres')).default
     schema = await import('../../db/schema')
-    const real = { db: drizzle(postgres(TEST_DB as string), { schema }) }
-    mock.module('../../db/index', () => ({ ...real, ...schema }))
-    mock.module('../../db/db', () => real)
-    db = real.db
+    db = drizzle(postgres(TEST_DB as string), { schema })
+    restoreDb = (await import('../../db/db')).overrideDb(db)
     const orm = await import('drizzle-orm')
     eq = orm.eq
     await db.execute(orm.sql.raw('DROP SCHEMA public CASCADE; CREATE SCHEMA public'))

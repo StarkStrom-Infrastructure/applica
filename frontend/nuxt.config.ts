@@ -14,13 +14,15 @@ export default defineNuxtConfig({
       appVersion: 'dev',
       appCommit: '',
       // Imprint and privacy policy of the club - required by law on the
-      // public application form (NUXT_PUBLIC_IMPRINT_URL / _PRIVACY_URL)
+      // public application form (NUXT_PUBLIC_IMPRINT_URL / _PRIVACY_URL);
+      // the statutes the applicant accepts (NUXT_PUBLIC_STATUTES_URL, optional)
       // Which captcha the backend uses (CAPTCHA_PROVIDER: none|altcha|turnstile):
       // only selects what the Content-Security-Policy lets through
       // (NUXT_PUBLIC_CAPTCHA_PROVIDER)
       captchaProvider: 'none',
       imprintUrl: '',
       privacyUrl: '',
+      statutesUrl: '',
       // Nuxt automatically maps NUXT_PUBLIC_API_BASE_URL env var to this at runtime
       // Fallback chain: NUXT_PUBLIC_API_BASE_URL → PUBLIC_API_BASE_URL → hardcoded default
       apiBaseURL: process.env.NUXT_PUBLIC_API_BASE_URL || process.env.PUBLIC_API_BASE_URL || process.env.API_BASE_URL || 'http://localhost:8080/api',

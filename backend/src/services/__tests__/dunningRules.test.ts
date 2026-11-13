@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, mock, spyOn, test } from 'bun:test'
+import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import { resetConfig } from '../../config'
 import { readdirSync, readFileSync } from 'node:fs'
 
@@ -112,6 +112,7 @@ describe('letter snapshot', () => {
 
 describe.skipIf(!TEST_DB)('dunning in PostgreSQL (TEST_DATABASE_URL)', () => {
   let db: typeof import('../../db/index')['db']
+  let restoreDb: () => void
   let schema: typeof import('../../db/schema')
   let sendMail: ReturnType<typeof spyOn>
   const operatorUid = 'vorstand'
@@ -138,10 +139,8 @@ describe.skipIf(!TEST_DB)('dunning in PostgreSQL (TEST_DATABASE_URL)', () => {
     const { drizzle } = await import('drizzle-orm/postgres-js')
     const postgres = (await import('postgres')).default
     schema = await import('../../db/schema')
-    const real = { db: drizzle(postgres(TEST_DB as string), { schema }) }
-    mock.module('../../db/index', () => ({ ...real, ...schema }))
-    mock.module('../../db/db', () => real)
-    db = real.db
+    db = drizzle(postgres(TEST_DB as string), { schema })
+    restoreDb = (await import('../../db/db')).overrideDb(db)
     const { sql } = await import('drizzle-orm')
     const mail = await import('../emailService')
     sendMail = spyOn(mail.transporter, 'sendMail').mockResolvedValue({} as never)
@@ -159,6 +158,7 @@ describe.skipIf(!TEST_DB)('dunning in PostgreSQL (TEST_DATABASE_URL)', () => {
   })
 
   afterAll(() => {
+    restoreDb()
     sendMail.mockRestore()
   })
 

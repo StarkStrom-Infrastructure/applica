@@ -4,7 +4,16 @@ import { logger } from './common/logger'
 
 // Optional: boardDn (without it nobody can use dunning), memberDn (member
 // self-service), startTls (STARTTLS upgrade of a plaintext ldap:// connection)
-export const ldapConfig = { ...getConfig().ldap }
+type LdapConfig = ReturnType<typeof getConfig>['ldap']
+// Read through to getConfig() so resetConfig() after a test's env setup applies
+export const ldapConfig: LdapConfig = new Proxy({} as LdapConfig, {
+  get: (_t, prop) => Reflect.get(getConfig().ldap, prop),
+  ownKeys: () => Reflect.ownKeys(getConfig().ldap),
+  getOwnPropertyDescriptor: (_t, prop) => {
+    const d = Reflect.getOwnPropertyDescriptor(getConfig().ldap, prop)
+    return d && { ...d, configurable: true }
+  },
+})
 
 async function bindWithTimeout(client: Client, dn: string, password: string, timeoutMs: number): Promise<void> {
   return Promise.race([
@@ -18,7 +27,7 @@ async function bindWithTimeout(client: Client, dn: string, password: string, tim
  * (LDAP_START_TLS=true). Used for both the shared admin client and the
  * per-login user-bind client so encryption is applied consistently.
  */
-export async function createLdapClient(): Promise<Client> {
+async function realCreateLdapClient(): Promise<Client> {
   const client = new Client({
     url: ldapConfig.url,
     // best-effort socket/connect timeouts (may be ignored depending on environment)
@@ -33,8 +42,8 @@ export async function createLdapClient(): Promise<Client> {
   return client
 }
 
-export async function getLdapClient(): Promise<Client> {
-  const client = await createLdapClient()
+async function realGetLdapClient(): Promise<Client> {
+  const client = await impl.createLdapClient()
 
   try {
     await bindWithTimeout(client, ldapConfig.adminDn, ldapConfig.adminPassword, ldapConfig.opTimeout)
@@ -54,7 +63,7 @@ export async function getLdapClient(): Promise<Client> {
   return client
 }
 
-export async function safeUnbind(client?: Client): Promise<void> {
+async function realSafeUnbind(client?: Client): Promise<void> {
   if (!client) return
   try {
     await client.unbind()
@@ -62,5 +71,26 @@ export async function safeUnbind(client?: Client): Promise<void> {
     // log and ignore - unbind failures should not crash the request
     // prefer structured logging
     logger.warn('LDAP unbind failed', { err: String(err) })
+  }
+}
+
+type LdapImpl = {
+  createLdapClient: () => Promise<Client>
+  getLdapClient: () => Promise<Client>
+  safeUnbind: (client?: Client) => Promise<void>
+}
+const real: LdapImpl = { createLdapClient: realCreateLdapClient, getLdapClient: realGetLdapClient, safeUnbind: realSafeUnbind }
+let impl: LdapImpl = real
+
+export const createLdapClient = (): Promise<Client> => impl.createLdapClient()
+export const getLdapClient = (): Promise<Client> => impl.getLdapClient()
+export const safeUnbind = (client?: Client): Promise<void> => impl.safeUnbind(client)
+
+/** Tests only: replace parts of the connection layer until the returned function is called */
+export function overrideLdap(parts: Partial<LdapImpl>): () => void {
+  const previous = impl
+  impl = { ...previous, ...parts }
+  return () => {
+    impl = previous
   }
 }

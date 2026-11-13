@@ -14,6 +14,7 @@ services:
       # Imprint and privacy policy are required on the public application form
       - NUXT_PUBLIC_IMPRINT_URL=https://example.org/impressum
       - NUXT_PUBLIC_PRIVACY_URL=https://example.org/datenschutz
+      - NUXT_PUBLIC_STATUTES_URL=https://example.org/satzung
       - NUXT_PUBLIC_CAPTCHA_PROVIDER=${CAPTCHA_PROVIDER:-altcha}
     networks:
       - applica-test

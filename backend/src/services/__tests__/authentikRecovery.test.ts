@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, mock, spyOn, test } from 'bun:test'
+import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import { resetConfig } from '../../config'
 import { readdirSync, readFileSync } from 'node:fs'
 
@@ -166,19 +166,15 @@ describe.skipIf(!TEST_DB)('jobs in PostgreSQL (TEST_DATABASE_URL)', () => {
   let realFetch: typeof fetch
   let sendMail: ReturnType<typeof spyOn>
   let memberId: number
+  let restoreDb: () => void
 
   beforeAll(async () => {
-    // Other test files replace db/index with a stand-in for the whole run
-    // (bun shares one module registry); put the real client back
-    // and its own client: db/db.ts may already have been loaded with another
-    // file's dummy DATABASE_URL, which it keeps for the whole run
+    // Its own client: db/db.ts may already have been loaded with another file's dummy DATABASE_URL
     const { drizzle } = await import('drizzle-orm/postgres-js')
     const postgres = (await import('postgres')).default
     schema = await import('../../db/schema')
-    const real = { db: drizzle(postgres(TEST_DB as string), { schema }) }
-    mock.module('../../db/index', () => ({ ...real, ...schema }))
-    mock.module('../../db/db', () => real)
-    sql = real.db
+    sql = drizzle(postgres(TEST_DB as string), { schema })
+    restoreDb = (await import('../../db/db')).overrideDb(sql)
     rawSql = (await import('drizzle-orm')).sql
     const mail = await import('../emailService')
     sendMail = spyOn(mail.transporter, 'sendMail').mockResolvedValue({} as never)
@@ -202,6 +198,7 @@ describe.skipIf(!TEST_DB)('jobs in PostgreSQL (TEST_DATABASE_URL)', () => {
   })
 
   afterAll(() => {
+    restoreDb()
     sendMail.mockRestore()
     for (const k of KEYS) {
       if (saved[k] === undefined) delete process.env[k]

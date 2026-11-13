@@ -1,4 +1,4 @@
-import { describe, expect, test, mock, beforeEach, afterAll } from 'bun:test'
+import { describe, expect, test, spyOn, beforeEach, afterAll } from 'bun:test'
 import { resetConfig } from '../../config'
 import { Hono } from 'hono'
 import { sign } from 'hono/jwt'
@@ -41,21 +41,9 @@ const SECRET = process.env['JWT_SECRET'] as string
 const groups: Record<string, string[]> = {}
 const groupOf = (dn: string): string[] => groups[dn] ?? []
 
-mock.module('../../ldap', () => ({
-  ldapConfig: {
-    url: 'ldap://127.0.0.1:1',
-    baseDn: 'dc=example,dc=org',
-    adminDn: 'cn=admin,dc=example,dc=org',
-    adminPassword: 'unused',
-    fieldLeaderDn: process.env['LDAP_LEADER_DN'],
-    boardDn: process.env['LDAP_BOARD_DN'],
-    memberDn: process.env['LDAP_MEMBER_GROUP_DN'],
-    peopleOu: 'ou=people',
-    defaultGroups: [],
-    opTimeout: 100,
-    startTls: false,
-  },
-  getLdapClient: async (): Promise<unknown> => ({
+const { overrideLdap } = await import('../../ldap')
+const restoreLdap = overrideLdap({
+  getLdapClient: async (): Promise<never> => ({
     search: async (dn: string, opts: { filter: string }): Promise<unknown> => {
       // A person lookup (ldapGuard): every uid exists below the people OU
       const person = /^\(uid=(.*)\)$/.exec(opts.filter)?.[1]
@@ -66,32 +54,26 @@ mock.module('../../ldap', () => ({
       return { searchEntries: groupOf(dn).includes(uid) ? [{ dn }] : [] }
     },
     unbind: async (): Promise<void> => undefined,
-  }),
+  }) as never,
   createLdapClient: async (): Promise<never> => {
     throw new Error('not in this test')
   },
   safeUnbind: async (): Promise<void> => undefined,
-}))
-
-// The real matcher, put back after this file: bun's module mocks outlive the file and would replace it in ldapMatcher.test.ts
-const realMatcher = { ...(await import('../../services/ldapMatcher')) }
-afterAll(() => {
-  mock.module('../../services/ldapMatcher', () => realMatcher)
 })
 
 // Proposes the uid of the first member for everybody
-mock.module('../../services/ldapMatcher', () => ({
-  bulkLinkMembers: async (): Promise<unknown> => ({}),
-  proposeLdapLinks: async (_client: unknown, list: { id: number }[]): Promise<unknown[]> =>
-    list.map((m) => ({
-      memberId: m.id,
-      proposedUid: 'taken',
-      proposedUser: { uid: 'taken' },
-      matchScore: 1,
-      alternativeMatches: [],
-      isUnmatched: false,
-    })),
-}))
+const matcher = await import('../../services/ldapMatcher')
+const bulkLink = spyOn(matcher, 'bulkLinkMembers').mockResolvedValue({} as never)
+const propose = spyOn(matcher, 'proposeLdapLinks').mockImplementation(async (_client, list) =>
+  list.map((m) => ({
+    memberId: m.id,
+    proposedUid: 'taken',
+    proposedUser: { uid: 'taken' },
+    matchScore: 1,
+    alternativeMatches: [],
+    isUnmatched: false,
+  })) as never
+)
 
 type Row = Record<string, unknown>
 let selectRows: Row[] = []
@@ -116,9 +98,8 @@ function chain(): unknown {
   return query
 }
 
-mock.module('../../db/index', () => ({
-  db: { select: chain, update: chain, insert: chain, query: {} },
-}))
+const { overrideDb } = await import('../../db/db')
+const restoreDb = overrideDb({ select: chain, update: chain, insert: chain, query: {} })
 
 const { fields, courses, auth, ldapUser, members, metadata, membershipApplications, dunning, me } = await import('../index')
 
@@ -135,7 +116,10 @@ app.route('/', members.app)
 app.route('/', metadata.app)
 
 afterAll(() => {
-  mock.restore()
+  restoreLdap()
+  restoreDb()
+  bulkLink.mockRestore()
+  propose.mockRestore()
   for (const key of setForThisFile) delete process.env[key]
   resetConfig()
 })

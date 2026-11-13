@@ -10,6 +10,7 @@ services:
       # Legally required on the public membership application form
       - NUXT_PUBLIC_IMPRINT_URL=${IMPRINT_URL}
       - NUXT_PUBLIC_PRIVACY_URL=${PRIVACY_URL}
+      - NUXT_PUBLIC_STATUTES_URL=${STATUTES_URL:-}
       - NUXT_PUBLIC_CAPTCHA_PROVIDER=${CAPTCHA_PROVIDER:-none}
       # API address for server-side rendering; empty = the public one
       - NUXT_API_BASE_URL=${NUXT_API_BASE_URL:-}

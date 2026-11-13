@@ -1,0 +1,31 @@
+{
+  "privacyNote": "Ihre personenbezogenen Daten werden nur zum rechtmäßigen Zweck der Aufgabenerfüllung des Musterverein e.V. gespeichert und genutzt.",
+  "order": [
+    "statutes",
+    "sepa",
+    "nda",
+    "privacy"
+  ],
+  "items": {
+    "statutes": {
+      "title": "Hinweise zur Mitgliedschaft",
+      "body": "Mit untenstehender Unterschrift bestätigt der Antragssteller, dass er die Ziele und insbesondere die Satzung des Musterverein e.V. anerkennt. Es wird darauf hingewiesen, dass die Mitgliedschaft für ein Geschäftsjahr gilt und – sofern nicht fristgerecht gekündigt wurde – jeweils um ein weiteres Geschäftsjahr verlängert wird. Ein Geschäftsjahr beginnt am 01. Oktober eines jeden Jahres und endet am 30. September des folgenden Jahres. Ein freiwilliger Austritt erfolgt durch schriftliche Erklärung gegenüber einem Mitglied des Vorstands. Er ist nur zum Schluss eines Geschäftsjahrs unter Einhaltung einer Kündigungsfrist von 3 Monaten zulässig. Die Mitgliedschaft beginnt nach einer dreimonatigen Probezeit, die nach erfolgreicher Beendigung direkt in den Stand eines aktiven Mitglieds übergeht.",
+      "confirmation": "Ich erkenne die Ziele und insbesondere die Satzung des Musterverein e.V. an und habe die vorstehenden Hinweise zur Mitgliedschaft zur Kenntnis genommen."
+    },
+    "sepa": {
+      "title": "SEPA-Lastschriftmandat",
+      "body": "Ich ermächtige den Musterverein e.V. Zahlungen von meinem Konto mittels Lastschrift einzuziehen. Zugleich weise ich mein Kreditinstitut an, die von Musterverein e.V. auf mein Konto gezogenen Lastschriften einzulösen.\n\nHinweis: Ich kann innerhalb von acht Wochen, beginnend mit dem Belastungsdatum, die Erstattung des belasteten Betrages verlangen. Es gelten dabei die mit meinem Kreditinstitut vereinbarten Bedingungen.",
+      "confirmation": "Ich erteile das vorstehende SEPA-Lastschriftmandat."
+    },
+    "nda": {
+      "title": "Geheimhaltungs-/Verschwiegenheitserklärung",
+      "body": "Ich, {name}, verpflichte mich gegenüber dem Musterverein e.V. (Informationsgeber), über sämtliche mir im Zusammenhang mit meinen Aufgaben zugänglich gemachten Informationen, Konzepten, Geschäftsvorgängen sowie personenbezogene Daten des Musterverein e.V., seiner Sponsoren und seiner Mitglieder unbefristet geheim zu halten, hierüber absolutes Stillschweigen zu bewahren und sie weder ganz noch teilweise in einer nicht oder unwesentlich veränderten Form aufzuzeichnen, an Dritte weiterzugeben oder zu verwerten. Mir ist bewusst, dass ein Verstoß gegen diese Vereinbarung zu einem Schaden auf Seiten des Informationsgebers führen kann.",
+      "confirmation": "Ich gebe die vorstehende Geheimhaltungs-/Verschwiegenheitserklärung ab."
+    },
+    "privacy": {
+      "title": "Datenschutzerklärung",
+      "body": "Der Verein Musterverein e.V. erhebt mit dem Beitritt die folgenden Daten seiner Mitglieder: Name, Vorname, Geburtsdatum, Matrikelnummer, Fakultät, Hochschul-E-Mail-Adresse, Anschrift, Telefon- und Mobiltelefonnummer, private E-Mail-Adresse und Kontodaten. Diese Daten werden im Rahmen der Mitgliedschaft verarbeitet und gespeichert.\n\nDer Verein veröffentlicht Daten seiner Mitglieder auf der Homepage, in Veröffentlichungen und in sozialen Medien (z.B. Instagram) nur, wenn das Mitglied nicht widersprochen hat. Der für die Veröffentlichung verantwortliche Vereinsvorstand ist verpflichtet, alle Maßnahmen zur Gewährleistung des Datenschutzes zu ergreifen, die durch die Umstände geboten erscheinen. Angesichts der besonderen Eigenschaften von Online-Verfahren (insb. Internet), kann dieser den Datenschutz jedoch nicht umfassend garantieren. Daher nimmt das Vereinsmitglied die Risiken für eine Persönlichkeitsverletzung zur Kenntnis, und ist sich bewusst, dass die personenbezogenen Daten auch in Staaten abrufbar sind, die keine der Bundesrepublik Deutschland vergleichbaren Datenschutzbestimmungen kennen. Ferner ist nicht garantiert, dass die Daten vertraulich bleiben, die inhaltliche Richtigkeit fortbesteht und die Daten nicht verändert werden können.",
+      "confirmation": "Die vorstehenden Hinweise habe ich zur Kenntnis genommen und erkläre mich einverstanden."
+    }
+  }
+}

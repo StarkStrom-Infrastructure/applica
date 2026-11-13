@@ -11,4 +11,22 @@ export const migrateDb = drizzle(migrationClient)
 
 // Database connection for client use
 const queryClient = postgres(getConfig().databaseUrl)
-export const db = drizzle(queryClient, { schema })
+const realDb = drizzle(queryClient, { schema })
+let current: typeof realDb = realDb
+
+// Delegates to the current instance so tests can swap it (overrideDb) without module mocks
+export const db: typeof realDb = new Proxy(realDb, {
+  get(_target, prop) {
+    const value: unknown = Reflect.get(current, prop)
+    return typeof value === 'function' ? value.bind(current) : value
+  },
+})
+
+/** Tests only: use `stub` as the database until the returned function is called */
+export function overrideDb(stub: unknown): () => void {
+  const previous = current
+  current = stub as typeof realDb
+  return () => {
+    current = previous
+  }
+}

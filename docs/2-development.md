@@ -81,6 +81,14 @@ Anything needing a database or LDAP is covered by the browser tests below
 rather than here; the confirmation route test stands the database in with
 a stub that answers its two queries.
 
+### Stand-ins in backend tests
+
+Do not use `mock.module`: in a single `bun test` process it stays active for every later file. Swap
+the dependency instead and undo it in `afterAll`: `overrideDb(stub)` (`db/db.ts`) and `overrideLdap({...})`
+(`ldap.ts`) return a restore function; `withLdap` takes a connector; plain service functions are replaced
+with `spyOn(await import('../x'), 'fn')` and `mockRestore()`. LDAP settings come from the environment plus
+`resetConfig()`, not from a mocked `ldapConfig`.
+
 ### Browser tests
 
 `e2e/` drives the real thing against the [test stack](3-test-stack.md),

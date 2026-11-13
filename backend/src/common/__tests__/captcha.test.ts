@@ -1,16 +1,24 @@
-import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { resetConfig } from '../../config'
 
-// The replay store is the database; here it is a set
+// The replay store is the database; here a stand-in that keeps the inserted hashes in a set.
+// Imported modules read DATABASE_URL at load time; nothing connects to it.
+const setDbUrl = process.env['DATABASE_URL'] === undefined
+if (setDbUrl) process.env['DATABASE_URL'] = 'postgres://test@127.0.0.1:1/test'
 const used = new Set<string>()
-mock.module('../captchaReplay', () => ({
-  consumeChallenge: async (signature: string): Promise<boolean> => {
-    if (used.has(signature)) return false
-    used.add(signature)
-    return true
-  },
-  deleteExpiredChallenges: async (): Promise<number> => 0,
-}))
+const insertStub = {
+  values: (row: { hash: string }) => ({
+    onConflictDoNothing: () => ({
+      returning: async (): Promise<unknown[]> => {
+        if (used.has(row.hash)) return []
+        used.add(row.hash)
+        return [{ hash: row.hash }]
+      },
+    }),
+  }),
+}
+const { overrideDb } = await import('../../db/db')
+const restoreDb = overrideDb({ insert: () => insertStub })
 
 const { altchaHmacKey, createAltchaChallenge, verifyCaptcha } = await import('../captcha')
 const { solveChallenge } = await import('altcha-lib')
@@ -30,6 +38,8 @@ beforeAll(() => {
 })
 
 afterAll(() => {
+  restoreDb()
+  if (setDbUrl) delete process.env['DATABASE_URL']
   for (const k of keys) {
     if (saved[k] === undefined) delete process.env[k]
     else process.env[k] = saved[k]

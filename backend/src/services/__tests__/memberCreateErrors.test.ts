@@ -1,4 +1,4 @@
-import { describe, expect, test, mock, beforeEach, afterAll } from 'bun:test'
+import { describe, expect, test, beforeEach, afterAll } from 'bun:test'
 import { resetConfig } from '../../config'
 
 /**
@@ -58,8 +58,8 @@ function chain(rows: () => unknown): unknown {
   return q
 }
 
-mock.module('../../db/index', () => ({
-  db: {
+const { overrideDb } = await import('../../db/db')
+const restoreDb = overrideDb({
     select: (): unknown => chain(() => [application]),
     update: (): unknown => chain(() => []),
     delete: (): unknown => chain(() => []),
@@ -74,22 +74,19 @@ mock.module('../../db/index', () => ({
         },
       }),
     }),
-  },
-}))
-// Keep the real exports (createLdapClient etc.): bun's module mocks leak into later test files
-const realLdap = await import('../../ldap')
-mock.module('../../ldap', () => ({
-  ...realLdap,
+})
+const { overrideLdap } = await import('../../ldap')
+const restoreLdap = overrideLdap({
   getLdapClient: (): Promise<never> => Promise.reject(new Error('no ldap')),
   safeUnbind: (): Promise<void> => Promise.resolve(),
-  ldapConfig: {},
-}))
+})
 
 const { createMember, pgErrorCode, pgErrorConstraint } = await import('../memberService')
 const { acceptApplication } = await import('../membershipApplicationService')
 
 afterAll(() => {
-  mock.restore()
+  restoreDb()
+  restoreLdap()
   for (const key of setForThisFile) delete process.env[key]
   resetConfig()
 })

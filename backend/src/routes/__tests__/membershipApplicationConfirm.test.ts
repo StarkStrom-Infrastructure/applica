@@ -1,4 +1,4 @@
-import { describe, expect, test, mock, beforeEach, afterAll } from 'bun:test'
+import { describe, expect, test, spyOn, beforeEach, afterAll } from 'bun:test'
 import { resetConfig } from '../../config'
 
 /**
@@ -51,8 +51,8 @@ function chain(result: () => Row[]): unknown {
   return query
 }
 
-mock.module('../../db/index', () => ({
-  db: {
+const { overrideDb } = await import('../../db/db')
+const restoreDb = overrideDb({
     update: (): unknown => {
       calls.update += 1
       return chain(() => updateResult)
@@ -61,18 +61,17 @@ mock.module('../../db/index', () => ({
       calls.select += 1
       return chain(() => selectResult)
     },
-  },
-}))
+})
 
-const notifyBoard = mock(() => Promise.resolve())
-const realEmail = await import('../../services/emailService')
-mock.module('../../services/emailService', () => ({ ...realEmail, sendApplicationBoardNotification: notifyBoard }))
+const email = await import('../../services/emailService')
+const notifyBoard = spyOn(email, 'sendApplicationBoardNotification').mockResolvedValue({} as never)
 
 const { app } = await import('../membershipApplication')
 const { confirmationStateOf, CONFIRMED_LINK_DAYS } = await import('../../services/membershipApplicationService')
 
 afterAll(() => {
-  mock.restore()
+  restoreDb()
+  notifyBoard.mockRestore()
   for (const key of setForThisFile) {
     delete process.env[key]
   }

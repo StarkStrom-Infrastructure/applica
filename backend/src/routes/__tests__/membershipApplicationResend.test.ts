@@ -1,4 +1,4 @@
-import { describe, expect, test, mock, beforeEach, afterAll } from 'bun:test'
+import { describe, expect, test, spyOn, beforeEach, afterAll } from 'bun:test'
 import { resetConfig } from '../../config'
 import { signToken } from '../../common/jwt'
 
@@ -52,8 +52,8 @@ function chain(result: () => unknown[], onSet?: (v: Record<string, unknown>) => 
   return query
 }
 
-mock.module('../../db/index', () => ({
-  db: {
+const { overrideDb } = await import('../../db/db')
+const restoreDb = overrideDb({
     update: (): unknown =>
       chain(
         () => updateResult,
@@ -62,29 +62,28 @@ mock.module('../../db/index', () => ({
         }
       ),
     select: (): unknown => chain(() => selectResult),
-  },
-}))
+})
 
-const realLdap = await import('../../ldap')
-mock.module('../../ldap', () => ({
-  ...realLdap,
-  getLdapClient: (): Promise<unknown> =>
+const { overrideLdap } = await import('../../ldap')
+const restoreLdap = overrideLdap({
+  getLdapClient: (): Promise<never> =>
     Promise.resolve({
       search: (): Promise<unknown> => Promise.resolve({ searchEntries: leader ? [{ cn: 'leaders' }] : [] }),
       unbind: (): Promise<void> => Promise.resolve(),
-    }),
+    } as never),
   safeUnbind: (): Promise<void> => Promise.resolve(),
-}))
+})
 
-const sendMail = mock((..._args: unknown[]) => Promise.resolve({}))
-const realEmail = await import('../../services/emailService')
-mock.module('../../services/emailService', () => ({ ...realEmail, sendApplicationConfirmationEmail: sendMail }))
+const email = await import('../../services/emailService')
+const sendMail = spyOn(email, 'sendApplicationConfirmationEmail').mockResolvedValue({} as never)
 
 const { app } = await import('../membershipApplication')
 const { hashToken } = await import('../../common/crypto')
 
 afterAll(() => {
-  mock.restore()
+  restoreDb()
+  restoreLdap()
+  sendMail.mockRestore()
   for (const key of setForThisFile) {
     delete process.env[key]
   }
@@ -113,7 +112,7 @@ beforeEach(async () => {
   selectResult = []
   storedSet = undefined
   sendMail.mockClear()
-  sendMail.mockImplementation(() => Promise.resolve({}))
+  sendMail.mockImplementation(() => Promise.resolve({} as never))
 })
 
 describe('access', () => {

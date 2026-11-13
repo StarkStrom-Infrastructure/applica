@@ -1,13 +1,8 @@
-import { describe, expect, test, mock, beforeEach, afterAll } from 'bun:test'
+import { describe, expect, test, beforeEach, afterAll } from 'bun:test'
 
 // The cleanup after an LDAP delete goes by ldap uid, never by mail
 
 process.env['DATABASE_URL'] ??= 'postgres://test@127.0.0.1:1/test'
-
-const realDb = { ...(await import('../index')) }
-afterAll(() => {
-  mock.module('../index', () => realDb)
-})
 
 const conditions: unknown[] = []
 const chain = (): unknown => {
@@ -19,7 +14,9 @@ const chain = (): unknown => {
   q['returning'] = (): unknown => Promise.resolve([{ id: 1 }])
   return q
 }
-mock.module('../index', () => ({ db: { delete: chain } }))
+const { overrideDb } = await import('../db')
+const restoreDb = overrideDb({ delete: chain })
+afterAll(restoreDb)
 
 const { deleteUserFromDatabase, deleteUsersFromDatabase } = await import('../userCleanup')
 

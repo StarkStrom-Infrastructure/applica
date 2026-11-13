@@ -1,0 +1,37 @@
+{
+  "privacyNote": "Die Datenschutzhinweise zur Mitgliedschaft erklären, welche Daten wir verarbeiten und warum.",
+  "order": [
+    "statutes",
+    "sepa",
+    "nda",
+    "privacy",
+    "publication"
+  ],
+  "items": {
+    "statutes": {
+      "title": "Hinweise zur Mitgliedschaft",
+      "body": "Mit untenstehender Unterschrift bestätigt der Antragssteller, dass er die Ziele und insbesondere die Satzung des Musterverein e.V. anerkennt. Es wird darauf hingewiesen, dass die Mitgliedschaft für ein Geschäftsjahr gilt und – sofern nicht fristgerecht gekündigt wurde – jeweils um ein weiteres Geschäftsjahr verlängert wird. Ein Geschäftsjahr beginnt am 01. Oktober eines jeden Jahres und endet am 30. September des folgenden Jahres. Ein freiwilliger Austritt erfolgt durch schriftliche Erklärung gegenüber einem Mitglied des Vorstands. Er ist nur zum Schluss eines Geschäftsjahrs unter Einhaltung einer Kündigungsfrist von 3 Monaten zulässig. Die Mitgliedschaft beginnt nach einer dreimonatigen Probezeit, die nach erfolgreicher Beendigung direkt in den Stand eines aktiven Mitglieds übergeht.",
+      "confirmation": "Ich erkenne die Ziele und insbesondere die Satzung des Musterverein e.V. an und habe die vorstehenden Hinweise zur Mitgliedschaft zur Kenntnis genommen."
+    },
+    "sepa": {
+      "title": "SEPA-Lastschriftmandat",
+      "body": "Ich ermächtige den Musterverein e.V. Zahlungen von meinem Konto mittels Lastschrift einzuziehen. Zugleich weise ich mein Kreditinstitut an, die von Musterverein e.V. auf mein Konto gezogenen Lastschriften einzulösen.\n\nHinweis: Ich kann innerhalb von acht Wochen, beginnend mit dem Belastungsdatum, die Erstattung des belasteten Betrages verlangen. Es gelten dabei die mit meinem Kreditinstitut vereinbarten Bedingungen.",
+      "confirmation": "Ich erteile das vorstehende SEPA-Lastschriftmandat."
+    },
+    "nda": {
+      "title": "Geheimhaltungs-/Verschwiegenheitserklärung",
+      "body": "Ich, {name}, verpflichte mich gegenüber dem Musterverein e.V. (Informationsgeber), über sämtliche mir im Zusammenhang mit meinen Aufgaben zugänglich gemachten Informationen, Konzepten, Geschäftsvorgängen sowie personenbezogene Daten des Musterverein e.V., seiner Sponsoren und seiner Mitglieder unbefristet geheim zu halten, hierüber absolutes Stillschweigen zu bewahren und sie weder ganz noch teilweise in einer nicht oder unwesentlich veränderten Form aufzuzeichnen, an Dritte weiterzugeben oder zu verwerten. Mir ist bewusst, dass ein Verstoß gegen diese Vereinbarung zu einem Schaden auf Seiten des Informationsgebers führen kann.",
+      "confirmation": "Ich gebe die vorstehende Geheimhaltungs-/Verschwiegenheitserklärung ab."
+    },
+    "privacy": {
+      "title": "Datenschutzhinweise zur Mitgliedschaft",
+      "body": "Verantwortlich: Musterverein e. V., Musterstraße 1, 12345 Musterstadt, vertreten durch den Vorstand, vorstand@club.example.\n\nWelche Daten wir verarbeiten: Aus deinem Antrag Name, Vorname, Geburtsdatum, Anschrift, Telefonnummern, private und Hochschul-E-Mail-Adresse, Matrikelnummer, Fakultät und Studiengang, optional einen Notfallkontakt (Name, Telefon), Kontoinhaber, IBAN, BIC und dein SEPA-Lastschriftmandat, deine Unterschrift mit Ort und Datum sowie die Zeitpunkte deiner Bestätigungen. Beim Absenden speichern wir deine IP-Adresse nur gekürzt. Mit der Aufnahme bekommst du ein Benutzerkonto (Benutzername, Name, E-Mail-Adresse) für die Dienste des Vereins.\n\nWozu und auf welcher Grundlage: Mitgliederverwaltung, Beitragseinzug, Mahnungen, Vereinskommunikation und dein Benutzerkonto dienen der Durchführung der Mitgliedschaft nach der Satzung (Art. 6 Abs. 1 lit. b DSGVO). Den Notfallkontakt nutzen wir nur, um im Notfall, etwa bei einem Unfall in der Werkstatt oder auf Events, jemanden zu verständigen (Art. 6 Abs. 1 lit. f DSGVO); bitte informiere die Person, wenn du sie angibst. Die gekürzte IP-Adresse und das Captcha (ohne externe Anbieter) schützen das Formular vor Missbrauch (Art. 6 Abs. 1 lit. f DSGVO). Beitrags- und Mandatsunterlagen bewahren wir wegen gesetzlicher Pflichten auf (Art. 6 Abs. 1 lit. c DSGVO).\n\nWer Zugriff hat: Der Vorstand sieht alle Daten einschließlich der Bankdaten, Teamleitungen sehen Kontakt- und Studiendaten, aber keine Bankdaten. Für den Lastschrifteinzug übermitteln wir Name, IBAN und Mandatsreferenz an die Sparkasse Schwaben-Bodensee. Unsere Server betreiben wir selbst als virtuelle Maschinen im Rechenzentrum der Hochschule Musterstadt (Hochschulweg 1, 12345 Musterstadt). Datensicherungen liegen verschlüsselt auf einem Speichersystem des Vereins. Eine Übermittlung in Länder außerhalb der EU findet nicht statt.\n\nWie lange: Nicht bestätigte Anträge löschen wir nach 14 Tagen, abgelehnte nach 180 Tagen. 14 Monate nach dem Ende deiner Mitgliedschaft (Frist für Rücklastschriften) löschen wir Bank-, Adress-, Kontakt- und Studiendaten; Name, Mitgliedsnummer, Mitgliedszeitraum sowie Beitrags- und Mahnunterlagen bewahren wir wegen gesetzlicher Pflichten bis zu 10 Jahre auf und löschen sie dann. Offene Forderungen verlängern die Frist bis zu ihrer Erledigung. Dein Benutzerkonto löschen wir mit deinem Austritt.\n\nDeine Rechte: Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung und Datenübertragbarkeit, kannst einer Verarbeitung aus berechtigtem Interesse widersprechen und erteilte Einwilligungen jederzeit für die Zukunft widerrufen. Schreib dazu an vorstand@club.example. Außerdem kannst du dich beim Bayerischen Landesamt für Datenschutzaufsicht (BayLDA), Postfach 1349, 91504 Ansbach, beschweren.\n\nPflichtangaben: Ohne die als Pflichtfeld markierten Angaben können wir dich nicht aufnehmen. Festnetznummer, Studiengang, Semester, Bereiche und Notfallkontakt sind freiwillig.\n\nWeitere Informationen, etwa zu unseren internen Vereinsdiensten, findest du in unserer Datenschutzerklärung.",
+      "confirmation": "Ich habe die Datenschutzhinweise zur Kenntnis genommen."
+    },
+    "publication": {
+      "title": "Fotos, Videos und Social Media",
+      "body": "Wir zeigen unser Team gern auf unserer Website, in Veröffentlichungen und in sozialen Medien (z. B. Instagram). Dafür willige ich ein, dass der Verein Fotos und Videos, auf denen ich zu sehen bin, sowie meinen Namen und meine Funktion im Team veröffentlicht. Ich kann die Einwilligung jederzeit mit Wirkung für die Zukunft widerrufen.",
+      "confirmation": "Ich bin einverstanden, dass Fotos, Videos, mein Name und meine Funktion im Team veröffentlicht werden."
+    }
+  }
+}

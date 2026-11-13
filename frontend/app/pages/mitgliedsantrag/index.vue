@@ -14,7 +14,7 @@ const { t } = useI18n()
 const { $api } = useNuxtApp()
 const notify = useNotification()
 const { isValidEmail, isValidPhone, validateIbanFormat } = useFormValidation()
-const { privacyUrl } = useRuntimeConfig().public
+const { privacyUrl, statutesUrl } = useRuntimeConfig().public
 
 type DeclarationKey = 'statutes' | 'sepa' | 'nda' | 'privacy' | 'publication'
 type Declaration = { key: DeclarationKey; title: string; body: string; confirmation: string; optional?: boolean }
@@ -417,6 +417,15 @@ async function submit(): Promise<void> {
                   <span class="whitespace-normal">{{ declaration.confirmation }}</span>
                 </el-checkbox>
               </FormField>
+              <a
+                v-if="declaration.key === 'statutes' && statutesUrl"
+                class="underline text-sm"
+                :href="statutesUrl"
+                target="_blank"
+                rel="noopener"
+              >
+                {{ t('common.legal.statutes') }}
+              </a>
               <a
                 v-if="declaration.key === 'privacy' && privacyUrl"
                 class="underline text-sm"

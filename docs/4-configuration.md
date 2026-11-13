@@ -229,6 +229,7 @@ welcome mail is sent at once.
 | `NUXT_PUBLIC_API_BASE_URL` | Public URL of the backend API, as the browser reaches it, e.g. `https://api.example.org/api`. `docker-compose.yml` sets it from `PUBLIC_API_BASE_URL`. |
 | `NUXT_API_BASE_URL` | Optional. API URL for requests the frontend server makes itself (server-side rendering), when the public URL isn't reachable from there - e.g. `http://backend:8080/api` inside Docker. Defaults to the public URL. |
 | `NUXT_PUBLIC_IMPRINT_URL`, `NUXT_PUBLIC_PRIVACY_URL` | Imprint and privacy policy of the club, shown in the footer and on the application form. Required by law once the form is public; in production the frontend refuses to start without `NUXT_PUBLIC_PRIVACY_URL`; the imprint link is left out when not configured. `docker-compose.yml` sets them from `IMPRINT_URL` / `PRIVACY_URL`. |
+| `NUXT_PUBLIC_STATUTES_URL` | Optional link to the club's statutes next to the statutes declaration of the application form. |
 | `NUXT_PUBLIC_CAPTCHA_PROVIDER` | Same value as the backend's `CAPTCHA_PROVIDER`; it only decides what the frontend's Content-Security-Policy lets through (ALTCHA worker, Turnstile). `docker-compose.yml` sets it from `CAPTCHA_PROVIDER`. |
 
 ## Deployment

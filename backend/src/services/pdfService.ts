@@ -10,8 +10,7 @@ import deApplicationPdf from '../i18n/locales/de/applicationPdf.json'
 import enApplicationPdf from '../i18n/locales/en/applicationPdf.json'
 import { getApplicationById } from './membershipApplicationService'
 import {
-  DECLARATIONS,
-  DECLARATION_ORDER,
+  declarationSetFor,
   declarationBody,
   type DeclarationKey,
 } from '../common/declarations'
@@ -237,9 +236,12 @@ export async function generateApplicationPdf(
     }
     const applicantName = [application.firstName, application.lastName].filter(Boolean).join(' ')
 
-    for (const key of DECLARATION_ORDER) {
-      const declaration = DECLARATIONS[key]
-      const body = declarationBody(key, applicantName)
+    // The wording this applicant accepted, not today's
+    const declarationSet = declarationSetFor(application.declarationsVersion)
+    for (const key of declarationSet.order) {
+      const declaration = declarationSet.items[key]
+      if (!declaration) continue
+      const body = declarationBody(key, applicantName, declarationSet)
 
       // Keep a declaration's heading with at least the start of its text
       doc.moveDown(0.8)

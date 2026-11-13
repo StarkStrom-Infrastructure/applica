@@ -1,4 +1,4 @@
-import { describe, expect, test, mock, beforeEach, afterAll } from 'bun:test'
+import { describe, expect, test, beforeEach, afterAll } from 'bun:test'
 import { resetConfig } from '../../config'
 import { Hono } from 'hono'
 import { signToken } from '../../common/jwt'
@@ -57,34 +57,14 @@ const fakeClient = {
   unbind: async (): Promise<void> => undefined,
 }
 
-// The real modules, put back after this file: bun's module mocks outlive the file
-const realLdap = { ...(await import('../../ldap')) }
-const realDb = { ...(await import('../../db/index')) }
-afterAll(() => {
-  mock.module('../../ldap', () => realLdap)
-  mock.module('../../db/index', () => realDb)
-})
-
-mock.module('../../ldap', () => ({
-  ldapConfig: {
-    url: 'ldap://127.0.0.1:1',
-    baseDn: 'dc=example,dc=org',
-    adminDn: 'cn=admin,dc=example,dc=org',
-    adminPassword: 'unused',
-    fieldLeaderDn: process.env['LDAP_LEADER_DN'],
-    boardDn: process.env['LDAP_BOARD_DN'],
-    memberDn: '',
-    peopleOu: 'ou=people',
-    defaultGroups: [],
-    opTimeout: 100,
-    startTls: false,
-  },
-  getLdapClient: async (): Promise<unknown> => fakeClient,
+const { overrideLdap } = await import('../../ldap')
+const restoreLdap = overrideLdap({
+  getLdapClient: async (): Promise<never> => fakeClient as never,
   createLdapClient: async (): Promise<never> => {
     throw new Error('not in this test')
   },
   safeUnbind: async (): Promise<void> => undefined,
-}))
+})
 
 let selectRows: Record<string, unknown>[] = []
 function chain(): unknown {
@@ -96,9 +76,8 @@ function chain(): unknown {
     Promise.resolve(selectRows).then(resolve, reject)
   return query
 }
-mock.module('../../db/index', () => ({
-  db: { select: chain, update: chain, insert: chain, delete: chain, query: {} },
-}))
+const { overrideDb } = await import('../../db/db')
+const restoreDb = overrideDb({ select: chain, update: chain, insert: chain, delete: chain, query: {} })
 
 const { members, membershipApplications } = await import('../index')
 const app = new Hono().basePath('/api')
@@ -106,6 +85,8 @@ app.route('/', members.app)
 app.route('/', membershipApplications.app)
 
 afterAll(() => {
+  restoreLdap()
+  restoreDb()
   for (const key of setForThisFile) delete process.env[key]
   resetConfig()
 })
