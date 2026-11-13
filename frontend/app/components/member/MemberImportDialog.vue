@@ -197,7 +197,7 @@ function parseCSV(text: string): void {
   }
 
   // Detect delimiter (comma or semicolon)
-  const firstLine = lines[0]
+  const firstLine = lines[0] ?? ''
   const delimiter = firstLine.includes(';') ? ';' : ','
   logger.debug(`Using delimiter: '${delimiter}'`)
 
@@ -210,7 +210,7 @@ function parseCSV(text: string): void {
   const errors: ValidationError[] = []
 
   for (let i = 1; i < lines.length; i++) {
-    const values = parseCSVLine(lines[i], delimiter)
+    const values = parseCSVLine(lines[i] ?? '', delimiter)
     if (values.length !== header.length) {
       const previewData = values.slice(0, 3).join(', ')
       errors.push({ row: i + 1, message: t('members.importDialog.errors.columnMismatch', { expected: header.length, got: values.length, preview: previewData }) })
@@ -219,7 +219,7 @@ function parseCSV(text: string): void {
 
     const row: any = {}
     header.forEach((key, index) => {
-      const value = values[index].trim()
+      const value = values[index]?.trim() ?? ''
       row[key] = value === '' ? null : value
     })
 
@@ -263,7 +263,7 @@ function parseCSV(text: string): void {
       emailPrivate: row.emailPrivate || null,
       membershipType: (row.membershipType || 'regular') as 'regular' | 'supporting' | 'honorary',
       isHonoraryMember: row.isHonoraryMember === 'true' || row.isHonoraryMember === '1',
-      membershipStartDate: formatDateForAPI(row.membershipStartDate),
+      membershipStartDate: formatDateForAPI(row.membershipStartDate) ?? '',
       membershipEndDate: formatDateForAPI(row.membershipEndDate),
       applicationSignaturePlace: row.applicationSignaturePlace || null,
       applicationSignatureDate: formatDateForAPI(row.applicationSignatureDate),
@@ -282,8 +282,9 @@ function parseCSV(text: string): void {
   validationErrors.value = errors
   
   logger.info(`Parsing complete: ${data.length} members imported, ${errors.length} errors found`)
-  if (data.length > 0) {
-    logger.debug(`First member: ${data[0].firstName} ${data[0].lastName}`)
+  const [firstMember] = data
+  if (firstMember) {
+    logger.debug(`First member: ${firstMember.firstName} ${firstMember.lastName}`)
   }
 }
 
@@ -345,10 +346,9 @@ function formatDateForAPI(dateStr: string | null | undefined): string | null {
   
   // US format: MM/DD/YYYY
   if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(dateStr)) {
-    const parts = dateStr.split('/')
-    const month = parts[0].padStart(2, '0')
-    const day = parts[1].padStart(2, '0')
-    const year = parts[2]
+    const [rawMonth = '', rawDay = '', year = ''] = dateStr.split('/')
+    const month = rawMonth.padStart(2, '0')
+    const day = rawDay.padStart(2, '0')
     return `${year}-${month}-${day}`
   }
   

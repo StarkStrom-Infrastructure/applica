@@ -46,7 +46,7 @@
           </el-table-column>
           <el-table-column :label="t('dunning.page.columns.due')" width="110">
             <template #default="{ row }">
-              <span :class="{ 'font-semibold text-[--el-color-danger]': isOverdue(row) }">{{ day(row.dueDate) }}</span>
+              <span :class="{ 'font-semibold text-[--el-color-danger]': isOverdue(row as DunningCase) }">{{ day(row.dueDate) }}</span>
             </template>
           </el-table-column>
           <el-table-column :label="t('dunning.page.columns.status')" width="120">
@@ -56,12 +56,12 @@
           </el-table-column>
           <el-table-column width="72" fixed="right" align="center">
             <template #default="{ row }">
-              <el-dropdown trigger="click" @command="(cmd: CaseAction) => onAction(cmd, row)">
+              <el-dropdown trigger="click" @command="(cmd: CaseAction) => onAction(cmd, row as DunningCase)">
                 <el-button :icon="IconMenu" :aria-label="t('dunning.page.columns.actions')" text />
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item command="pdf">{{ t('dunning.actions.pdf') }}</el-dropdown-item>
-                    <el-dropdown-item command="second" :disabled="!canSendSecond(row)">
+                    <el-dropdown-item command="second" :disabled="!canSendSecond(row as DunningCase)">
                       {{ t('dunning.actions.second') }}
                     </el-dropdown-item>
                     <el-dropdown-item v-if="row.status === 'open'" command="paid" divided>
@@ -120,7 +120,7 @@ async function load(): Promise<void> {
   try {
     await store.fetchCases(statusFilter.value || undefined)
   } catch (err) {
-    notify.error(t('dunning.notify.failed'), err)
+    notify.error(t('dunning.notify.failed'), { data: err })
   }
 }
 
@@ -136,7 +136,7 @@ async function onAction(action: CaseAction, row: DunningCase): Promise<void> {
       await load()
     }
   } catch (err) {
-    notify.error(t('dunning.notify.failed'), err)
+    notify.error(t('dunning.notify.failed'), { data: err })
   }
 }
 

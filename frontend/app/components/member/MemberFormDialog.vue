@@ -703,7 +703,7 @@ watch(visible, async (isVisible) => {
   if (props.mode !== 'create' || !isVisible) return
 
   try {
-    const numberResult = await $api('/members/next-number')
+    const numberResult = await $api<{ nextMembershipNumber?: string }>('/members/next-number')
     if (numberResult?.nextMembershipNumber) {
       form.membershipNumber = numberResult.nextMembershipNumber
     }

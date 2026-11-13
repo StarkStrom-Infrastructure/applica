@@ -19,6 +19,7 @@ import { useAuditLog } from './auditLog'
 import { sendEmail } from './emailService'
 import { authentikEnabled, enqueueWelcomeMail } from './authentikRecovery'
 import { getLdapClient, safeUnbind, ldapConfig } from '../ldap'
+import { withLdap } from '../withLdap'
 import { Client, Change, Attribute } from 'ldapts'
 import { z } from 'zod'
 import * as ldapUserService from './ldapUserService'
@@ -41,19 +42,17 @@ type CreateLdapUserOptions = {
  * next successful lookup.
  */
 async function entryUuidOf(ldapUid: string, existing?: Client): Promise<string | null> {
-  let client = existing
   try {
-    client ??= await getLdapClient()
-    return await ldapUserService.getLdapEntryUuid(client, ldapUid)
+    return existing
+      ? await ldapUserService.getLdapEntryUuid(existing, ldapUid)
+      : await withLdap((client) => ldapUserService.getLdapEntryUuid(client, ldapUid))
   } catch (err) {
     logger.warn('Could not read the LDAP entryUUID for a link', { ldapUid, err: String(err) })
     return null
-  } finally {
-    if (!existing) await safeUnbind(client)
   }
 }
 
-export type MemberWithMaskedBank = Omit<RawMember, 'iban' | 'bic' | 'ibanEncrypted' | 'bicEncrypted'> & {
+export type MemberWithMaskedBank = Omit<RawMember, 'ibanEncrypted' | 'bicEncrypted'> & {
   ibanMasked: string | null
   bic: string | null
 }
@@ -65,13 +64,11 @@ export type MemberIdentity = Pick<
 >
 
 function toMaskedMember(member: RawMember): MemberWithMaskedBank {
-  const { iban, bic, ibanEncrypted, bicEncrypted, ...rest } = member
+  const { ibanEncrypted, bicEncrypted, ...rest } = member
   return {
     ...rest,
-    // iban/bic are the old plaintext columns, still filled until the
-    // startup migration has run
-    ibanMasked: maskIban(decryptSafe(ibanEncrypted) ?? iban),
-    bic: decryptSafe(bicEncrypted) ?? bic,
+    ibanMasked: maskIban(decryptSafe(ibanEncrypted)),
+    bic: decryptSafe(bicEncrypted),
   }
 }
 
@@ -81,12 +78,12 @@ function withEncryptedBankDetails<T extends Record<string, unknown>>(data: T): T
 
   if ('iban' in data) {
     result['ibanEncrypted'] = data['iban'] ? encrypt(String(data['iban'])) : null
-    result['iban'] = null
+    delete result['iban']
   }
 
   if ('bic' in data) {
     result['bicEncrypted'] = data['bic'] ? encrypt(String(data['bic'])) : null
-    result['bic'] = null
+    delete result['bic']
   }
 
   return result as T
@@ -104,8 +101,6 @@ export async function getBankDetails(): Promise<
       id: members.id,
       membershipNumber: members.membershipNumber,
       accountHolder: members.accountHolder,
-      iban: members.iban,
-      bic: members.bic,
       ibanEncrypted: members.ibanEncrypted,
       bicEncrypted: members.bicEncrypted,
     })
@@ -115,39 +110,9 @@ export async function getBankDetails(): Promise<
     id: row.id,
     membershipNumber: row.membershipNumber,
     accountHolder: row.accountHolder,
-    iban: decryptSafe(row.ibanEncrypted) ?? row.iban,
-    bic: decryptSafe(row.bicEncrypted) ?? row.bic,
+    iban: decryptSafe(row.ibanEncrypted),
+    bic: decryptSafe(row.bicEncrypted),
   }))
-}
-
-/**
- * One-off migration at startup: encrypts bank details that are still in the
- * old plaintext columns and empties those. Idempotent, so it can run on
- * every start until the columns are dropped in a later release.
- */
-export async function encryptPlaintextBankDetails(): Promise<number> {
-  const rows = await db
-    .select({ id: members.id, iban: members.iban, bic: members.bic })
-    .from(members)
-    .where(or(sql`${members.iban} is not null`, sql`${members.bic} is not null`))
-
-  for (const row of rows) {
-    await db
-      .update(members)
-      .set({
-        ibanEncrypted: row.iban ? encrypt(row.iban) : undefined,
-        bicEncrypted: row.bic ? encrypt(row.bic) : undefined,
-        iban: null,
-        bic: null,
-      })
-      .where(eq(members.id, row.id))
-  }
-
-  if (rows.length > 0) {
-    logger.info('Bank details of existing members encrypted', { count: rows.length })
-  }
-
-  return rows.length
 }
 
 /** Active: no end date, or one that is still ahead (ends after today) */

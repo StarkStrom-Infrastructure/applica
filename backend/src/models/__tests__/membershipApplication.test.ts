@@ -54,6 +54,28 @@ describe('InsertMembershipApplication', () => {
     expect(InsertMembershipApplication.safeParse({ ...valid, emergencyContactPhone: 'abc' }).success).toBe(false)
   })
 
+  test('IBAN: spaces and lower case are accepted and normalised', () => {
+    for (const iban of ['DE89 3704 0044 0532 0130 00', 'de89370400440532013000', ' de89 3704 0044 0532 0130 00 ']) {
+      const parsed = InsertMembershipApplication.safeParse({ ...valid, iban })
+      expect(parsed.success).toBe(true)
+      expect(parsed.data?.iban).toBe('DE89370400440532013000')
+    }
+  })
+
+  test('IBAN: a wrong checksum or length is rejected with the Invalid IBAN message', () => {
+    for (const iban of ['DE89370400440532013001', 'DE8937040044053201300', 'XX89370400440532013000', '']) {
+      const parsed = InsertMembershipApplication.safeParse({ ...valid, iban })
+      expect(parsed.success).toBe(false)
+      expect(parsed.error?.issues.map((i) => i.message)).toContain('Invalid IBAN')
+    }
+  })
+
+  test('IBAN: other SEPA countries are accepted', () => {
+    for (const iban of ['NL91 ABNA 0417 1643 00', 'AT61 1904 3002 3457 3201', 'FR14 2004 1010 0505 0001 3M02 606']) {
+      expect(InsertMembershipApplication.safeParse({ ...valid, iban }).success).toBe(true)
+    }
+  })
+
   test('the private email is normalised to lower case', () => {
     const parsed = InsertMembershipApplication.parse(valid)
     expect(parsed.emailPrivate).toBe('max.mustermann@example.org')

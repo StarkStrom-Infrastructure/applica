@@ -3,7 +3,7 @@ import { HTTPException } from 'hono/http-exception'
 import { db } from '../db/index'
 import { dunningCases, members, membershipApplications } from '../db/schema'
 import { logger } from '../common/logger'
-import { getLdapClient, safeUnbind } from '../ldap'
+import { withLdap } from '../withLdap'
 import { assertLdapTargetAllowed } from './ldapGuard'
 import { deleteMember } from './memberService'
 
@@ -62,8 +62,6 @@ const noOpenDunning = (): ReturnType<typeof notExists> =>
 
 /** The columns that hold personal data of a member (see the header for what stays) */
 const MINIMISED_MEMBER = {
-  iban: null,
-  bic: null,
   ibanEncrypted: null,
   bicEncrypted: null,
   accountHolder: null,
@@ -158,15 +156,11 @@ async function deleteMembers(years: number, dryRun: boolean): Promise<{ deleted:
     try {
       if (row.ldapUid) {
         // operator 'system' is not board: refuses leader/board accounts and everything outside the people tree
-        let client
         try {
-          client = await getLdapClient()
-          await assertLdapTargetAllowed(client, row.ldapUid, 'system')
+          await withLdap((client) => assertLdapTargetAllowed(client, row.ldapUid as string, 'system'))
         } catch (err) {
           // A vanished LDAP user is fine (deleteMember copes), a protected one is not
           if (!(err instanceof HTTPException) || err.status !== 404) throw err
-        } finally {
-          await safeUnbind(client)
         }
       }
       await deleteMember(row.id)

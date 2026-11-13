@@ -233,7 +233,7 @@
         v-loading="store.loading"
         :data="pagedMembers"
         row-key="id"
-        :default-sort="sortState"
+        :default-sort="sortState.order ? { prop: sortState.prop, order: sortState.order } : undefined"
         @selection-change="(rows: Member[]) => (selectedMembers = rows)"
         @sort-change="onSortChange"
       >
@@ -284,7 +284,7 @@
         </el-table-column>
         <el-table-column width="72" fixed="right" align="center">
           <template #default="{ row }">
-            <el-dropdown trigger="click" @command="(cmd: MemberAction) => onMemberAction(cmd, row)">
+            <el-dropdown trigger="click" @command="(cmd: MemberAction) => onMemberAction(cmd, row as Member)">
               <el-button
                 :icon="IconMenu"
                 :loading="creatingLdapUserId === row.id"
@@ -309,7 +309,7 @@
                     {{ t('members.page.tooltips.createLdapUser') }}
                   </el-dropdown-item>
                   <el-dropdown-item command="linkLdap" :icon="IconLink" :divided="!!row.ldapUid">
-                    {{ getLdapLinkTooltip(row) }}
+                    {{ getLdapLinkTooltip(row as Member) }}
                   </el-dropdown-item>
                   <el-dropdown-item v-if="row.ldapUid" command="unlinkLdap" :icon="IconHistory">
                     {{ t('members.page.tooltips.unlinkLdapUser') }}
@@ -410,7 +410,7 @@ const publicationFilter = ref<'all' | 'yes' | 'no'>('all')
 const globalSearch = ref('')
 const currentPage = ref(1)
 const pageSize = ref(50)
-const sortState = ref<{ prop: string | null; order: 'ascending' | 'descending' | null }>({
+const sortState = ref<{ prop: string; order: 'ascending' | 'descending' | null }>({
   prop: 'membershipNumber',
   order: 'descending',
 })
@@ -489,8 +489,8 @@ async function handleBulkDone(): Promise<void> {
   await store.fetchStats()
 }
 
-function onSortChange({ prop, order }: { prop: string; order: 'ascending' | 'descending' | null }): void {
-  sortState.value = { prop, order }
+function onSortChange({ prop, order }: { prop: string | null; order: 'ascending' | 'descending' | null }): void {
+  sortState.value = { prop: prop ?? '', order }
 }
 
 watch([membershipTypeFilter, publicationFilter, globalSearch, activeFilter], () => {
@@ -773,10 +773,19 @@ const importRowErrorsText = (errors: Array<{ row: number; message: string }>): s
     rows: errors.slice(0, 5).map((e) => `${e.row}: ${e.message}`).join('; '),
   })
 
+// Backend returns an object; the legacy array shape (`length`) is still tolerated below
+type ImportResponse = {
+  imported?: number
+  length?: number
+  linkedToLdap?: number
+  unmatchedMembers?: number
+  errors?: Array<{ row: number; message: string }>
+}
+
 const handleImport = async (members: MemberCreate[]): Promise<void> => {
   try {
     logger.info(`Importing ${members.length} members...`)
-    const response = await $api('/members/import', {
+    const response = await $api<ImportResponse | null>('/members/import', {
       method: 'POST',
       body: { members, autoLinkLdap: true },
     })
@@ -793,10 +802,10 @@ const handleImport = async (members: MemberCreate[]): Promise<void> => {
 
     // Build success message with LDAP linking info
     let successDetail = t('members.page.notify.importedCount', { count: importedCount })
-    if (response.linkedToLdap > 0) {
+    if ((response.linkedToLdap ?? 0) > 0) {
       successDetail += t('members.page.notify.importedLinkedFragment', { count: response.linkedToLdap })
     }
-    if (response.unmatchedMembers > 0) {
+    if ((response.unmatchedMembers ?? 0) > 0) {
       successDetail += t('members.page.notify.importedUnmatchedFragment', { count: response.unmatchedMembers })
     }
 
@@ -807,7 +816,7 @@ const handleImport = async (members: MemberCreate[]): Promise<void> => {
     await store.fetchStats()
 
     // If there are unmatched members, suggest opening the bulk link dialog
-    if (response.unmatchedMembers > 0) {
+    if ((response.unmatchedMembers ?? 0) > 0) {
       setTimeout(() => {
         notify.info(t('members.page.notify.openBulkLinkHint'), { title: t('members.page.notify.ldapLinkingTitle'), life: 4000 })
       }, 1000)

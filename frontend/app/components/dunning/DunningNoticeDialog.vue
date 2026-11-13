@@ -184,7 +184,7 @@ async function run(action: () => Promise<void>): Promise<void> {
   try {
     await action()
   } catch (err) {
-    notify.error(t('dunning.notify.failed'), err)
+    notify.error(t('dunning.notify.failed'), { data: err })
   } finally {
     busy.value = false
   }

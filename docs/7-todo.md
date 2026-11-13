@@ -37,17 +37,6 @@ even TS 6 yet: `vue-tsc` fails with `ERR_PACKAGE_PATH_NOT_EXPORTED`, so
 still checks the `.ts` files). Update once `vue-tsc` supports TS 7, and
 close Dependabot's pull request for the major update until then.
 
-## Drop the plaintext bank columns
-
-`members.iban` and `members.bic` are empty since the bank details are
-encrypted (`iban_encrypted` / `bic_encrypted`). They stay for now so a
-rollback to the previous release still finds its data, and the backend
-empties them again at every start.
-
-**Done when** the encrypted columns have been in production for a while:
-drop both columns in a migration and remove `encryptPlaintextBankDetails()`
-together with the fallbacks in `memberService`.
-
 ## Drop the old confirmation route
 
 `GET /membership-applications/confirm?token=…` only redirects to the

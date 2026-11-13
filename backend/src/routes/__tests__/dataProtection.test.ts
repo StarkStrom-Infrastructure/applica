@@ -147,10 +147,8 @@ const member = (extra: Record<string, unknown> = {}): Record<string, unknown> =>
   lastName: 'B',
   ldapUid: null,
   accountHolder: 'A B',
-  iban: null,
-  bic: 'GENODEF1ABC',
   ibanEncrypted: null,
-  bicEncrypted: null,
+  bicEncrypted: encrypt('GENODEF1ABC'),
   paymentMethod: 'direct_debit',
   ...extra,
 })

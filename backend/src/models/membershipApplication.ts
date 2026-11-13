@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isValidIBAN } from 'ibantools'
 import { membershipApplications } from '../db/schema'
 import { isValidPhone, PHONE_FORMAT_MESSAGE } from '../common/phone'
 import { isAcceptablePng } from '../common/pngInk'
@@ -67,7 +68,7 @@ export const InsertMembershipApplication = z.object({
     .string()
     .trim()
     .transform((v) => v.replace(/\s+/g, '').toUpperCase())
-    .pipe(z.string().regex(/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/, 'Invalid IBAN')),
+    .pipe(z.string().refine((v) => isValidIBAN(v), 'Invalid IBAN')),
   bic: z
     .string()
     .trim()

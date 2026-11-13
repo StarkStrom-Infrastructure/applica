@@ -158,7 +158,7 @@ const performSearch = async (): Promise<void> => {
   searching.value = true
   errorMessage.value = ''
   try {
-    const results = await $api('/members/ldap/search', {
+    const results = await $api<LdapUser[]>('/members/ldap/search', {
       query: { search: searchQuery.value, limit: '20' },
     })
     searchResults.value = results

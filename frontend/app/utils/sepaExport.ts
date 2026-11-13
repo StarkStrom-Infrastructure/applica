@@ -38,7 +38,7 @@ export type SepaSplit<T> = {
   incomplete: T[]
 }
 
-export function describeMember(member: SepaCandidate): string {
+export function describeMember(member: Pick<SepaCandidate, 'membershipNumber' | 'firstName' | 'lastName'>): string {
   return `${member.membershipNumber ?? '?'} ${member.lastName}, ${member.firstName}`
 }
 

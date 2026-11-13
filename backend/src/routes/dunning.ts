@@ -3,7 +3,7 @@ import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { StatusCodes } from 'http-status-codes'
 import { getOperatorUid, isBoardMember, requireAuth, requireBoard } from '../middleware/auth'
-import { getLdapClient, safeUnbind } from '../ldap'
+import { withLdap } from '../withLdap'
 import { logger } from '../common/logger'
 import * as ldapUserService from '../services/ldapUserService'
 import * as dunningService from '../services/dunningService'
@@ -27,16 +27,14 @@ const IdParam = zValidator('param', z.object({ id: z.coerce.number().int().posit
  * Without a readable entry the uid stands in.
  */
 async function ldapSigner(uid: string): Promise<{ name: string; mobile: string }> {
-  let client
   try {
-    client = await getLdapClient()
-    const user = await ldapUserService.getLdapUserByUid(client, uid)
-    return { name: user?.cn?.trim() || uid, mobile: user?.mobile || '' }
+    return await withLdap(async (client) => {
+      const user = await ldapUserService.getLdapUserByUid(client, uid)
+      return { name: user?.cn?.trim() || uid, mobile: user?.mobile || '' }
+    })
   } catch (err) {
     logger.warn('Could not read the signer from LDAP', { err: String(err) })
     return { name: uid, mobile: '' }
-  } finally {
-    await safeUnbind(client)
   }
 }
 

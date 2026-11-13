@@ -17,7 +17,7 @@ import {
   DeleteMember,
 } from '../models/member'
 import { LdapUserFilterSchema } from '../models/ldapUser'
-import { getLdapClient, safeUnbind } from '../ldap'
+import { withLdap } from '../withLdap'
 import { z } from 'zod'
 import { isUniqueViolation } from '../db/errors'
 import { HTTPException } from 'hono/http-exception'
@@ -32,13 +32,9 @@ export const app = new Hono()
  * `boardOnly` is for deleting the LDAP user together with the member.
  */
 async function guardLdapUid(uid: string, operatorUid: string, boardOnly = false): Promise<void> {
-  let client
-  try {
-    client = await getLdapClient()
+  return await withLdap(async (client) => {
     await assertLdapTargetAllowed(client, uid, operatorUid, { boardOnly })
-  } finally {
-    await safeUnbind(client)
-  }
+  })
 }
 
 // Protect all routes - requires authentication and current field-leader
@@ -206,38 +202,35 @@ app.get('/members/next-number', async (c) => {
  * GET /members/propose-ldap-links - Propose LDAP user links for all unlinked members
  */
 app.get('/members/propose-ldap-links', async (c) => {
-  let client
   try {
-    client = await getLdapClient()
+    return await withLdap(async (client) => {
+      // Get all members without LDAP links
+      const unlinkedMembers = await memberService.getMembers({ limit: 5000 })
+      const membersWithoutLdap = unlinkedMembers.filter((m) => !m.ldapUid)
     
-    // Get all members without LDAP links
-    const unlinkedMembers = await memberService.getMembers({ limit: 5000 })
-    const membersWithoutLdap = unlinkedMembers.filter((m) => !m.ldapUid)
-    
-    if (membersWithoutLdap.length === 0) {
-      return c.json({ proposals: [] }, StatusCodes.OK)
-    }
-    
-    // Never propose a uid that already belongs to a member record
-    const takenUids = new Set(unlinkedMembers.map((m) => m.ldapUid).filter((u): u is string => !!u))
-    const operatorUid = getOperatorUid(c)
-    const proposals = []
-    for (const p of await proposeLdapLinks(client, membersWithoutLdap)) {
-      const uid = p.proposedUser?.uid
-      if (uid && takenUids.has(uid)) {
-        proposals.push({ ...p, proposedUser: null, isUnmatched: true, reason: 'LDAP user is already linked to another member' })
-      } else if (uid && !(await isLdapTargetAllowed(client, uid, operatorUid))) {
-        proposals.push({ ...p, proposedUser: null, isUnmatched: true, reason: 'LDAP user cannot be linked by this operator' })
-      } else {
-        proposals.push(p)
+      if (membersWithoutLdap.length === 0) {
+        return c.json({ proposals: [] }, StatusCodes.OK)
       }
-    }
-    return c.json({ proposals }, StatusCodes.OK)
+    
+      // Never propose a uid that already belongs to a member record
+      const takenUids = new Set(unlinkedMembers.map((m) => m.ldapUid).filter((u): u is string => !!u))
+      const operatorUid = getOperatorUid(c)
+      const proposals = []
+      for (const p of await proposeLdapLinks(client, membersWithoutLdap)) {
+        const uid = p.proposedUser?.uid
+        if (uid && takenUids.has(uid)) {
+          proposals.push({ ...p, proposedUser: null, isUnmatched: true, reason: 'LDAP user is already linked to another member' })
+        } else if (uid && !(await isLdapTargetAllowed(client, uid, operatorUid))) {
+          proposals.push({ ...p, proposedUser: null, isUnmatched: true, reason: 'LDAP user cannot be linked by this operator' })
+        } else {
+          proposals.push(p)
+        }
+      }
+      return c.json({ proposals }, StatusCodes.OK)
+    })
   } catch (err) {
     logger.error('Failed to propose LDAP links', { err: String(err) })
     return c.json({ error: 'Failed to propose LDAP links' }, StatusCodes.INTERNAL_SERVER_ERROR)
-  } finally {
-    await safeUnbind(client)
   }
 })
 
@@ -330,51 +323,49 @@ app.post(
       // The members are already committed at this point - an LDAP outage must
       // not turn the whole import into a 500 (the user would retry and hit
       // duplicate membership numbers), so linking is strictly best-effort
-      let client
       try {
-        client = await getLdapClient()
-        // Get proposals for members without LDAP links
-        const membersWithoutLdap = results.filter(m => !m.ldapUid)
-        if (membersWithoutLdap.length > 0) {
-          const proposals = await proposeLdapLinks(client, membersWithoutLdap)
+        return await withLdap(async (client) => {
+          // Get proposals for members without LDAP links
+          const membersWithoutLdap = results.filter(m => !m.ldapUid)
+          if (membersWithoutLdap.length > 0) {
+            const proposals = await proposeLdapLinks(client, membersWithoutLdap)
           
-          // Unattended: only the exact mail address of a still unlinked account
-          // links; name-only matches stay proposals for the board
-          const linkedUids = await memberService.getLinkedLdapUids()
-          const candidates = proposals.flatMap((p) => {
-            const member = membersWithoutLdap.find((m) => m.id === p.memberId)
-            const target = member ? autoLinkTarget(member, p, linkedUids) : null
-            return target ? [{ memberId: p.memberId, ldapUid: target.uid }] : []
-          })
-          // Never auto-link leader/board accounts for a non-board operator
-          const highConfidenceLinks = []
-          for (const link of candidates) {
-            if (await isLdapTargetAllowed(client, link.ldapUid, operatorUid)) highConfidenceLinks.push(link)
-          }
-          
-          if (highConfidenceLinks.length > 0) {
-            const linkResult = await bulkLinkMembers(highConfidenceLinks)
-            linkedCount = linkResult.linked
-            const failedIds = new Set(linkResult.failed.map((f) => f.memberId))
-            
-            // Update results with linked LDAP UIDs
-            highConfidenceLinks.forEach(({ memberId, ldapUid }) => {
-              if (failedIds.has(memberId)) return
-              const member = results.find(m => m.id === memberId)
-              if (member) {
-                member.ldapUid = ldapUid
-                logMemberLdapLinked(memberId, ldapUid, operatorUid)
-              }
+            // Unattended: only the exact mail address of a still unlinked account
+            // links; name-only matches stay proposals for the board
+            const linkedUids = await memberService.getLinkedLdapUids()
+            const candidates = proposals.flatMap((p) => {
+              const member = membersWithoutLdap.find((m) => m.id === p.memberId)
+              const target = member ? autoLinkTarget(member, p, linkedUids) : null
+              return target ? [{ memberId: p.memberId, ldapUid: target.uid }] : []
             })
-          }
+            // Never auto-link leader/board accounts for a non-board operator
+            const highConfidenceLinks = []
+            for (const link of candidates) {
+              if (await isLdapTargetAllowed(client, link.ldapUid, operatorUid)) highConfidenceLinks.push(link)
+            }
           
-          unmatchedCount = membersWithoutLdap.length - linkedCount
-        }
+            if (highConfidenceLinks.length > 0) {
+              const linkResult = await bulkLinkMembers(highConfidenceLinks)
+              linkedCount = linkResult.linked
+              const failedIds = new Set(linkResult.failed.map((f) => f.memberId))
+            
+              // Update results with linked LDAP UIDs
+              highConfidenceLinks.forEach(({ memberId, ldapUid }) => {
+                if (failedIds.has(memberId)) return
+                const member = results.find(m => m.id === memberId)
+                if (member) {
+                  member.ldapUid = ldapUid
+                  logMemberLdapLinked(memberId, ldapUid, operatorUid)
+                }
+              })
+            }
+          
+            unmatchedCount = membersWithoutLdap.length - linkedCount
+          }
+        })
       } catch (err) {
         logger.warn('Automatic LDAP linking after import failed', { err: String(err) })
         unmatchedCount = results.length - linkedCount
-      } finally {
-        await safeUnbind(client)
       }
     }
     
@@ -676,17 +667,13 @@ app.post(
  * GET /members/ldap/search - Search LDAP users
  */
 app.get('/members/ldap/search', zValidator('query', LdapUserFilterSchema), async (c) => {
-  let client
   try {
     const filter = c.req.valid('query')
-    client = await getLdapClient()
-    const users = await ldapUserService.searchLdapUsers(client, filter)
+    const users = await withLdap((client) => ldapUserService.searchLdapUsers(client, filter))
     return c.json(users, StatusCodes.OK)
   } catch (err) {
     logger.error('Failed to search LDAP users', { err: String(err) })
     return c.json({ error: 'Failed to search LDAP users' }, StatusCodes.INTERNAL_SERVER_ERROR)
-  } finally {
-    await safeUnbind(client)
   }
 })
 /**

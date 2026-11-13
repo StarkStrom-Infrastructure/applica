@@ -56,9 +56,14 @@ test('an application travels from the public form to a member', async ({ page })
     await page.getByRole('button', { name: 'Weiter' }).click()
   })
 
-  await test.step('the declarations are shown in full and confirmed one by one', async () => {
+  await test.step('the declarations can be read in full and are confirmed one by one', async () => {
     const boxes = page.locator('.el-checkbox')
     await expect(boxes).toHaveCount(5)
+
+    // Collapsed by default; every declaration opens to its full text
+    const toggles = page.locator('details > summary')
+    await expect(toggles).toHaveCount(5)
+    for (let i = 0; i < 5; i++) await toggles.nth(i).click()
 
     // The wording comes from the backend and is what the PDF later prints
     await expect(page.getByText('Mit untenstehender Unterschrift')).toBeVisible()

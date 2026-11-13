@@ -63,11 +63,8 @@ IBAN and BIC are encrypted at rest, in the applications table and in
   member detail, normal CSV export) only ever shows `DE89 **** 3000`.
 - **Editing a member:** the form never receives the real IBAN, so an empty
   field means "keep what is stored"; a checkbox removes a stored account.
-- **Migration:** at startup the backend encrypts bank details that are still
-  in the old plaintext columns and empties those. It is idempotent and runs
-  until the columns are dropped in a later release. Without
-  `DATA_ENCRYPTION_KEY` the backend refuses to start in production, so no one
-  silently writes plaintext.
+- **Encryption key:** without `DATA_ENCRYPTION_KEY` the backend refuses to
+  start in production, so no one silently writes plaintext.
 - **Key rotation:** a second variable `DATA_ENCRYPTION_KEY_OLD` lets the
   migration script re-encrypt; not needed for the first version.
 

@@ -205,7 +205,6 @@ describe.skipIf(!TEST_DB)('members in PostgreSQL (TEST_DATABASE_URL)', () => {
         birthDate: '2000-01-01',
         emailPrivate: 'max@example.org',
         emailUniversity: 'max@uni.example.org',
-        iban: 'DE89370400440532013000',
         ibanEncrypted: 'enc',
         bicEncrypted: 'enc',
         accountHolder: 'Max Muster',
@@ -293,7 +292,7 @@ describe.skipIf(!TEST_DB)('members in PostgreSQL (TEST_DATABASE_URL)', () => {
       const byId = new Map(rows.map((r) => [r.id, r]))
       const m = byId.get(old)!
       expect(m.minimisedAt).not.toBeNull()
-      for (const key of ['iban', 'ibanEncrypted', 'bicEncrypted', 'accountHolder', 'street', 'houseNumber', 'postalCode', 'city', 'phoneMobile', 'birthDate', 'emergencyContactName', 'studentId', 'faculty', 'notes', 'emailPrivate', 'emailUniversity'] as const) {
+      for (const key of ['ibanEncrypted', 'bicEncrypted', 'accountHolder', 'street', 'houseNumber', 'postalCode', 'city', 'phoneMobile', 'birthDate', 'emergencyContactName', 'studentId', 'faculty', 'notes', 'emailPrivate', 'emailUniversity'] as const) {
         expect(m[key]).toBeNull()
       }
       expect([m.firstName, m.lastName, m.membershipStartDate, m.membershipEndDate !== null, m.payment]).toEqual(['Max', 'Old', '2015-01-01', true, true])
@@ -301,7 +300,7 @@ describe.skipIf(!TEST_DB)('members in PostgreSQL (TEST_DATABASE_URL)', () => {
       // proof of consent for photos that may stay published: kept
       expect(m.publicationConsentAt).toEqual(new Date('2025-01-02T10:00:00Z'))
       expect(byId.get(recent)!.minimisedAt).toBeNull()
-      expect(byId.get(recent)!.iban).not.toBeNull()
+      expect(byId.get(recent)!.ibanEncrypted).not.toBeNull()
       expect(byId.get(active)!.minimisedAt).toBeNull()
 
       // dunning case kept, application stripped of bank data, signature and address
@@ -329,7 +328,7 @@ describe.skipIf(!TEST_DB)('members in PostgreSQL (TEST_DATABASE_URL)', () => {
       expect(result).toMatchObject({ minimised: 1, orphanApplications: 1, dryRun: true })
       const [m] = await db.select().from(schema.members)
       expect(m?.minimisedAt).toBeNull()
-      expect(m?.iban).not.toBeNull()
+      expect(m?.ibanEncrypted).not.toBeNull()
       expect(await count(schema.membershipApplications)).toBe(1)
     })
 

@@ -8,8 +8,10 @@ export function getMembershipTypeLabel(type: string, t: (key: string) => string)
   return key ? t(key) : type
 }
 
-export function getMembershipTypeSeverity(type: string): string {
-  const severities: Record<string, string> = {
+export type TagSeverity = 'primary' | 'success' | 'warning' | 'info' | 'danger'
+
+export function getMembershipTypeSeverity(type: string): TagSeverity {
+  const severities: Record<string, TagSeverity> = {
     regular: 'info',
     supporting: 'success',
     honorary: 'warning',

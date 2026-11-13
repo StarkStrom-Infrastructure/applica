@@ -98,11 +98,7 @@ export const members = pgTable('members', {
   briefedAboutSecurity: boolean('briefed_about_security').default(false),
   
   // Banking (SEPA) - verschlüsselt (siehe common/crypto.ts).
-  // iban/bic sind die alten Klartext-Spalten: der Start verschlüsselt und
-  // leert diese Spalten; entfernt werden die Spalten in einem späteren Release.
   accountHolder: varchar('account_holder', { length: 255 }),
-  iban: varchar('iban', { length: 34 }),
-  bic: varchar('bic', { length: 11 }),
   ibanEncrypted: varchar('iban_encrypted', { length: 500 }),
   bicEncrypted: varchar('bic_encrypted', { length: 500 }),
   

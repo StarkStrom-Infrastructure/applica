@@ -2,6 +2,7 @@ import { describe, expect, test, mock, beforeEach, afterAll } from 'bun:test'
 import { Hono } from 'hono'
 import { sign } from 'hono/jwt'
 import { signToken } from '../../common/jwt'
+import { encrypt } from '../../common/crypto'
 
 /**
  * Member self-service: a club member's token (role "member") reaches
@@ -25,6 +26,7 @@ for (const [key, value] of Object.entries({
   JWT_SECRET: 'test-secret-test-secret-test-secret',
   FRONTEND_ORIGIN: 'https://portal.example.org',
   TRUST_PROXY: 'true',
+  DATA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
 })) {
   if (process.env[key] === undefined) {
     process.env[key] = value
@@ -258,10 +260,8 @@ describe('/api/me', () => {
     payment: true,
     paymentMethod: 'direct_debit',
     accountHolder: 'Alice Example',
-    iban: null,
-    bic: 'GENODEF1ABC',
     ibanEncrypted: null,
-    bicEncrypted: null,
+    bicEncrypted: encrypt('GENODEF1ABC'),
   }
 
   test('returns the own record, looked up by the token uid, without internals', async () => {

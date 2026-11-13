@@ -74,7 +74,7 @@
                   :fetch-suggestions="(query, cb) => fetchLdapSuggestions(query, cb)"
                   :placeholder="t('members.linkLdapBulkDialog.searchPlaceholder')"
                   class="w-full text-sm"
-                  @select="(item) => handleUserSelect(item, row.memberId)"
+                  @select="(item) => handleUserSelect(item as LdapUser, row.memberId)"
                 >
                   <template #default="{ item }">
                     <div class="text-xs">
@@ -140,7 +140,7 @@
                   :fetch-suggestions="(query, cb) => fetchLdapSuggestions(query, cb)"
                   :placeholder="t('members.linkLdapBulkDialog.searchDifferentPlaceholder')"
                   class="w-full text-sm"
-                  @select="(item) => handleUserSelect(item, row.memberId)"
+                  @select="(item) => handleUserSelect(item as LdapUser, row.memberId)"
                 >
                   <template #default="{ item }">
                     <div class="text-xs">
@@ -329,7 +329,7 @@ const handleUserSelect = (value: LdapUser | string, memberId: number): void => {
 const loadProposals = async (): Promise<void> => {
   loading.value = true
   try {
-    const result = await $api('/members/propose-ldap-links')
+    const result = await $api<{ proposals?: Proposal[] }>('/members/propose-ldap-links')
     proposals.value = result.proposals || []
     proposalsPage.value = 1
 
@@ -346,7 +346,7 @@ const loadProposals = async (): Promise<void> => {
 
     // For unmatched members, we need to fetch all LDAP users
     if (unmatchedCount.value > 0) {
-      const ldapUsers = await $api('/members/ldap/search', {
+      const ldapUsers = await $api<LdapUser[]>('/members/ldap/search', {
         query: { limit: '1000' },
       })
       allLdapUsers.value = ldapUsers
@@ -395,7 +395,7 @@ const handleLink = async (): Promise<void> => {
     
     const skippedCount = proposals.value.length - linksToMake.length
     
-    const result = await $api('/members/bulk-link-ldap', {
+    const result = await $api<{ linked: number; failed?: Array<{ memberId: number; error: string }> }>('/members/bulk-link-ldap', {
       method: 'POST',
       body: { links: linksToMake },
     })
@@ -412,7 +412,7 @@ const handleLink = async (): Promise<void> => {
 
     if (result.failed && result.failed.length > 0) {
       const failedDetails = result.failed
-        .map((f: any) => t('members.linkLdapBulkDialog.notify.memberErrorDetail', { id: f.memberId, error: f.error }))
+        .map((f) => t('members.linkLdapBulkDialog.notify.memberErrorDetail', { id: f.memberId, error: f.error }))
         .join(', ')
       notify.warn(t('members.linkLdapBulkDialog.notify.linkedPartialFailure', { linked: result.linked, failed: result.failed.length, details: failedDetails }))
     }

@@ -3,7 +3,8 @@ import { jwt } from 'hono/jwt'
 import { env } from 'hono/adapter'
 import { HTTPException } from 'hono/http-exception'
 import { StatusCodes } from 'http-status-codes'
-import { getLdapClient, ldapConfig, safeUnbind } from '../ldap'
+import { ldapConfig } from '../ldap'
+import { withLdap } from '../withLdap'
 import { escapeLdapFilter } from '../common/util'
 import { jwtVerification } from '../common/jwt'
 import { logger } from '../common/logger'
@@ -75,10 +76,7 @@ export async function isBoardMember(uid: string): Promise<boolean> {
 }
 
 async function isGroupMember(groupDn: string, uid: string): Promise<boolean> {
-  let ldapClient
-  try {
-    ldapClient = await getLdapClient()
-
+  return await withLdap(async (ldapClient) => {
     const { searchEntries: groupEntries } = await ldapClient.search(groupDn, {
       scope: 'base',
       filter: `(memberuid=${escapeLdapFilter(uid)})`,
@@ -86,9 +84,7 @@ async function isGroupMember(groupDn: string, uid: string): Promise<boolean> {
     })
 
     return groupEntries.length > 0
-  } finally {
-    await safeUnbind(ldapClient)
-  }
+  })
 }
 
 /**

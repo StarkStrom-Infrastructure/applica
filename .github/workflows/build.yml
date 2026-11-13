@@ -65,10 +65,8 @@ jobs:
         working-directory: ./frontend
         run: bun install --frozen-lockfile
 
-      # Not blocking until the existing errors are fixed
       - name: Typecheck frontend
         working-directory: ./frontend
-        continue-on-error: true
         run: bun run typecheck
 
       - name: Lint frontend

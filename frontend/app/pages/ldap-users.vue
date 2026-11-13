@@ -84,7 +84,7 @@
         </el-table-column>
         <el-table-column width="72" fixed="right" align="center">
           <template #default="{ row }">
-            <el-dropdown trigger="click" @command="(cmd: 'edit' | 'delete') => (cmd === 'edit' ? editUser(row) : confirmDelete(row))">
+            <el-dropdown trigger="click" @command="(cmd: 'edit' | 'delete') => (cmd === 'edit' ? editUser(row as LdapUser) : confirmDelete(row as LdapUser))">
               <el-button :icon="IconMenu" :aria-label="t('ldapUsers.table.columns.actions')" text />
               <template #dropdown>
                 <el-dropdown-menu>
@@ -139,8 +139,8 @@ const batchDeleteLoading = ref(false)
 const globalSearch = ref('')
 const currentPage = ref(1)
 const pageSize = ref(15)
-const sortState = ref<{ prop: string | null; order: 'ascending' | 'descending' | null }>({
-  prop: null,
+const sortState = ref<{ prop: string; order: 'ascending' | 'descending' | null }>({
+  prop: '',
   order: null,
 })
 
@@ -190,8 +190,8 @@ const pagedUsers = computed(() => {
   return sortedUsers.value.slice(start, start + pageSize.value)
 })
 
-function onSortChange({ prop, order }: { prop: string; order: 'ascending' | 'descending' | null }): void {
-  sortState.value = { prop, order }
+function onSortChange({ prop, order }: { prop: string | null; order: 'ascending' | 'descending' | null }): void {
+  sortState.value = { prop: prop ?? '', order }
 }
 
 watch([globalSearch, exampleclubFilter], () => {

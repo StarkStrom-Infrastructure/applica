@@ -406,7 +406,11 @@ async function submit(): Promise<void> {
               class="border border-border rounded p-4 space-y-3"
             >
               <h3 class="font-semibold">{{ declaration.title }}</h3>
-              <p class="text-sm whitespace-pre-line text-justify">{{ declarationText(declaration) }}</p>
+              <!-- Collapsed so the form stays short; the full text is one click away -->
+              <details class="text-sm">
+                <summary class="cursor-pointer underline">{{ t('application.consents.showText') }}</summary>
+                <p class="mt-2 whitespace-pre-line text-justify">{{ declarationText(declaration) }}</p>
+              </details>
               <FormField :error="errors[consentFieldFor(declaration.key)]">
                 <small v-if="declaration.optional" class="text-text-secondary">{{ t('application.consents.optional') }}</small>
                 <el-checkbox v-model="form[consentFieldFor(declaration.key)]">

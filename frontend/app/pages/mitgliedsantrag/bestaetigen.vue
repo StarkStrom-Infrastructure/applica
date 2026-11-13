@@ -21,7 +21,7 @@ const token = computed(() => (typeof route.query.token === 'string' ? route.quer
 const checking = ref(true)
 const confirming = ref(false)
 
-function showResult(status: 'ok' | 'already' | 'invalid'): Promise<unknown> {
+function showResult(status: 'ok' | 'already' | 'invalid'): ReturnType<typeof navigateTo> {
   return navigateTo({ path: '/mitgliedsantrag/bestaetigt', query: { status } }, { replace: true })
 }
 

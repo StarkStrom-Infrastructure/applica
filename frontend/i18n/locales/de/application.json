@@ -1,8 +1,7 @@
 {
   "application": {
     "title": "Mitgliedsantrag",
-    "optional": "Freiwillig – du kannst den Antrag auch ohne dieses Häkchen absenden.",
-      "intro": "Mit diesem Formular beantragst du die Mitgliedschaft bei Musterverein e.V. Nach dem Absenden bekommst du eine E-Mail mit einem Bestätigungslink – erst danach geht dein Antrag bei uns ein.",
+    "intro": "Mit diesem Formular beantragst du die Mitgliedschaft bei Musterverein e.V. Nach dem Absenden bekommst du eine E-Mail mit einem Bestätigungslink – erst danach geht dein Antrag bei uns ein.",
     "steps": {
       "person": "Person & Kontakt",
       "studies": "Studium & Interessen",
@@ -53,6 +52,8 @@
     },
     "consents": {
       "intro": "Bitte lies die folgenden Erklärungen und bestätige sie einzeln. Sie werden mit deiner Unterschrift und dem Zeitpunkt der Bestätigung in deinem Mitgliedsantrag festgehalten.",
+      "showText": "Volltext anzeigen",
+      "optional": "Freiwillig – du kannst den Antrag auch ohne dieses Häkchen absenden.",
       "statutes": "Satzung und Ziele anerkannt",
       "sepa": "SEPA-Lastschriftmandat erteilt",
       "nda": "Verschwiegenheitserklärung abgegeben",

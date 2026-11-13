@@ -1,8 +1,7 @@
 {
   "application": {
     "title": "Membership application",
-    "optional": "Voluntary - you can submit the application without ticking this.",
-      "intro": "This form applies for membership of Musterverein e.V. After submitting you get an email with a confirmation link - your application only reaches us after that.",
+    "intro": "This form applies for membership of Musterverein e.V. After submitting you get an email with a confirmation link - your application only reaches us after that.",
     "steps": {
       "person": "Person & contact",
       "studies": "Studies & interests",
@@ -53,6 +52,8 @@
     },
     "consents": {
       "intro": "Please read the following declarations and confirm each one. They are recorded in your application together with your signature and the moment you confirmed them. The German wording is the binding one.",
+      "showText": "Show full text",
+      "optional": "Voluntary - you can submit the application without ticking this.",
       "statutes": "Statutes and aims accepted",
       "sepa": "SEPA direct debit mandate given",
       "nda": "Non-disclosure declaration given",

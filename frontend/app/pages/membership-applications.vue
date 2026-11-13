@@ -5,6 +5,7 @@
  */
 import { ref, computed, onMounted } from 'vue'
 import type { MembershipApplication, MembershipApplicationDetail, MembershipApplicationStatus } from '~/types/membershipApplication'
+import type { TagSeverity } from '~/utils/membershipType'
 
 definePageMeta({ middleware: 'authorized' })
 
@@ -34,8 +35,8 @@ const statusOptions = computed(() =>
   }))
 )
 
-const statusTagType = (status: MembershipApplicationStatus): string =>
-  ({ unconfirmed: 'info', pending: 'warning', accepted: 'success', rejected: 'danger' })[status]
+const statusTagType = (status: MembershipApplicationStatus): TagSeverity =>
+  ({ unconfirmed: 'info', pending: 'warning', accepted: 'success', rejected: 'danger' } as const)[status]
 
 function formatDateTime(value: string | null): string {
   return value ? new Date(value).toLocaleString(locale.value) : '-'
@@ -253,7 +254,7 @@ function onAction(action: ApplicationAction, application: MembershipApplication)
         </el-table-column>
         <el-table-column width="72" fixed="right" align="center">
           <template #default="{ row }">
-            <el-dropdown trigger="click" @command="(cmd: ApplicationAction) => onAction(cmd, row)">
+            <el-dropdown trigger="click" @command="(cmd: ApplicationAction) => onAction(cmd, row as MembershipApplication)">
               <el-button :icon="IconMenu" :aria-label="t('application.portal.columns.actions')" text />
               <template #dropdown>
                 <el-dropdown-menu>

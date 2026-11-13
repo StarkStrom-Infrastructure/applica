@@ -47,7 +47,7 @@ const { data, error } = await useFetch<LicensesFile>('/licenses.json', { server:
 
 const PAGE_SIZE = 25
 
-type SortState = { prop: string | null; order: 'ascending' | 'descending' | null }
+type SortState = { prop: string; order: 'ascending' | 'descending' | null }
 
 const frontendFilter = ref('')
 const backendFilter = ref('')
@@ -76,6 +76,10 @@ function filterEntries(entries: LicenseEntry[] | undefined, search: string): Lic
   return entries.filter(
     (e) => e.name.toLowerCase().includes(term) || e.license.toLowerCase().includes(term)
   )
+}
+
+function toSortState({ prop, order }: { prop: string | null; order: SortState['order'] }): SortState {
+  return { prop: prop ?? '', order }
 }
 
 function sortEntries(entries: LicenseEntry[], sort: SortState): LicenseEntry[] {
@@ -163,7 +167,7 @@ const hasCustomLicense = computed(() =>
             :placeholder="t('about.filterPlaceholder')"
             class="mb-3 max-w-sm"
           />
-          <el-table :data="pagedFrontend" :default-sort="frontendSort" @sort-change="frontendSort = $event">
+          <el-table :data="pagedFrontend" :default-sort="frontendSort.order ? { prop: frontendSort.prop, order: frontendSort.order } : undefined" @sort-change="frontendSort = toSortState($event)">
             <el-table-column prop="name" :label="t('about.columns.package')" sortable min-width="200" />
             <el-table-column prop="version" :label="t('about.columns.version')" sortable width="120" />
             <el-table-column prop="license" :label="t('about.columns.license')" sortable width="160">
@@ -195,7 +199,7 @@ const hasCustomLicense = computed(() =>
             :placeholder="t('about.filterPlaceholder')"
             class="mb-3 max-w-sm"
           />
-          <el-table :data="pagedBackend" :default-sort="backendSort" @sort-change="backendSort = $event">
+          <el-table :data="pagedBackend" :default-sort="backendSort.order ? { prop: backendSort.prop, order: backendSort.order } : undefined" @sort-change="backendSort = toSortState($event)">
             <el-table-column prop="name" :label="t('about.columns.package')" sortable min-width="200" />
             <el-table-column prop="version" :label="t('about.columns.version')" sortable width="120" />
             <el-table-column prop="license" :label="t('about.columns.license')" sortable width="160">

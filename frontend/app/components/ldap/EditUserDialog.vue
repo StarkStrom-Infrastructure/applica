@@ -81,6 +81,7 @@
 <script setup lang="ts">
 import { ref, reactive, watch, computed } from 'vue'
 import type { LdapUser, LdapUserUpdate } from '~/stores/useLdapUsersStore'
+import type { Member } from '~/types/member'
 
 const { t } = useI18n()
 const { isValidEmail } = useFormValidation()
@@ -152,7 +153,7 @@ const linkedMemberEmail = computed(() => getLinkedMemberEmail())
 
 const fetchLinkedMemberEmail = async (uid: string): Promise<void> => {
   try {
-    const member = await $api(`/members/by-ldap/${uid}`)
+    const member = await $api<Pick<Member, 'emailPrivate' | 'emailUniversity'> | null>(`/members/by-ldap/${uid}`)
     linkedMemberPrivateEmail.value = member?.emailPrivate || null
     linkedMemberUniversityEmail.value = member?.emailUniversity || null
 

@@ -17,7 +17,6 @@ const JWT_SECRET = process.env['JWT_SECRET']
 import { logger as appLogger } from './common/logger'
 import { jwtSecretProblem } from './common/jwt'
 import { assertEncryptionKey } from './common/crypto'
-import { encryptPlaintextBankDetails } from './services/memberService'
 import { verifyMailServer } from './services/emailService'
 import { authMode, oidcEnabled, oidcConfig } from './auth/oidc'
 import { startRetentionJob } from './services/retention'
@@ -71,12 +70,6 @@ if (
 ) {
   appLogger.error('LDAP_URL is not using ldaps:// and LDAP_START_TLS is not set in production; LDAP traffic (including bind passwords) will be sent in cleartext')
 }
-
-// One-off: encrypts bank details that are still in the old plaintext
-// columns. Idempotent, runs until those columns are dropped.
-encryptPlaintextBankDetails().catch((err) =>
-  appLogger.error('Failed to encrypt existing bank details', { err: String(err) })
-)
 
 // Deletes membership applications that were never confirmed or were
 // rejected long ago (docs/6-membership-application.md)
