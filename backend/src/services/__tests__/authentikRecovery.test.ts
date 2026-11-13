@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from 'bun:test'
+import { afterAll, afterEach, beforeAll, describe, expect, mock, spyOn, test } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
 
 // The module opens its database client on import (lazily connecting); the
@@ -166,8 +166,12 @@ describe.skipIf(!TEST_DB)('jobs in PostgreSQL (TEST_DATABASE_URL)', () => {
   let memberId: number
 
   beforeAll(async () => {
-    ;({ db: sql } = await import('../../db/index'))
+    // Other test files replace db/index with a stand-in for the whole run
+    // (bun shares one module registry); put the real client back
+    const real = await import('../../db/db')
     schema = await import('../../db/schema')
+    mock.module('../../db/index', () => ({ ...real, ...schema }))
+    sql = real.db
     rawSql = (await import('drizzle-orm')).sql
     const mail = await import('../emailService')
     sendMail = spyOn(mail.transporter, 'sendMail').mockResolvedValue({} as never)

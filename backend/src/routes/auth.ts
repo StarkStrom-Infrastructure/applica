@@ -14,6 +14,7 @@ import { requireAuth } from '../middleware/auth'
 import { clientIp } from '../common/clientIp'
 import { setCookie, deleteCookie, getCookie } from 'hono/cookie'
 import {
+  oidcConfig,
   oidcEnabled,
   ldapLoginEnabled,
   buildAuthorizationUrl,
@@ -98,7 +99,10 @@ app.get('/oidc/callback', async (c) => {
 
   let identity
   try {
-    identity = await completeLogin(new URL(c.req.url), handshake)
+    // Behind a proxy c.req.url is the internal http URL; openid-client derives redirect_uri from it, so use the configured one
+    const callbackUrl = new URL(oidcConfig().redirectUri)
+    callbackUrl.search = new URL(c.req.url).search
+    identity = await completeLogin(callbackUrl, handshake)
   } catch (err) {
     logger.warn('OIDC callback failed', { err: String(err) })
     logAuthenticationAttempt('unknown', false, 'OIDC callback failed')

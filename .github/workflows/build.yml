@@ -19,6 +19,21 @@ permissions:
 jobs:
   quality:
     runs-on: ubuntu-latest
+    # Throwaway database for the backend tests that need one (same major
+    # version as docker-compose.yml)
+    services:
+      postgres:
+        image: postgres:17@sha256:846a7ddaa67a4b354ae1d21087b683901aa6113a4ed626d3787cfbf6c85e3e07
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: applica_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -40,6 +55,8 @@ jobs:
 
       - name: Test backend
         working-directory: ./backend
+        env:
+          TEST_DATABASE_URL: postgres://postgres:test@127.0.0.1:5432/applica_test
         run: bun test
 
       - name: Install frontend dependencies
