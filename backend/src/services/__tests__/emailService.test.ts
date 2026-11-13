@@ -94,6 +94,25 @@ describe('welcome mail', () => {
   })
 })
 
+describe('welcome mail when authentik sends the password mail', () => {
+  const m = mail.composeWelcomeEmail('max.muster', true)
+  const link = 'https://idp.example.org/if/flow/default-recovery-flow/'
+
+  test('announces a separate mail in both languages and keeps the link as fallback', () => {
+    expect(m.text).toContain('separate E-Mail')
+    expect(m.text).toContain('separate email within a few minutes')
+    expect(count(m.text, link)).toBe(2)
+    expect(m.text).not.toContain('Passwort einrichten:')
+    expect(m.html).toContain('>Passwort-Wiederherstellung</a>')
+    expect(m.html).toContain('>Password recovery</a>')
+  })
+
+  test('is still German first, with the username in both blocks', () => {
+    expect(m.text.indexOf('herzlich willkommen')).toBeLessThan(m.text.indexOf('welcome to ExampleClub'))
+    expect(count(m.text, 'max.muster')).toBeGreaterThanOrEqual(2)
+  })
+})
+
 describe('application confirmation', () => {
   const link = 'https://portal.example.org/mitgliedsantrag/bestaetigen?token=abc123'
   const m = mail.composeApplicationConfirmationEmail('Erika', link, 7)

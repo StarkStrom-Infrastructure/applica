@@ -110,6 +110,17 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # The pinned base image goes into labels: the daily rebuild
+      # (.github/workflows/rebuild.yml) compares it with the Dockerfile
+      - name: Base images of the Dockerfiles
+        id: base
+        run: |
+          for image in backend frontend; do
+            ref=$(sed -n 's/^FROM \([^ ]*\).*/\1/p' "$image/Dockerfile" | head -n1)
+            echo "$image-name=${ref%@*}" >> "$GITHUB_OUTPUT"
+            echo "$image-digest=${ref##*@}" >> "$GITHUB_OUTPUT"
+          done
+
       - name: Extract metadata (tags, labels) for Docker backend
         id: meta-backend
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
@@ -128,6 +139,9 @@ jobs:
             org.opencontainers.image.authors=${{ env.AUTHOR }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.created=${{ steps.meta-backend.outputs.created }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.base.name=${{ steps.base.outputs.backend-name }}
+            org.opencontainers.image.base.digest=${{ steps.base.outputs.backend-digest }}
 
       - name: Build Docker backend image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -167,6 +181,9 @@ jobs:
             org.opencontainers.image.authors=${{ env.AUTHOR }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.created=${{ steps.meta-frontend.outputs.created }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.base.name=${{ steps.base.outputs.frontend-name }}
+            org.opencontainers.image.base.digest=${{ steps.base.outputs.frontend-digest }}
 
       - name: Build Docker frontend image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0

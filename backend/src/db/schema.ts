@@ -1,4 +1,4 @@
-import { relations } from 'drizzle-orm'
+import { relations, sql } from 'drizzle-orm'
 import {
   boolean,
   integer,
@@ -10,6 +10,8 @@ import {
   timestamp,
   primaryKey,
   date,
+  index,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core'
 
 // `courses` table
@@ -293,4 +295,21 @@ export const membershipApplicationsRelations = relations(membershipApplications,
     references: [members.id],
   }),
   fields: many(membershipApplicationFields),
+}))
+
+// Open requests to authentik for the "set your password" mail of a new
+// member (services/authentikRecovery.ts). Holds the username only.
+export const authentikRecoveryJobs = pgTable('authentik_recovery_jobs', {
+  id: serial('id').primaryKey(),
+  username: varchar('username', { length: 150 }).notNull(),
+  status: varchar('status', { length: 16 }).notNull().default('pending'), // pending | sent | failed
+  attempts: integer('attempts').notNull().default(0),
+  nextAttemptAt: timestamp('next_attempt_at').notNull().defaultNow(),
+  lastError: varchar('last_error', { length: 200 }),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+}, (t) => ({
+  // One open job per username: queueing twice is harmless
+  onePending: uniqueIndex('authentik_recovery_jobs_one_pending').on(t.username).where(sql`${t.status} = 'pending'`),
+  due: index('authentik_recovery_jobs_due').on(t.status, t.nextAttemptAt),
 }))

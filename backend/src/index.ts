@@ -20,6 +20,7 @@ import { encryptPlaintextBankDetails } from './services/memberService'
 import { verifyMailServer } from './services/emailService'
 import { authMode, oidcEnabled, oidcConfig } from './auth/oidc'
 import { startRetentionJob } from './services/retention'
+import { startAuthentikRecoveryWorker } from './services/authentikRecovery'
 import { captchaEnabled, captchaProvider, createAltchaChallenge } from './common/captcha'
 
 // Bank details of membership applications are encrypted with this key; a
@@ -63,6 +64,10 @@ encryptPlaintextBankDetails().catch((err) =>
 // Deletes membership applications that were never confirmed or were
 // rejected long ago (docs/6-membership-application.md)
 startRetentionJob()
+
+// Sends the "set your password" mail of new members through authentik
+// (only when AUTHENTIK_URL, AUTHENTIK_TOKEN and AUTHENTIK_RECOVERY_STAGE are set)
+startAuthentikRecoveryWorker()
 
 // Reports in the log whether the mail server answers at all
 void verifyMailServer()

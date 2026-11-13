@@ -1,0 +1,267 @@
+name: Rebuild images
+
+# Daily. The newest release (v*.*.*, no pre-release) and master are rebuilt
+# and pushed again only if their published backend or frontend image has
+# pending Debian package upgrades or was built from another base image than
+# its Dockerfile pins now. Otherwise the digests of the published tags stay
+# as they are. A release is rebuilt from its tag: <version>, <major>.<minor>,
+# <major>, latest, the short commit and an immutable <version>-rN move or
+# appear; master gets master, the short commit and <short>-rN.
+#
+# Not run again: lint and tests (they passed for the commit already). Older
+# releases are not rebuilt.
+on:
+  schedule:
+    # Not at minute 0: GitHub delays or drops scheduled runs at the start of
+    # the hour. Before the weekly Trivy run (trivy.yml).
+    - cron: "41 3 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Rebuild and publish even if nothing changed
+        required: false
+        type: boolean
+        default: false
+
+env:
+  REGISTRY: ghcr.io
+
+permissions:
+  contents: read
+
+jobs:
+  decide:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      matrix: ${{ steps.decide.outputs.matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Decide
+        id: decide
+        env:
+          FORCE: ${{ inputs.force }}
+          PREFIX: ${{ env.REGISTRY }}/${{ github.repository }}
+        run: |
+          prefix=${PREFIX,,}
+          release=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n1 || true)
+          targets=(master)
+          [ -z "$release" ] || targets=("$release" master)
+
+          # 0 = nothing to do, 1 = rebuild
+          check() {
+            local ref=$1 tag=$2 image=$3 out upgrade pending built_from ref_line
+            ref_line=$(git show "$ref:$image/Dockerfile" | sed -n 's/^FROM \([^ ]*\).*/\1/p' | head -n1)
+            case "${ref_line##*@}" in sha256:*) ;; *) echo "FROM of $image at $ref is not pinned by digest: $ref_line" >&2; exit 1 ;; esac
+            if ! out=$(docker pull --quiet --platform linux/amd64 "$prefix-$image:$tag" 2>&1); then
+              if grep -qiE 'not found|manifest unknown' <<< "$out"; then
+                echo "$image:$tag: not published yet" >&2
+                return 1
+              fi
+              echo "Cannot pull $prefix-$image:$tag: $out" >&2
+              exit 1
+            fi
+            # A failing "apt-get update" or "docker run" must not look like "nothing pending".
+            upgrade=$(docker run --rm --platform linux/amd64 --user 0 --entrypoint bash "$prefix-$image:$tag" \
+              -c 'apt-get -qq --error-on=any update >/dev/null && apt-get -s upgrade') || exit 1
+            pending=$(grep -c '^Inst ' <<< "$upgrade" || true)
+            built_from=$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.base.digest" }}' "$prefix-$image:$tag")
+            echo "$image:$tag: pending upgrades $pending, base published ${built_from:-none}, pinned ${ref_line##*@}" >&2
+            [ "$pending" -gt 0 ] || [ "$built_from" != "${ref_line##*@}" ]
+          }
+
+          matrix='[]'
+          for ref in "${targets[@]}"; do
+            if [ "$ref" = master ]; then tag=master; kind=branch; else tag=${ref#v}; kind=release; fi
+            need=false
+            if [ "$FORCE" = true ]; then
+              need=true
+            else
+              # both images are checked and rebuilt together
+              for image in backend frontend; do
+                if check "$ref" "$tag" "$image"; then need=true; fi
+              done
+            fi
+            if [ "$need" = true ]; then
+              matrix=$(jq -c --arg ref "$ref" --arg tag "$tag" --arg kind "$kind" '. + [{ref: $ref, tag: $tag, kind: $kind}]' <<< "$matrix")
+            else
+              echo "$ref: up to date"
+            fi
+          done
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: decide
+    if: needs.decide.outputs.matrix != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    # Two runs probing the same -rN would overwrite each other's tag.
+    concurrency:
+      group: rebuild
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include: ${{ fromJSON(needs.decide.outputs.matrix) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.ref }}
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          buildkitd-config: .github/buildkitd.toml
+
+      - name: Retrieve author data
+        id: author
+        run: |
+          AUTHOR=$(curl -sSL ${{ github.event.repository.owner.url }} | jq -r '.name')
+          echo "AUTHOR=$AUTHOR" >> $GITHUB_ENV
+
+      # As in build.yml: the About page reads public/licenses.json
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      - name: Generate third-party license notices
+        run: |
+          (cd backend && bun install --frozen-lockfile)
+          cd frontend && bun install --frozen-lockfile && bun run licenses:generate
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The first unused <version>-rN (<short>-rN for master) that is free
+      # for both images, found by asking the registry. Only a "not found"
+      # answer means the tag is free; any other error fails the job rather
+      # than risk overwriting an immutable tag.
+      - name: Tags
+        id: tags
+        env:
+          PREFIX: ${{ env.REGISTRY }}/${{ github.repository }}
+          TAG: ${{ matrix.tag }}
+          KIND: ${{ matrix.kind }}
+        run: |
+          prefix=${PREFIX,,}
+          short=$(git rev-parse --short=7 HEAD)
+          [ "$KIND" = release ] && stem=$TAG || stem=$short
+          n=1
+          while true; do
+            used=false
+            for image in backend frontend; do
+              if out=$(docker buildx imagetools inspect "$prefix-$image:$stem-r$n" 2>&1); then
+                used=true
+              elif ! grep -qiE 'not found|manifest unknown' <<< "$out"; then
+                echo "Cannot probe $prefix-$image:$stem-r$n: $out" >&2
+                exit 1
+              fi
+            done
+            [ "$used" = true ] || break
+            n=$((n + 1))
+          done
+          {
+            echo "tags<<EOF"
+            if [ "$KIND" = release ]; then
+              IFS=. read -r major minor _ <<< "$TAG"
+              echo "type=raw,value=$TAG"
+              echo "type=raw,value=$major.$minor"
+              echo "type=raw,value=$major"
+              echo "type=raw,value=latest"
+            else
+              echo "type=raw,value=master"
+            fi
+            echo "type=raw,value=$short"
+            echo "type=raw,value=$stem-r$n"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          for image in backend frontend; do
+            ref=$(sed -n 's/^FROM \([^ ]*\).*/\1/p' "$image/Dockerfile" | head -n1)
+            echo "$image-name=${ref%@*}" >> "$GITHUB_OUTPUT"
+            echo "$image-digest=${ref##*@}" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Extract metadata (tags, labels) for Docker backend
+        id: meta-backend
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository }}-backend
+          tags: ${{ steps.tags.outputs.tags }}
+          labels: |
+            org.opencontainers.image.authors=${{ env.AUTHOR }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.created=${{ steps.meta-backend.outputs.created }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.base.name=${{ steps.tags.outputs.backend-name }}
+            org.opencontainers.image.base.digest=${{ steps.tags.outputs.backend-digest }}
+
+      # The release stage runs apt-get upgrade: never from the cache, or the
+      # rebuild would carry the old packages again.
+      - name: Build and push Docker backend image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          platforms: linux/amd64
+          push: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          no-cache-filters: release
+          tags: ${{ steps.meta-backend.outputs.tags }}
+          labels: ${{ steps.meta-backend.outputs.labels }}
+          build-args: |
+            VERSION=${{ matrix.ref }}
+            COMMIT=${{ github.sha }}
+
+      - name: Extract metadata (tags, labels) for Docker frontend
+        id: meta-frontend
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository }}-frontend
+          tags: ${{ steps.tags.outputs.tags }}
+          labels: |
+            org.opencontainers.image.authors=${{ env.AUTHOR }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.created=${{ steps.meta-frontend.outputs.created }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.base.name=${{ steps.tags.outputs.frontend-name }}
+            org.opencontainers.image.base.digest=${{ steps.tags.outputs.frontend-digest }}
+
+      - name: Build and push Docker frontend image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile
+          platforms: linux/amd64
+          push: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          no-cache-filters: release
+          tags: ${{ steps.meta-frontend.outputs.tags }}
+          labels: ${{ steps.meta-frontend.outputs.labels }}
+          build-args: |
+            VERSION=${{ matrix.ref }}
+            COMMIT=${{ github.sha }}
