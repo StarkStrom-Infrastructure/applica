@@ -60,6 +60,7 @@ mode is on.
 | `RETENTION_MEMBER_DELETE_YEARS` | off | Years after the end of the membership after which a minimised member is deleted for good (with LDAP user, application, closed dunning cases). Suggested: `10` |
 | `RETENTION_DRY_RUN` | `false` | `true`: the member retention only logs counts and changes nothing. Use it for the first run |
 | `AUDIT_LOG_RETENTION_MONTHS` | `24` | Months after which entries of the persistent audit log (`audit_log` table) are deleted by the daily retention job. At least `1` |
+| `LEGAL_TEXTS_DIR` | built-in samples (development only) | Directory with the club's legal declaration texts: `declarations.json` (current version, contains its `version`) and `declarations-archive/<version>.json` for every earlier version. Read and validated once at startup. **Required in production**: the built-in texts are samples for a fictional club and the backend refuses to start with them. The bundled compose file mounts `LEGAL_TEXTS_HOST_DIR` (default `./legal-texts`) at `/legal-texts`. See [The declarations](6-membership-application.md#the-declarations) |
 
 ### Rate limits
 
@@ -217,6 +218,24 @@ welcome mail is sent at once.
 | `AUTHENTIK_TOKEN` | API token of a service account. Keep it in a secret. Needs to view users (`authentik_core.view_user`); with `AUTHENTIK_DELETE_USERS` also to delete them (`authentik_core.delete_user`). |
 | `AUTHENTIK_DELETE_USERS` | `true`: deleting a member also deletes its Authentik user (looked up by the LDAP uid). Best effort: without the permission the backend logs `authentik user not deleted: token lacks delete_user` and deletes the member anyway. Default off |
 
+### Club identity
+
+Who the instance runs for. The backend is the only place these are set; the
+frontend reads the display values from `GET /api/public/settings`.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `ORG_NAME` | `Musterverein e.V.` outside production | Full legal name, in mails and the application form. **Required in production.** |
+| `ORG_SHORT_NAME` | `ORG_NAME` | Short form for greetings. |
+| `ORG_ADDRESS` | none | One line. |
+| `ORG_MAIL_DOMAIN` | none | Domain of generated LDAP addresses (`first.last@domain`) and of the "club mail" filter. Unset: no address is suggested, the filter uses the mail flag only. |
+| `SEPA_CREDITOR_ID` | none | SEPA creditor ID, e.g. `DE98ZZZ09999999999` (format is checked). Unset: the application PDF leaves the row out. |
+| `SEPA_CREDITOR_NAME` | `ORG_NAME` | Payee in the direct-debit mandate. |
+| `SEPA_MANDATE_PREFIX` | `ORG_SHORT_NAME` in capitals, A-Z0-9 only | Prefix of the mandate reference (`<prefix><membership number>`). |
+| `APP_NAME` | `Applica` | Page title and header. "About" and the source links keep the product name. |
+| `STATUTES_URL` | none | Link to the statutes in the application form. Replaces `NUXT_PUBLIC_STATUTES_URL`. |
+| `PASSWORD_RECOVERY_URL` | `<AUTHENTIK_URL>/if/flow/default-recovery-flow/` | Link in the welcome mail. Neither set: the mail has no link. |
+
 ### Logging
 
 | Variable | Default | Description |
@@ -230,7 +249,7 @@ welcome mail is sent at once.
 | `NUXT_PUBLIC_API_BASE_URL` | Public URL of the backend API, as the browser reaches it, e.g. `https://api.example.org/api`. `docker-compose.yml` sets it from `PUBLIC_API_BASE_URL`. |
 | `NUXT_API_BASE_URL` | Optional. API URL for requests the frontend server makes itself (server-side rendering), when the public URL isn't reachable from there - e.g. `http://backend:8080/api` inside Docker. Defaults to the public URL. |
 | `NUXT_PUBLIC_IMPRINT_URL`, `NUXT_PUBLIC_PRIVACY_URL` | Imprint and privacy policy of the club, shown in the footer and on the application form. Required by law once the form is public; in production the frontend refuses to start without `NUXT_PUBLIC_PRIVACY_URL`; the imprint link is left out when not configured. `docker-compose.yml` sets them from `IMPRINT_URL` / `PRIVACY_URL`. |
-| `NUXT_PUBLIC_STATUTES_URL` | Optional link to the club's statutes next to the statutes declaration of the application form. |
+| `NUXT_PUBLIC_STATUTES_URL` | Deprecated, removed in the next release: use `STATUTES_URL` (backend). Still used when the backend has none. |
 | `NUXT_PUBLIC_CAPTCHA_PROVIDER` | Same value as the backend's `CAPTCHA_PROVIDER`; it only decides what the frontend's Content-Security-Policy lets through (ALTCHA worker, Turnstile). `docker-compose.yml` sets it from `CAPTCHA_PROVIDER`. |
 
 ## Deployment

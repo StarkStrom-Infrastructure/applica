@@ -40,11 +40,12 @@ app.route('/', healthApp)
 const journalCount = (JSON.parse(readFileSync(new URL('../../db/migrations/meta/_journal.json', import.meta.url), 'utf8')) as { entries: unknown[] }).entries.length
 
 /** execute() answers "select 1" and the migration count */
-function fakeDb(opts: { down?: boolean; applied?: number } = {}): unknown {
+function fakeDb(opts: { down?: boolean; applied?: number; versions?: string[] } = {}): unknown {
   return {
     execute: async (query: { queryChunks: unknown[] }) => {
       if (opts.down) throw new Error('connect ECONNREFUSED db.internal.example:5432 password=hunter2')
       const text = JSON.stringify(query.queryChunks)
+      if (text.includes('declarations_version')) return (opts.versions ?? []).map((version) => ({ version }))
       return text.includes('__drizzle_migrations') ? [{ n: opts.applied ?? journalCount }] : [{ '?column?': 1 }]
     },
   }
@@ -95,7 +96,7 @@ describe('GET /api/ready', () => {
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({
       status: 'ok',
-      checks: { db: { ok: true }, migrations: { ok: true }, ldap: { ok: true }, jobs: { ok: true } },
+      checks: { db: { ok: true }, migrations: { ok: true }, ldap: { ok: true }, jobs: { ok: true }, legalTexts: { ok: true } },
     })
   })
 
@@ -119,6 +120,21 @@ describe('GET /api/ready', () => {
     expect(body.status).toBe('down')
     expect(body.checks.db.ok).toBe(true)
     expect(body.checks.migrations.ok).toBe(false)
+  })
+
+  test('a stored declarations version without texts: degraded with 200, version not in the body', async () => {
+    stub(fakeDb({ versions: ['1999-01'] }), ldapOk)
+    const res = await get('/api/ready')
+    const text = await res.text()
+    expect(res.status).toBe(200)
+    expect(JSON.parse(text).status).toBe('degraded')
+    expect(JSON.parse(text).checks.legalTexts.ok).toBe(false)
+    expect(text).not.toContain('1999-01')
+  })
+
+  test('the sample version itself counts as installed', async () => {
+    stub(fakeDb({ versions: ['muster-1'] }), ldapOk)
+    expect((await json(await get('/api/ready'))).checks.legalTexts.ok).toBe(true)
   })
 
   test('LDAP down: degraded with 200, no DN or host in the body', async () => {

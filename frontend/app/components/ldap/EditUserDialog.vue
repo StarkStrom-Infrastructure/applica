@@ -84,6 +84,7 @@ import type { LdapUser, LdapUserUpdate } from '~/stores/useLdapUsersStore'
 import type { Member } from '~/types/member'
 
 const { t } = useI18n()
+const { settings } = usePublicSettings()
 const { isValidEmail } = useFormValidation()
 
 type Props = {
@@ -145,8 +146,9 @@ watch(
 const starkMail = computed(() => {
   const first = (form.givenName || '').trim().toLowerCase()
   const last = (form.sn || '').trim().toLowerCase()
-  if (!first || !last) return ''
-  return `${first}.${last}@club.example`
+  const domain = settings.value.orgMailDomain
+  if (!first || !last || !domain) return ''
+  return `${first}.${last}@${domain}`
 })
 
 const linkedMemberEmail = computed(() => getLinkedMemberEmail())

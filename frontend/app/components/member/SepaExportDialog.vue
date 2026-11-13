@@ -63,7 +63,7 @@
           <li>✓ {{ t('members.sepaExportDialog.exportInfo.item1') }}</li>
           <li>✓ {{ t('members.sepaExportDialog.exportInfo.item2') }}</li>
           <li>✓ {{ t('members.sepaExportDialog.exportInfo.item3') }}</li>
-          <li>✓ {{ t('members.sepaExportDialog.exportInfo.item4') }}</li>
+          <li>✓ {{ t('members.sepaExportDialog.exportInfo.item4', { prefix: settings.mandatePrefix }) }}</li>
           <li>✓ {{ t('members.sepaExportDialog.exportInfo.item5') }}</li>
         </ul>
       </div>
@@ -113,6 +113,7 @@ import type { Member } from '~/types/member'
 import { describeMember, splitForSepa } from '~/utils/sepaExport'
 
 const { t } = useI18n()
+const { settings } = usePublicSettings()
 const { validateIbanFormat } = useFormValidation()
 
 type Props = {
@@ -248,7 +249,7 @@ const handleExport = async (): Promise<void> => {
         m.iban,
         m.bic,
         m.membershipNumber,
-        `EXAMPLECLUB${m.membershipNumber}`,
+        `${settings.value.mandatePrefix}${m.membershipNumber}`,
         form.vwZweck,
         form.betrag,
         sanitizeForSpreadsheet(m.emailPrivate || m.emailUniversity),

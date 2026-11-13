@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { ConfigError, loadConfig, loadConfigWithWarnings } from '../config'
+import { ConfigError, deriveMandatePrefix, loadConfig, loadConfigWithWarnings } from '../config'
 
 const base = {
   DATABASE_URL: 'postgres://u@db.example.org/app',
@@ -139,14 +139,22 @@ describe('loadConfig', () => {
     const secret = 'x'.repeat(32)
 
     test('requires a long JWT secret and a valid encryption key', () => {
-      expect(refused({ ...base, NODE_ENV: 'production' })).toEqual(['DATA_ENCRYPTION_KEY', 'JWT_SECRET'])
-      expect(refused({ ...base, NODE_ENV: 'production', JWT_SECRET: 'short', DATA_ENCRYPTION_KEY: 'abc' })).toEqual(['DATA_ENCRYPTION_KEY', 'JWT_SECRET'])
-      expect(refused({ ...base, NODE_ENV: 'production', JWT_SECRET: secret, DATA_ENCRYPTION_KEY: key })).toEqual([])
+      const prod = { ...base, NODE_ENV: 'production', ORG_NAME: 'Beispielverein e.V.' }
+      expect(refused({ ...prod, LEGAL_TEXTS_DIR: undefined })).toEqual(['DATA_ENCRYPTION_KEY', 'JWT_SECRET', 'LEGAL_TEXTS_DIR'])
+      expect(refused({ ...prod, LEGAL_TEXTS_DIR: '/legal', JWT_SECRET: 'short', DATA_ENCRYPTION_KEY: 'abc' })).toEqual(['DATA_ENCRYPTION_KEY', 'JWT_SECRET'])
+      expect(refused({ ...prod, LEGAL_TEXTS_DIR: '/legal', JWT_SECRET: secret, DATA_ENCRYPTION_KEY: key })).toEqual([])
+    })
+
+    test('the legal texts directory is required: samples are not legally binding', () => {
+      const prod = { ...base, NODE_ENV: 'production', ORG_NAME: 'Beispielverein e.V.', JWT_SECRET: secret, DATA_ENCRYPTION_KEY: key }
+      expect(refused(prod)).toEqual(['LEGAL_TEXTS_DIR'])
+      expect(refused({ ...prod, LEGAL_TEXTS_DIR: '  ' })).toEqual(['LEGAL_TEXTS_DIR'])
+      expect(loadConfig({ ...base, LEGAL_TEXTS_DIR: ' /legal ' }).legalTextsDir).toBe('/legal')
     })
 
     test('development only warns', () => {
       const { warnings } = loadConfigWithWarnings(base)
-      expect(warnings.map((w) => w.split(' ')[0]).sort()).toEqual(['DATA_ENCRYPTION_KEY', 'JWT_SECRET'])
+      expect(warnings.map((w) => w.split(' ')[0]).sort()).toEqual(['DATA_ENCRYPTION_KEY', 'JWT_SECRET', 'LEGAL_TEXTS_DIR'])
     })
   })
 
@@ -198,5 +206,53 @@ describe('loadConfig', () => {
 
   test('DUNNING_BANK_DETAILS turns \\n into line breaks', () => {
     expect(loadConfig({ ...base, DUNNING_BANK_DETAILS: 'Club e. V.\\nIBAN DE00' }).dunning.bankDetails).toBe('Club e. V.\nIBAN DE00')
+  })
+})
+
+describe('club identity', () => {
+  test('development and test default to a generic club', () => {
+    const c = loadConfig(base)
+    expect(c.org).toMatchObject({ appName: 'Applica', name: 'Musterverein e.V.', shortName: 'Musterverein e.V.', address: undefined, mailDomain: undefined })
+    expect(c.sepa).toEqual({ creditorId: undefined, creditorName: 'Musterverein e.V.', mandatePrefix: 'MUSTERVEREINEV' })
+  })
+
+  test('production requires ORG_NAME', () => {
+    const prod = { ...base, NODE_ENV: 'production', LEGAL_TEXTS_DIR: '/legal', JWT_SECRET: 'x'.repeat(40), DATA_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64') }
+    expect(refused(prod)).toEqual(['ORG_NAME'])
+    expect(refused({ ...prod, ORG_NAME: 'Beispielverein e.V.' })).toEqual([])
+    expect(refused({ ...prod, ORG_NAME: '  ' })).toEqual(['ORG_NAME'])
+  })
+
+  test('short name, creditor name and prefix follow ORG_NAME and ORG_SHORT_NAME', () => {
+    const c = loadConfig({ ...base, ORG_NAME: 'Beispielverein Süd e.V.', ORG_SHORT_NAME: 'Beispiel Süd', ORG_MAIL_DOMAIN: '@Example.ORG' })
+    expect(c.org).toMatchObject({ name: 'Beispielverein Süd e.V.', shortName: 'Beispiel Süd', mailDomain: 'example.org' })
+    expect(c.sepa).toMatchObject({ creditorName: 'Beispielverein Süd e.V.', mandatePrefix: 'BEISPIELSD' })
+    const o = loadConfig({ ...base, ORG_NAME: 'Beispielverein e.V.', SEPA_CREDITOR_NAME: 'Beispiel', SEPA_MANDATE_PREFIX: 'BSP' })
+    expect(o.sepa).toMatchObject({ creditorName: 'Beispiel', mandatePrefix: 'BSP' })
+  })
+
+  test('mandate prefix derivation keeps A-Z and 0-9 only', () => {
+    expect(deriveMandatePrefix('ExampleClub')).toBe('EXAMPLECLUB')
+    expect(deriveMandatePrefix('Ärzte & Co. 2')).toBe('RZTECO2')
+    expect(deriveMandatePrefix('---')).toBe('MANDATE')
+  })
+
+  test('SEPA_CREDITOR_ID must have the creditor identifier format', () => {
+    expect(loadConfig({ ...base, SEPA_CREDITOR_ID: 'DE98ZZZ09999999999' }).sepa.creditorId).toBe('DE98ZZZ09999999999')
+    expect(loadConfig({ ...base, SEPA_CREDITOR_ID: ' de98 zzz09999999999 ' }).sepa.creditorId).toBe('DE98ZZZ09999999999')
+    for (const bad of ['DE98', '98DE09999999999', 'DE98ZZ', 'DE98ZZZ0999-9999999', 'DE98ZZZ' + '0'.repeat(29)]) {
+      expect(refused({ ...base, SEPA_CREDITOR_ID: bad }), bad).toEqual(['SEPA_CREDITOR_ID'])
+    }
+  })
+
+  test('SEPA_MANDATE_PREFIX is restricted to A-Z0-9', () => {
+    expect(refused({ ...base, SEPA_MANDATE_PREFIX: 'bsp-1' })).toEqual(['SEPA_MANDATE_PREFIX'])
+  })
+
+  test('the recovery link comes from PASSWORD_RECOVERY_URL, else from AUTHENTIK_URL, else none', () => {
+    expect(loadConfig(base).auth.recoveryUrl).toBeUndefined()
+    const a = { AUTHENTIK_URL: 'https://idp.example.org/', AUTHENTIK_TOKEN: 't' }
+    expect(loadConfig({ ...base, ...a }).auth.recoveryUrl).toBe('https://idp.example.org/if/flow/default-recovery-flow/')
+    expect(loadConfig({ ...base, ...a, PASSWORD_RECOVERY_URL: 'https://sso.example.org/r' }).auth.recoveryUrl).toBe('https://sso.example.org/r')
   })
 })

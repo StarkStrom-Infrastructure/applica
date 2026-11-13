@@ -236,23 +236,48 @@ bilingual; it is rendered in the language of the board member who accepted.
 
 ## The declarations
 
-The wording of the declarations lives in one place,
-`backend/src/i18n/locales/de/declarations.json`, taken word for word from the
-paper form; `backend/src/common/declarations.ts` is the typed access to it.
-(German text belongs with the other German text, and the spell checker skips
-that directory - `typos` only knows English.) The public form fetches it with the rest of the form metadata and
-shows it in full above each checkbox; the application PDF prints the same
-text next to the moment it was accepted. They cannot drift apart, so the PDF
-is evidence of what the applicant actually agreed to.
+The wording belongs to the club, not to the software: the operator supplies
+it in a directory (`LEGAL_TEXTS_DIR`), taken word for word from the paper form.
+`backend/src/common/declarations.ts` is the typed access to it. The public form
+fetches it with the rest of the form metadata and shows it in full above each
+checkbox; the application PDF prints the same text next to the moment it was
+accepted. They cannot drift apart, so the PDF is evidence of what the applicant
+actually agreed to.
+
+```text
+<LEGAL_TEXTS_DIR>/
+  declarations.json                 current texts, contains "version"
+  declarations-archive/<version>.json   one file per earlier version (name = version id)
+```
+
+The files are validated once at startup (zod); an invalid file stops the
+backend with the file name and the problem. A complete real-world example,
+including its archive, is in `docs/examples/legal-texts/`: copy it as a
+starting point. Without `LEGAL_TEXTS_DIR` the backend uses built-in **sample**
+texts of a fictional "Musterverein e.V." (development and tests); in
+production it refuses to start without it.
 
 `{name}` in the non-disclosure declaration is the blank of the paper form and
 is filled with the applicant's name, in the form and in the PDF alike.
 
-`DECLARATIONS_VERSION` is stored with every application
-(`membership_applications.declarations_version`) and printed on the PDF.
-**Raise it whenever a wording changes** (2026-11: new privacy notice, separate
-publication consent), so a later change does not silently
-rewrite what older applicants accepted.
+The `version` is stored with every application
+(`membership_applications.declarations_version`, at most 20 characters) and
+printed on the PDF. The PDF prints the texts of the application's own version.
+
+**Adding a new version.** A version that an application has used is
+immutable. To change a wording:
+
+1. Copy the current `declarations.json` to `declarations-archive/<old version>.json`.
+2. Edit `declarations.json` and give it a new `version`.
+3. Restart the backend.
+
+**Unknown versions.** An application whose version has no file (current or
+archive) does not silently get the current texts: the PDF route answers with
+HTTP 500 and the missing version, and the log names it. At startup and in
+`/api/ready` the backend compares the stored versions with the loaded texts;
+a missing one is logged as an error and reported as the degraded component
+`legalTexts` (HTTP 200). Applications without a stored version (from before
+versions existed) keep getting the current texts.
 
 The declarations are German only; the German wording is the binding one, and
 the English PDF says so.

@@ -1,6 +1,7 @@
 import PDFDocument from 'pdfkit'
 import { HTTPException } from 'hono/http-exception'
 import { StatusCodes } from 'http-status-codes'
+import { getConfig } from '../config'
 import { logger } from '../common/logger'
 import { blackenPngInk } from '../common/pngInk'
 import { getMemberById } from './memberService'
@@ -12,7 +13,9 @@ import { getApplicationById } from './membershipApplicationService'
 import {
   declarationSetFor,
   declarationBody,
+  UnknownDeclarationsVersionError,
   type DeclarationKey,
+  type DeclarationSet,
 } from '../common/declarations'
 import { db } from '../db/index'
 import { courses, fields } from '../db/schema'
@@ -134,6 +137,18 @@ export async function generateApplicationPdf(
     throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Application not found' })
   }
 
+  // Resolved before anything is drawn: without the accepted wording there is no PDF
+  let declarationSet: DeclarationSet
+  try {
+    declarationSet = declarationSetFor(application.declarationsVersion)
+  } catch (err) {
+    if (!(err instanceof UnknownDeclarationsVersionError)) throw err
+    logger.error('Legal texts of an application are not installed', { applicationId, declarationsVersion: err.version })
+    throw new HTTPException(StatusCodes.INTERNAL_SERVER_ERROR, {
+      message: `The legal texts of declarations version ${err.version} are not installed (LEGAL_TEXTS_DIR/declarations-archive/${err.version}.json)`,
+    })
+  }
+
   const copy = APPLICATION_PDF_COPY[locale]
   const l = copy.labels
 
@@ -218,8 +233,9 @@ export async function generateApplicationPdf(
     row(l.emergencyContact, [application.emergencyContactName, application.emergencyContactPhone].filter(Boolean).join(', ') || '-')
 
     section(copy.sections.sepa)
-    row(l.recipient, copy.recipientValue)
-    row(l.creditorId, copy.creditorIdValue)
+    const { sepa } = getConfig()
+    row(l.recipient, sepa.creditorName)
+    if (sepa.creditorId) row(l.creditorId, sepa.creditorId)
     row(l.accountHolder, application.accountHolder)
     row(l.iban, application.iban)
     row(l.bic, application.bic)
@@ -237,7 +253,6 @@ export async function generateApplicationPdf(
     const applicantName = [application.firstName, application.lastName].filter(Boolean).join(' ')
 
     // The wording this applicant accepted, not today's
-    const declarationSet = declarationSetFor(application.declarationsVersion)
     for (const key of declarationSet.order) {
       const declaration = declarationSet.items[key]
       if (!declaration) continue

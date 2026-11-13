@@ -7,12 +7,12 @@
       "export": "Exportieren"
     },
     "filter": {
-      "exampleclubPlaceholder": "ExampleClub-Mail",
+      "clubMailPlaceholder": "Vereins-Mail",
       "searchPlaceholder": "Suche",
       "options": {
         "all": "Alle Benutzer",
-        "exampleclub": "ExampleClub-Mail",
-        "nonExampleClub": "Keine ExampleClub-Mail"
+        "clubMail": "Vereins-Mail",
+        "noClubMail": "Keine Vereins-Mail"
       }
     },
     "table": {
@@ -51,11 +51,11 @@
         "lastNamePlaceholder": "Nachname eingeben",
         "email": "E-Mail",
         "emailPlaceholder": "E-Mail eingeben",
-        "mailEnabledHint": "ExampleClub-Mail ist aktiviert. E-Mail wird automatisch generiert.",
+        "mailEnabledHint": "Vereins-Mail ist aktiviert. E-Mail wird automatisch generiert.",
         "emailSourcePrivate": "Verwendet die private E-Mail des verknüpften Mitglieds.",
         "emailSourceUniversity": "Verwendet die Hochschul-E-Mail des verknüpften Mitglieds.",
         "emailSourceManual": "E-Mail manuell eingeben.",
-        "mailEnabledLabel": "ExampleClub-Mail",
+        "mailEnabledLabel": "Vereins-Mail",
         "phone": "Telefon",
         "phonePlaceholder": "Telefonnummer eingeben"
       },

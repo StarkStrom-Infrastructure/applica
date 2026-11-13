@@ -1,7 +1,7 @@
 {
   "application": {
     "title": "Mitgliedsantrag",
-    "intro": "Mit diesem Formular beantragst du die Mitgliedschaft bei Musterverein e.V. Nach dem Absenden bekommst du eine E-Mail mit einem Bestätigungslink – erst danach geht dein Antrag bei uns ein.",
+    "intro": "Mit diesem Formular beantragst du die Mitgliedschaft bei {orgName} Nach dem Absenden bekommst du eine E-Mail mit einem Bestätigungslink – erst danach geht dein Antrag bei uns ein.",
     "steps": {
       "person": "Person & Kontakt",
       "studies": "Studium & Interessen",
@@ -45,10 +45,10 @@
     "emergencyHint": "Wer soll z. B. bei einem Unfall verständigt werden? Beide Angaben oder keine.",
     "sepa": {
       "title": "SEPA-Lastschriftmandat",
-      "text": "Ich ermächtige den Musterverein e.V., Zahlungen von meinem Konto mittels Lastschrift einzuziehen. Zugleich weise ich mein Kreditinstitut an, die vom Musterverein e.V. auf mein Konto gezogenen Lastschriften einzulösen.",
+      "text": "Ich ermächtige den {orgName}, Zahlungen von meinem Konto mittels Lastschrift einzuziehen. Zugleich weise ich mein Kreditinstitut an, die vom {orgName} auf mein Konto gezogenen Lastschriften einzulösen.",
       "refundHint": "Hinweis: Ich kann innerhalb von acht Wochen, beginnend mit dem Belastungsdatum, die Erstattung des belasteten Betrages verlangen. Es gelten dabei die mit meinem Kreditinstitut vereinbarten Bedingungen.",
-      "creditorId": "Gläubiger-ID: DE98ZZZ09999999999",
-      "recipient": "Zahlungsempfänger: Musterverein e.V."
+      "creditorId": "Gläubiger-ID: {creditorId}",
+      "recipient": "Zahlungsempfänger: {creditorName}"
     },
     "consents": {
       "intro": "Bitte lies die folgenden Erklärungen und bestätige sie einzeln. Sie werden mit deiner Unterschrift und dem Zeitpunkt der Bestätigung in deinem Mitgliedsantrag festgehalten.",

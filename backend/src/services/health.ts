@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm'
 import { db } from '../db/db'
 import { withLdap } from '../withLdap'
 import { logger } from '../common/logger'
+import { checkLegalTexts } from './legalTexts'
 import { getJobStatus, isStale, type JobName } from './jobStatus'
 
 /**
@@ -21,6 +22,7 @@ export type ReadyReport = {
     migrations: { ok: boolean }
     ldap: { ok: boolean }
     jobs: { ok: boolean; retention?: JobReport; authentik?: JobReport }
+    legalTexts: { ok: boolean }
   }
 }
 
@@ -82,18 +84,22 @@ export async function computeReady(): Promise<ReadyReport> {
   const migrationsOk = dbOk && (await check('migrations', migrationsApplied))
   const ldapOk = await check('ldap', () => withLdap(async () => true))
 
+  // Applications whose accepted wording is not installed: degraded, the form itself works
+  const legalTextsOk = dbOk && (await check('legalTexts', async () => (await checkLegalTexts()).length === 0))
+
   const retention = jobReport('retention')
   const authentik = jobReport('authentik')
   const jobsOk = !isStale('retention')
   if (!jobsOk) logger.warn('Retention job has not succeeded within twice its interval')
 
-  const status: ReadyStatus = !dbOk || !migrationsOk ? 'down' : ldapOk && jobsOk ? 'ok' : 'degraded'
+  const status: ReadyStatus = !dbOk || !migrationsOk ? 'down' : ldapOk && jobsOk && (legalTextsOk || !dbOk) ? 'ok' : 'degraded'
   return {
     status,
     checks: {
       db: { ok: dbOk },
       migrations: { ok: migrationsOk },
       ldap: { ok: ldapOk },
+      legalTexts: { ok: legalTextsOk || !dbOk },
       jobs: { ok: jobsOk, ...(retention && { retention }), ...(authentik && { authentik }) },
     },
   }

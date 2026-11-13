@@ -1,6 +1,6 @@
 {
   "login": {
-    "title": "Anmelden bei Applica",
+    "title": "Anmelden bei {appName}",
     "username": "Benutzername",
     "password": "Passwort",
     "submit": "Anmelden",

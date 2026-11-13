@@ -61,11 +61,23 @@ services:
       - AUTHENTIK_URL=${AUTHENTIK_URL:-}
       - AUTHENTIK_TOKEN=${AUTHENTIK_TOKEN:-}
       - AUTHENTIK_DELETE_USERS=${AUTHENTIK_DELETE_USERS:-}
+      - PASSWORD_RECOVERY_URL=${PASSWORD_RECOVERY_URL:-}
+      - ORG_NAME=${ORG_NAME:-}
+      - ORG_SHORT_NAME=${ORG_SHORT_NAME:-}
+      - ORG_ADDRESS=${ORG_ADDRESS:-}
+      - ORG_MAIL_DOMAIN=${ORG_MAIL_DOMAIN:-}
+      - SEPA_CREDITOR_ID=${SEPA_CREDITOR_ID:-}
+      - SEPA_CREDITOR_NAME=${SEPA_CREDITOR_NAME:-}
+      - SEPA_MANDATE_PREFIX=${SEPA_MANDATE_PREFIX:-}
+      - APP_NAME=${APP_NAME:-}
+      - STATUTES_URL=${STATUTES_URL:-}
       - OIDC_SCOPE=${OIDC_SCOPE:-}
       - OIDC_USERNAME_CLAIM=${OIDC_USERNAME_CLAIM:-}
       - OIDC_ALLOW_INSECURE=${OIDC_ALLOW_INSECURE:-false}
       - COOKIE_DOMAIN=${COOKIE_DOMAIN:-}
       - DATA_ENCRYPTION_KEY=${DATA_ENCRYPTION_KEY}
+      # The club's declaration texts, mounted below (docs/6-membership-application.md)
+      - LEGAL_TEXTS_DIR=${LEGAL_TEXTS_DIR:-/legal-texts}
       # The confirmation link of a membership application points here
       - PUBLIC_API_BASE_URL=${PUBLIC_API_BASE_URL}
       - SMTP_HOST=${SMTP_HOST}
@@ -103,6 +115,8 @@ services:
       - TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY:-}
       - TURNSTILE_SECRET_KEY=${TURNSTILE_SECRET_KEY:-}
       - LOG_LEVEL=${LOG_LEVEL:-info}
+    volumes:
+      - ${LEGAL_TEXTS_HOST_DIR:-./legal-texts}:/legal-texts:ro
     depends_on:
       - postgres
     # Graceful shutdown waits up to 10 s for requests and 5 s for the DB close

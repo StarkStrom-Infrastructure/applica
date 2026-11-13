@@ -1,8 +1,8 @@
 {
   "confirmation": {
     "subject": "Please confirm your membership application",
-    "text": "\n    Hello {firstName},\n\n    thank you for your membership application at Musterverein e.V.\n\n    Please confirm your email address with the link below. Your application\n    only reaches us after that:\n\n    {confirmationLink}\n\n    The link is valid for {validDays} days. If you did not apply, simply\n    ignore this email - without a confirmation we delete the data\n    automatically.\n\n    Best regards\n    Your Musterverein e.V.\n  ",
-    "html": "<p>Hello {safeFirstName},</p>\n  <p>thank you for your membership application at Musterverein e.V.</p>\n  <p>Please confirm your email address. Your application only reaches us after that:</p>\n  <p><a href=\"{confirmationLink}\" style=\"background-color: #fa6e00; color: #232323; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block; font-weight: bold;\">Confirm application</a></p>\n  <p>The link is valid for {validDays} days. If you did not apply, simply ignore this email - without a confirmation we delete the data automatically.</p>\n  <p>Best regards,<br/>Your Musterverein e.V.</p>"
+    "text": "\n    Hello {firstName},\n\n    thank you for your membership application at {orgName}\n\n    Please confirm your email address with the link below. Your application\n    only reaches us after that:\n\n    {confirmationLink}\n\n    The link is valid for {validDays} days. If you did not apply, simply\n    ignore this email - without a confirmation we delete the data\n    automatically.\n\n    Best regards\n    Your {orgName}\n  ",
+    "html": "<p>Hello {safeFirstName},</p>\n  <p>thank you for your membership application at {safeOrgName}</p>\n  <p>Please confirm your email address. Your application only reaches us after that:</p>\n  <p><a href=\"{confirmationLink}\" style=\"background-color: #fa6e00; color: #232323; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block; font-weight: bold;\">Confirm application</a></p>\n  <p>The link is valid for {validDays} days. If you did not apply, simply ignore this email - without a confirmation we delete the data automatically.</p>\n  <p>Best regards,<br/>Your {safeOrgName}</p>"
   },
   "boardNotification": {
     "subject": "New membership application: {firstName} {lastName}",
@@ -11,13 +11,13 @@
   },
   "rejected": {
     "subject": "Your membership application",
-    "text": "\n    Hello {firstName},\n\n    thank you for your interest in Musterverein e.V. Unfortunately we\n    cannot accept your membership application.\n\n    Reason: {reason}\n\n    If you have any questions, just reply to this email.\n\n    Best regards\n    Your Musterverein e.V.\n  ",
-    "html": "<p>Hello {safeFirstName},</p>\n  <p>thank you for your interest in Musterverein e.V. Unfortunately we cannot accept your membership application.</p>\n  <p><strong>Reason:</strong> {safeReason}</p>\n  <p>If you have any questions, just reply to this email.</p>\n  <p>Best regards,<br/>Your Musterverein e.V.</p>"
+    "text": "\n    Hello {firstName},\n\n    thank you for your interest in {orgName} Unfortunately we\n    cannot accept your membership application.\n\n    Reason: {reason}\n\n    If you have any questions, just reply to this email.\n\n    Best regards\n    Your {orgName}\n  ",
+    "html": "<p>Hello {safeFirstName},</p>\n  <p>thank you for your interest in {safeOrgName} Unfortunately we cannot accept your membership application.</p>\n  <p><strong>Reason:</strong> {safeReason}</p>\n  <p>If you have any questions, just reply to this email.</p>\n  <p>Best regards,<br/>Your {safeOrgName}</p>"
   },
   "receipt": {
     "subject": "Your membership application has been accepted",
     "filename": "membership-application.pdf",
-    "text": "\n    Hello {firstName},\n\n    the board has accepted your membership application - welcome to\n    Musterverein e.V.\n\n    Attached you'll find your application as a PDF, including the\n    declarations you gave and the SEPA direct debit mandate. Please keep it.\n\n    Best regards\n    Your Musterverein e.V.\n  ",
-    "html": "<p>Hello {safeFirstName},</p>\n  <p>the board has accepted your membership application - welcome to Musterverein e.V.</p>\n  <p>Attached you'll find your application as a PDF, including the declarations you gave and the SEPA direct debit mandate. Please keep it.</p>\n  <p>Best regards,<br/>Your Musterverein e.V.</p>"
+    "text": "\n    Hello {firstName},\n\n    the board has accepted your membership application - welcome to\n    {orgName}\n\n    Attached you'll find your application as a PDF, including the\n    declarations you gave and the SEPA direct debit mandate. Please keep it.\n\n    Best regards\n    Your {orgName}\n  ",
+    "html": "<p>Hello {safeFirstName},</p>\n  <p>the board has accepted your membership application - welcome to {safeOrgName}</p>\n  <p>Attached you'll find your application as a PDF, including the declarations you gave and the SEPA direct debit mandate. Please keep it.</p>\n  <p>Best regards,<br/>Your {safeOrgName}</p>"
   }
 }

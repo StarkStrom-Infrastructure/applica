@@ -9,6 +9,7 @@ const userStore = useUserStore()
 const route = useRoute()
 const colorMode = useColorMode()
 const { t, locale, setLocale } = useI18n()
+const { settings } = usePublicSettings()
 
 const initials = computed(
   () =>
@@ -76,7 +77,7 @@ function onMenuCommand(command: 'about' | 'logout'): void {
     <div class="flex items-center gap-6">
       <span class="flex items-center gap-2 font-bold text-lg tracking-tight">
         <i class="i-mdi-account-group-outline text-2xl text-brand" />
-        Applica
+        {{ settings.appName }}
       </span>
       <div class="hidden md:flex gap-2">
         <button

@@ -14,7 +14,11 @@ const { t } = useI18n()
 const { $api } = useNuxtApp()
 const notify = useNotification()
 const { isValidEmail, isValidPhone, validateIbanFormat } = useFormValidation()
-const { privacyUrl, statutesUrl } = useRuntimeConfig().public
+const { privacyUrl } = useRuntimeConfig().public
+const { settings, statutesUrl } = usePublicSettings()
+// Fills {orgName} and the like in the form's texts
+const orgText = (key: string): string =>
+  t(key, { orgName: settings.value.orgName, creditorName: settings.value.creditorName, creditorId: settings.value.creditorId ?? '' })
 
 type DeclarationKey = 'statutes' | 'sepa' | 'nda' | 'privacy' | 'publication'
 type Declaration = { key: DeclarationKey; title: string; body: string; confirmation: string; optional?: boolean }
@@ -51,7 +55,7 @@ const declarationText = (declaration: Declaration): string =>
 
 /** The mandate is shown where the IBAN is entered, and again as a declaration */
 const sepaMandateText = computed(
-  () => declarations.value.find((d) => d.key === 'sepa')?.body ?? t('application.sepa.text')
+  () => declarations.value.find((d) => d.key === 'sepa')?.body ?? orgText('application.sepa.text')
 )
 
 const FACULTY_KEYS = ['mechanical', 'electrical', 'computerScience', 'business', 'design', 'other'] as const
@@ -268,7 +272,7 @@ async function submit(): Promise<void> {
         </span>
         {{ t('application.title') }}
       </h1>
-      <p class="text-sm text-text-secondary mt-2">{{ t('application.intro') }}</p>
+      <p class="text-sm text-text-secondary mt-2">{{ orgText('application.intro') }}</p>
 
       <el-steps :active="step" align-center class="my-6">
         <el-step :title="t('application.steps.person')" />
@@ -376,7 +380,7 @@ async function submit(): Promise<void> {
           <!-- Same wording as the declaration further on, from one source -->
           <p class="text-sm whitespace-pre-line text-justify">{{ sepaMandateText }}</p>
           <p class="text-sm text-text-secondary">
-            {{ t('application.sepa.recipient') }} · {{ t('application.sepa.creditorId') }}
+            {{ orgText('application.sepa.recipient') }}<template v-if="settings.creditorId"> · {{ orgText('application.sepa.creditorId') }}</template>
           </p>
           <div class="grid gap-4 md:grid-cols-2">
             <FormField :label="t('application.fields.accountHolder')" :error="errors.accountHolder">

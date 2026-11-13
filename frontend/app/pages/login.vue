@@ -7,6 +7,7 @@ definePageMeta({
 });
 
 const { t } = useI18n();
+const { settings } = usePublicSettings();
 const userStore = useUserStore();
 const logger = useLogger("LoginPage");
 const route = useRoute();
@@ -65,7 +66,7 @@ const onSubmit = handleSubmit(async (values) => {
           <span class="flex items-center justify-center w-8 h-8 rounded-lg bg-brand text-brand-text">
             <i class="i-mdi-account-group text-lg" />
           </span>
-          <span class="font-semibold">{{ t('login.title') }}</span>
+          <span class="font-semibold">{{ t('login.title', { appName: settings.appName }) }}</span>
         </div>
       </template>
       <el-alert v-if="ssoError" type="error" :title="ssoError" :closable="false" show-icon class="mt-4" />

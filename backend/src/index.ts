@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
 import { prettyJSON } from 'hono/pretty-json';
-import { fields, courses, auth, ldapUser, members, metadata, membershipApplications, dunning, me, auditLog, health } from './routes';
+import { fields, courses, auth, ldapUser, members, metadata, membershipApplications, dunning, me, auditLog, health, publicSettings } from './routes';
 import { limitBodySize } from './middleware/limitBodySize'
 import { requestIdMiddleware } from './middleware/requestId'
 import { requestLog } from './middleware/requestLog'
@@ -17,6 +17,7 @@ import { logger as appLogger } from './common/logger'
 import { getConfig } from './config'
 import { verifyMailServer } from './services/emailService'
 import { authMode, oidcEnabled, oidcConfig } from './auth/oidc'
+import { checkLegalTexts } from './services/legalTexts'
 import { startRetentionJob } from './services/retention'
 import { startAuthentikRecoveryWorker } from './services/authentikRecovery'
 import { closeDb } from './db/db'
@@ -47,6 +48,9 @@ const retentionTimer = startRetentionJob()
 // Sends the welcome mail of new members once authentik knows them
 // (only when AUTHENTIK_URL and AUTHENTIK_TOKEN are set)
 const recoveryTimer = startAuthentikRecoveryWorker()
+
+// Logs an error for stored declarations versions without texts (also in /api/ready)
+void checkLegalTexts().catch((err) => appLogger.warn('Could not check the legal texts against the applications', { err: String(err) }))
 
 // Reports in the log whether the mail server answers at all
 void verifyMailServer()
@@ -129,6 +133,7 @@ app.use(
 // Liveness and readiness (docs/5-deployment.md): before the rate limit, a
 // monitor polling them must not be locked out. /ready caches its result.
 app.route('/', health.app)
+app.route('/', publicSettings.app)
 
 // Apply rate limiting middleware to all HTTP methods
 // Tunable because it depends on the deployment: a club of 500 behind one

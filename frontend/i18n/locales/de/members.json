@@ -169,7 +169,7 @@
         "item1": "Ehrenmitglieder mit payment=false werden ausgeschlossen",
         "item2": "Mitglieder ohne IBAN/BIC werden ausgeschlossen",
         "item3": "Zwei CSVs werden erstellt: Erstlastschrift & Folgelastschrift",
-        "item4": "Mand-ID-Format: EXAMPLECLUB + Mitgliedsnummer",
+        "item4": "Mand-ID-Format: {prefix} + Mitgliedsnummer",
         "item5": "Mitglieder mit Zahlungsweise Überweisung werden ausgeschlossen"
       },
       "exportButton": "SEPA exportieren",

@@ -14,7 +14,6 @@ services:
       # Imprint and privacy policy are required on the public application form
       - NUXT_PUBLIC_IMPRINT_URL=https://example.org/impressum
       - NUXT_PUBLIC_PRIVACY_URL=https://example.org/datenschutz
-      - NUXT_PUBLIC_STATUTES_URL=https://example.org/satzung
       - NUXT_PUBLIC_CAPTCHA_PROVIDER=${CAPTCHA_PROVIDER:-altcha}
     networks:
       - applica-test
@@ -37,6 +36,8 @@ services:
       - FRONTEND_ORIGIN=http://localhost:3000
       - JWT_SECRET=${JWT_SECRET:-dev-secret-change-in-production-0123456789}
       - DATA_ENCRYPTION_KEY=${DATA_ENCRYPTION_KEY}
+      # The e2e tests assert on this wording; the image carries samples only
+      - LEGAL_TEXTS_DIR=/legal-texts
       - PUBLIC_API_BASE_URL=http://localhost:8080/api
       # Captcha on the public application form: none | altcha | turnstile
       - CAPTCHA_PROVIDER=${CAPTCHA_PROVIDER:-altcha}
@@ -61,6 +62,12 @@ services:
       - SMTP_FROM_NAME=${SMTP_FROM_NAME:-Applica Test}
       - SMTP_FROM_EMAIL=${SMTP_FROM_EMAIL:-test@localhost}
       - SMTP_REPLY_TO=${SMTP_REPLY_TO:-test@localhost}
+      # The club the portal runs for (shown on the form, in mails and PDFs)
+      - ORG_NAME=Testverein e.V.
+      - ORG_SHORT_NAME=Testverein
+      - ORG_MAIL_DOMAIN=example.org
+      - SEPA_CREDITOR_ID=DE98ZZZ09999999999
+      - STATUTES_URL=https://example.org/satzung
     depends_on:
       postgres:
         condition: service_healthy
@@ -73,6 +80,8 @@ services:
     # oidc.local to 127.0.0.1, see docs/3-test-stack.md)
     extra_hosts:
       - "oidc.local:host-gateway"
+    volumes:
+      - ./docs/examples/legal-texts:/legal-texts:ro
     networks:
       - applica-test
 

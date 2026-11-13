@@ -1,8 +1,8 @@
 {
   "confirmation": {
     "subject": "Bitte bestätige deinen Mitgliedsantrag",
-    "text": "\n    Hallo {firstName},\n\n    danke für deinen Mitgliedsantrag bei Musterverein e.V.\n\n    Bitte bestätige deine E-Mail-Adresse über den folgenden Link. Erst danach\n    geht dein Antrag bei uns ein:\n\n    {confirmationLink}\n\n    Der Link ist {validDays} Tage gültig. Wenn du keinen Antrag gestellt hast,\n    ignoriere diese E-Mail einfach – ohne Bestätigung löschen wir die Daten\n    automatisch.\n\n    Viele Grüße\n    Dein Musterverein e.V.\n  ",
-    "html": "<p>Hallo {safeFirstName},</p>\n  <p>danke für deinen Mitgliedsantrag bei Musterverein e.V.</p>\n  <p>Bitte bestätige deine E-Mail-Adresse. Erst danach geht dein Antrag bei uns ein:</p>\n  <p><a href=\"{confirmationLink}\" style=\"background-color: #fa6e00; color: #232323; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block; font-weight: bold;\">Antrag bestätigen</a></p>\n  <p>Der Link ist {validDays} Tage gültig. Wenn du keinen Antrag gestellt hast, ignoriere diese E-Mail einfach – ohne Bestätigung löschen wir die Daten automatisch.</p>\n  <p>Viele Grüße,<br/>Dein Musterverein e.V.</p>"
+    "text": "\n    Hallo {firstName},\n\n    danke für deinen Mitgliedsantrag bei {orgName}\n\n    Bitte bestätige deine E-Mail-Adresse über den folgenden Link. Erst danach\n    geht dein Antrag bei uns ein:\n\n    {confirmationLink}\n\n    Der Link ist {validDays} Tage gültig. Wenn du keinen Antrag gestellt hast,\n    ignoriere diese E-Mail einfach – ohne Bestätigung löschen wir die Daten\n    automatisch.\n\n    Viele Grüße\n    Dein {orgName}\n  ",
+    "html": "<p>Hallo {safeFirstName},</p>\n  <p>danke für deinen Mitgliedsantrag bei {safeOrgName}</p>\n  <p>Bitte bestätige deine E-Mail-Adresse. Erst danach geht dein Antrag bei uns ein:</p>\n  <p><a href=\"{confirmationLink}\" style=\"background-color: #fa6e00; color: #232323; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block; font-weight: bold;\">Antrag bestätigen</a></p>\n  <p>Der Link ist {validDays} Tage gültig. Wenn du keinen Antrag gestellt hast, ignoriere diese E-Mail einfach – ohne Bestätigung löschen wir die Daten automatisch.</p>\n  <p>Viele Grüße,<br/>Dein {safeOrgName}</p>"
   },
   "boardNotification": {
     "subject": "Neuer Mitgliedsantrag: {firstName} {lastName}",
@@ -11,13 +11,13 @@
   },
   "rejected": {
     "subject": "Dein Mitgliedsantrag",
-    "text": "\n    Hallo {firstName},\n\n    danke für dein Interesse an Musterverein e.V. Wir können deinen\n    Mitgliedsantrag leider nicht annehmen.\n\n    Begründung: {reason}\n\n    Bei Rückfragen antworte gerne einfach auf diese E-Mail.\n\n    Viele Grüße\n    Dein Musterverein e.V.\n  ",
-    "html": "<p>Hallo {safeFirstName},</p>\n  <p>danke für dein Interesse an Musterverein e.V. Wir können deinen Mitgliedsantrag leider nicht annehmen.</p>\n  <p><strong>Begründung:</strong> {safeReason}</p>\n  <p>Bei Rückfragen antworte gerne einfach auf diese E-Mail.</p>\n  <p>Viele Grüße,<br/>Dein Musterverein e.V.</p>"
+    "text": "\n    Hallo {firstName},\n\n    danke für dein Interesse an {orgName} Wir können deinen\n    Mitgliedsantrag leider nicht annehmen.\n\n    Begründung: {reason}\n\n    Bei Rückfragen antworte gerne einfach auf diese E-Mail.\n\n    Viele Grüße\n    Dein {orgName}\n  ",
+    "html": "<p>Hallo {safeFirstName},</p>\n  <p>danke für dein Interesse an {safeOrgName} Wir können deinen Mitgliedsantrag leider nicht annehmen.</p>\n  <p><strong>Begründung:</strong> {safeReason}</p>\n  <p>Bei Rückfragen antworte gerne einfach auf diese E-Mail.</p>\n  <p>Viele Grüße,<br/>Dein {safeOrgName}</p>"
   },
   "receipt": {
     "subject": "Dein Mitgliedsantrag wurde angenommen",
     "filename": "Mitgliedsantrag.pdf",
-    "text": "\n    Hallo {firstName},\n\n    dein Mitgliedsantrag wurde vom Vorstand angenommen – herzlich\n    willkommen bei Musterverein e.V.\n\n    Im Anhang findest du deinen Antrag als PDF, inklusive der erteilten\n    Erklärungen und des SEPA-Lastschriftmandats. Bitte bewahre ihn auf.\n\n    Viele Grüße\n    Dein Musterverein e.V.\n  ",
-    "html": "<p>Hallo {safeFirstName},</p>\n  <p>dein Mitgliedsantrag wurde vom Vorstand angenommen – herzlich willkommen bei Musterverein e.V.</p>\n  <p>Im Anhang findest du deinen Antrag als PDF, inklusive der erteilten Erklärungen und des SEPA-Lastschriftmandats. Bitte bewahre ihn auf.</p>\n  <p>Viele Grüße,<br/>Dein Musterverein e.V.</p>"
+    "text": "\n    Hallo {firstName},\n\n    dein Mitgliedsantrag wurde vom Vorstand angenommen – herzlich\n    willkommen bei {orgName}\n\n    Im Anhang findest du deinen Antrag als PDF, inklusive der erteilten\n    Erklärungen und des SEPA-Lastschriftmandats. Bitte bewahre ihn auf.\n\n    Viele Grüße\n    Dein {orgName}\n  ",
+    "html": "<p>Hallo {safeFirstName},</p>\n  <p>dein Mitgliedsantrag wurde vom Vorstand angenommen – herzlich willkommen bei {safeOrgName}</p>\n  <p>Im Anhang findest du deinen Antrag als PDF, inklusive der erteilten Erklärungen und des SEPA-Lastschriftmandats. Bitte bewahre ihn auf.</p>\n  <p>Viele Grüße,<br/>Dein {safeOrgName}</p>"
   }
 }

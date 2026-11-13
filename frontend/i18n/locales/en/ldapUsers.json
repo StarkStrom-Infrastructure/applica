@@ -7,12 +7,12 @@
       "export": "Export"
     },
     "filter": {
-      "exampleclubPlaceholder": "ExampleClub Mail",
+      "clubMailPlaceholder": "Club mail",
       "searchPlaceholder": "Search",
       "options": {
         "all": "All Users",
-        "exampleclub": "ExampleClub Mail",
-        "nonExampleClub": "No ExampleClub Mail"
+        "clubMail": "Club mail",
+        "noClubMail": "No club mail"
       }
     },
     "table": {
@@ -51,11 +51,11 @@
         "lastNamePlaceholder": "Enter last name",
         "email": "Email",
         "emailPlaceholder": "Enter email",
-        "mailEnabledHint": "ExampleClub Mail is enabled. Email is auto-generated.",
+        "mailEnabledHint": "Club mail is enabled. Email is auto-generated.",
         "emailSourcePrivate": "Using linked member private email.",
         "emailSourceUniversity": "Using linked member university email.",
         "emailSourceManual": "Enter an email manually.",
-        "mailEnabledLabel": "ExampleClub Mail",
+        "mailEnabledLabel": "Club mail",
         "phone": "Phone",
         "phonePlaceholder": "Enter phone number"
       },

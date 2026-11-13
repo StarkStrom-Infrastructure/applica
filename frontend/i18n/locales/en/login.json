@@ -1,6 +1,6 @@
 {
   "login": {
-    "title": "Login to Applica",
+    "title": "Login to {appName}",
     "username": "Username",
     "password": "Password",
     "submit": "Login",

@@ -6,14 +6,7 @@ import { StatusCodes } from 'http-status-codes'
 import { logger } from '../common/logger'
 import { encrypt, decryptSafe, maskIban, generateToken, hashToken } from '../common/crypto'
 import { createMember } from './memberService'
-import {
-  DECLARATIONS,
-  DECLARATIONS_VERSION,
-  OPTIONAL_DECLARATIONS,
-  DECLARATION_ORDER,
-  PRIVACY_NOTE,
-  type DeclarationKey,
-} from '../common/declarations'
+import { OPTIONAL_DECLARATIONS, currentLegalTexts, type DeclarationKey } from '../common/declarations'
 import type { MemberWithMaskedBank } from './memberService'
 import type {
   InsertMembershipApplicationType,
@@ -85,7 +78,7 @@ export async function createApplication(
         consentPrivacyAt: consentPrivacy ? now : null,
         consentPublicationAt: consentPublication ? now : null,
         // Which wording was accepted - see common/declarations.ts
-        declarationsVersion: DECLARATIONS_VERSION,
+        declarationsVersion: currentLegalTexts().version,
         status: 'unconfirmed',
         confirmationTokenHash: hashToken(token),
         confirmationExpiresAt: expires,
@@ -288,17 +281,18 @@ export async function getFormMetadata(): Promise<{
     db.select({ id: fields.id, name: fields.name }).from(fields).orderBy(fields.name),
   ])
 
+  const texts = currentLegalTexts()
   return {
     courses: courseRows,
     fields: fieldRows,
     declarations: {
-      version: DECLARATIONS_VERSION,
-      privacyNote: PRIVACY_NOTE,
-      items: DECLARATION_ORDER.map((key) => ({
+      version: texts.version,
+      privacyNote: texts.privacyNote,
+      items: texts.order.map((key) => ({
         key,
-        title: DECLARATIONS[key].title,
-        body: DECLARATIONS[key].body,
-        confirmation: DECLARATIONS[key].confirmation,
+        title: texts.items[key].title,
+        body: texts.items[key].body,
+        confirmation: texts.items[key].confirmation,
         optional: OPTIONAL_DECLARATIONS.includes(key),
       })),
     },

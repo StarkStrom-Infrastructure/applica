@@ -8,6 +8,7 @@ extend-exclude = [
   # German translations - typos only knows English
   "frontend/i18n/locales/de/",
   "backend/src/i18n/locales/de/",
+  "docs/examples/legal-texts/",
   "bootstrap.ldif",
 ]
 
@@ -25,3 +26,7 @@ Paeth = "Paeth"
 # German UI labels the browser tests assert on (e2e/tests/)
 Offen = "Offen"
 Suche = "Suche"
+# ISO 20022 element names and SEPA sequence type (backend/src/services/sepa/)
+Othr = "Othr"
+Schme = "Schme"
+FRST = "FRST"

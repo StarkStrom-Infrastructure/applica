@@ -209,10 +209,33 @@ const schema = z.object({
   RETENTION_DRY_RUN: flag(false),
   AUDIT_LOG_RETENTION_MONTHS: int(1, 24),
 
+  LEGAL_TEXTS_DIR: optionalTrimmed,
+
   AUTHENTIK_URL: optionalTrimmed.transform((v) => v?.replace(/\/+$/, '') || undefined),
   AUTHENTIK_TOKEN: optionalTrimmed,
   AUTHENTIK_DELETE_USERS: flag(false),
+  PASSWORD_RECOVERY_URL: optionalTrimmed,
+
+  ORG_NAME: optionalTrimmed,
+  ORG_SHORT_NAME: optionalTrimmed,
+  ORG_ADDRESS: optionalTrimmed,
+  ORG_MAIL_DOMAIN: optionalTrimmed.transform((v) => v?.replace(/^@/, '').toLowerCase()),
+  SEPA_CREDITOR_ID: optionalTrimmed.transform((v) => v?.replace(/\s+/g, '').toUpperCase()),
+  SEPA_CREDITOR_NAME: optionalTrimmed,
+  SEPA_MANDATE_PREFIX: optionalTrimmed,
+  APP_NAME: optionalTrimmed,
+  STATUTES_URL: optionalTrimmed,
 })
+
+/** SEPA creditor identifier: country code, check digits, business code, national part */
+export const CREDITOR_ID_PATTERN = /^[A-Z]{2}\d{2}[A-Z0-9]{3}[A-Z0-9]{1,28}$/
+
+/** Mandate reference prefix derived from the short name: upper case, A-Z and 0-9 only */
+export function deriveMandatePrefix(shortName: string): string {
+  return shortName.toUpperCase().replace(/[^A-Z0-9]/g, '') || 'MANDATE'
+}
+
+const DEV_ORG_NAME = 'Musterverein e.V.'
 
 type Env = Record<string, string | undefined>
 type Parsed = z.infer<typeof schema>
@@ -228,12 +251,28 @@ function pick(env: Env): Record<string, string | undefined> {
 }
 
 function build(v: Parsed, isProduction: boolean) {
+  const orgName = v.ORG_NAME ?? DEV_ORG_NAME
+  const orgShortName = v.ORG_SHORT_NAME ?? orgName
   const oidcOn = v.AUTH_MODE !== 'ldap'
   const authentik = v.AUTHENTIK_URL && v.AUTHENTIK_TOKEN ? { baseUrl: v.AUTHENTIK_URL, token: v.AUTHENTIK_TOKEN } : null
   const hmacKey = v.CAPTCHA_HMAC_KEY
 
   return {
     isProduction,
+    /** The club this instance runs for; shown in mails, PDFs and (via /api/public/settings) the portal */
+    org: {
+      appName: v.APP_NAME ?? 'Applica',
+      name: orgName,
+      shortName: orgShortName,
+      address: v.ORG_ADDRESS,
+      mailDomain: v.ORG_MAIL_DOMAIN,
+      statutesUrl: v.STATUTES_URL,
+    },
+    sepa: {
+      creditorId: v.SEPA_CREDITOR_ID,
+      creditorName: v.SEPA_CREDITOR_NAME ?? orgName,
+      mandatePrefix: v.SEPA_MANDATE_PREFIX ?? deriveMandatePrefix(orgShortName),
+    },
     databaseUrl: v.DATABASE_URL,
     ldap: {
       url: v.LDAP_URL,
@@ -296,6 +335,8 @@ function build(v: Parsed, isProduction: boolean) {
             allowInsecure: v.OIDC_ALLOW_INSECURE,
           }
         : null,
+      /** Where the welcome mail sends new users to set a password; none when neither is configured */
+      recoveryUrl: v.PASSWORD_RECOVERY_URL ?? (v.AUTHENTIK_URL ? `${v.AUTHENTIK_URL}/if/flow/default-recovery-flow/` : undefined),
       memberSelfService: v.MEMBER_SELF_SERVICE,
       memberRequireMfa: v.MEMBER_REQUIRE_MFA,
     },
@@ -323,6 +364,8 @@ function build(v: Parsed, isProduction: boolean) {
         dryRun: v.RETENTION_DRY_RUN,
       },
     },
+    /** Directory with the club's declaration texts; undefined = built-in samples (common/declarations.ts) */
+    legalTextsDir: v.LEGAL_TEXTS_DIR,
     authentik: { connection: authentik, deleteUsers: v.AUTHENTIK_DELETE_USERS && authentik !== null },
   }
 }
@@ -352,6 +395,11 @@ function crossChecks(v: Parsed, isProduction: boolean, problems: ConfigProblem[]
     strict('DATA_ENCRYPTION_KEY', 'must be 32 bytes, base64 encoded (openssl rand -base64 32)')
   }
 
+  if (!v.LEGAL_TEXTS_DIR) {
+    if (isProduction) problems.push({ name: 'LEGAL_TEXTS_DIR', message: 'is required in production: the built-in texts are samples and not legally binding (docs/6-membership-application.md)' })
+    else warnings.push('LEGAL_TEXTS_DIR is not set; the form shows the sample texts of "Musterverein e.V."')
+  }
+
   if (v.AUTH_MODE !== 'ldap') {
     const why = `with AUTH_MODE=${v.AUTH_MODE}`
     need('OIDC_ISSUER', v.OIDC_ISSUER, why)
@@ -366,6 +414,14 @@ function crossChecks(v: Parsed, isProduction: boolean, problems: ConfigProblem[]
   }
 
   if (v.SMTP_USER) need('SMTP_PASS', v.SMTP_PASS, 'when SMTP_USER is set')
+
+  if (isProduction) need('ORG_NAME', v.ORG_NAME, 'in production (full legal name of the club, e.g. "Musterverein e.V.")')
+  if (v.SEPA_CREDITOR_ID && !CREDITOR_ID_PATTERN.test(v.SEPA_CREDITOR_ID)) {
+    problems.push({ name: 'SEPA_CREDITOR_ID', message: 'is not a valid SEPA creditor identifier (e.g. DE98ZZZ09999999999)' })
+  }
+  if (v.SEPA_MANDATE_PREFIX && !/^[A-Z0-9]{1,20}$/.test(v.SEPA_MANDATE_PREFIX)) {
+    problems.push({ name: 'SEPA_MANDATE_PREFIX', message: 'must be 1-20 characters, A-Z and 0-9 only' })
+  }
 
   if (Boolean(v.AUTHENTIK_URL) !== Boolean(v.AUTHENTIK_TOKEN)) {
     problems.push({ name: v.AUTHENTIK_URL ? 'AUTHENTIK_TOKEN' : 'AUTHENTIK_URL', message: 'is required together with AUTHENTIK_URL / AUTHENTIK_TOKEN' })

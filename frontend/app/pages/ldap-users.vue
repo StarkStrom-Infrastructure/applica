@@ -38,13 +38,13 @@
         </h1>
         <div class="flex items-center gap-2">
           <el-select
-            v-model="exampleclubFilter"
-            :placeholder="t('ldapUsers.filter.exampleclubPlaceholder')"
+            v-model="clubMailFilter"
+            :placeholder="t('ldapUsers.filter.clubMailPlaceholder')"
             class="w-44"
             clearable
           >
             <el-option
-              v-for="option in exampleclubFilterOptions"
+              v-for="option in clubMailFilterOptions"
               :key="option.value"
               :label="option.label"
               :value="option.value"
@@ -125,6 +125,7 @@ definePageMeta({
 })
 
 const { t } = useI18n()
+const { settings } = usePublicSettings()
 const store = useLdapUsersStore()
 const notify = useNotification()
 const { confirm } = useConfirm()
@@ -144,23 +145,24 @@ const sortState = ref<{ prop: string; order: 'ascending' | 'descending' | null }
   order: null,
 })
 
-const exampleclubFilter = ref<string>('')
-const exampleclubFilterOptions = computed(() => [
+const clubMailFilter = ref<string>('')
+const clubMailFilterOptions = computed(() => [
   { label: t('ldapUsers.filter.options.all'), value: '' },
-  { label: t('ldapUsers.filter.options.exampleclub'), value: 'exampleclub' },
-  { label: t('ldapUsers.filter.options.nonExampleClub'), value: 'non-exampleclub' },
+  { label: t('ldapUsers.filter.options.clubMail'), value: 'club-mail' },
+  { label: t('ldapUsers.filter.options.noClubMail'), value: 'no-club-mail' },
 ])
 
 const filteredUsers = computed(() => {
   let users = store.users
 
-  const hasExampleClub = (user: LdapUser): boolean =>
-    !!user.mailEnabled || (user.mail || '').toLowerCase().endsWith('@club.example')
+  const domain = settings.value.orgMailDomain?.toLowerCase()
+  const hasClubMail = (user: LdapUser): boolean =>
+    !!user.mailEnabled || (!!domain && (user.mail || '').toLowerCase().endsWith(`@${domain}`))
 
-  if (exampleclubFilter.value === 'exampleclub') {
-    users = users.filter(hasExampleClub)
-  } else if (exampleclubFilter.value === 'non-exampleclub') {
-    users = users.filter((u) => !hasExampleClub(u))
+  if (clubMailFilter.value === 'club-mail') {
+    users = users.filter(hasClubMail)
+  } else if (clubMailFilter.value === 'no-club-mail') {
+    users = users.filter((u) => !hasClubMail(u))
   }
 
   const term = globalSearch.value.trim().toLowerCase()
@@ -194,7 +196,7 @@ function onSortChange({ prop, order }: { prop: string | null; order: 'ascending'
   sortState.value = { prop: prop ?? '', order }
 }
 
-watch([globalSearch, exampleclubFilter], () => {
+watch([globalSearch, clubMailFilter], () => {
   currentPage.value = 1
 })
 

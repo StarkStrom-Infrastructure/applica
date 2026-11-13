@@ -2,6 +2,7 @@
 // Layout of the pages reachable without a login (membership application):
 // the brand bar without the portal navigation, and the legal footer.
 const { t, locale, setLocale } = useI18n()
+const { settings } = usePublicSettings()
 
 function toggleLocale(): void {
   setLocale(locale.value === 'de' ? 'en' : 'de')
@@ -13,7 +14,7 @@ function toggleLocale(): void {
     <div class="flex items-center justify-between px-4 py-3 text-white app-header-gradient">
       <span class="flex items-center gap-2 font-bold text-lg tracking-tight">
         <i class="i-mdi-account-group-outline text-2xl text-brand" />
-        Applica
+        {{ settings.appName }}
       </span>
       <button
         type="button"

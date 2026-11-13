@@ -20,6 +20,9 @@ for (const [key, value] of Object.entries({
   SMTP_FROM_EMAIL: 'noreply@example.org',
   SMTP_REPLY_TO: 'board@example.org',
   FRONTEND_ORIGIN: 'https://portal.example.org',
+  ORG_NAME: 'Beispiel & Söhne <e.V.>',
+  ORG_SHORT_NAME: 'Beispiel <Kurz>',
+  PASSWORD_RECOVERY_URL: 'https://idp.example.org/recover?a=1&b=2',
 })) {
   if (process.env[key] === undefined) {
     process.env[key] = value
@@ -70,15 +73,36 @@ describe('welcome mail', () => {
   test('is German first, then English', () => {
     expectBilingual(
       m,
-      { subject: deEmail.subject, text: 'herzlich willkommen bei Musterverein', html: 'Herzlich willkommen bei Musterverein' },
-      { subject: enEmail.subject, text: 'welcome to Musterverein', html: 'Welcome to Musterverein' }
+      { subject: 'Willkommen bei Beispiel <Kurz> – Passwort einrichten', text: 'herzlich willkommen bei Beispiel <Kurz>', html: 'Herzlich willkommen bei Beispiel &lt;Kurz&gt;' },
+      { subject: 'Welcome to Beispiel <Kurz> - set up your password', text: 'welcome to Beispiel <Kurz>', html: 'Welcome to Beispiel &lt;Kurz&gt;' }
     )
   })
 
+  test('the club names come from the configuration, escaped in the HTML part', () => {
+    expect(m.html).not.toContain('Beispiel <Kurz>')
+    expect(mail.composeApplicationConfirmationEmail('Max', 'https://x.example.org/c', 14).html).toContain('Beispiel &amp; Söhne &lt;e.V.&gt;')
+    expect(mail.composeApplicationConfirmationEmail('Max', 'https://x.example.org/c', 14).text).toContain('Beispiel & Söhne <e.V.>')
+  })
+
+  test('without a recovery link the link line and button are left out', () => {
+    const saved = process.env['PASSWORD_RECOVERY_URL']
+    delete process.env['PASSWORD_RECOVERY_URL']
+    resetConfig()
+    try {
+      const bare = mail.composeWelcomeEmail('max.muster')
+      expect(`${bare.text}${bare.html}`).not.toMatch(/\{\w+\}|recover|Passwort einrichten:|Set up password:/)
+      expect(bare.html).not.toContain('<a href=""')
+      expect(bare.text).toContain('Viele Grüße')
+    } finally {
+      process.env['PASSWORD_RECOVERY_URL'] = saved
+      resetConfig()
+    }
+  })
+
   test('both blocks carry the username and the recovery link', () => {
-    const link = 'https://idp.example.org/if/flow/default-recovery-flow/'
+    const link = 'https://idp.example.org/recover?a=1&b=2'
     expect(count(m.text, link)).toBe(2)
-    expect(count(m.html, `href="${link}"`)).toBe(2)
+    expect(count(m.html, `href="${link.replace('&', '&amp;')}"`)).toBe(2)
     expect(m.html).toContain('>Passwort einrichten</a>')
     expect(m.html).toContain('>Set up password</a>')
     expect(count(m.text, 'max.muster')).toBeGreaterThanOrEqual(2)
@@ -162,8 +186,8 @@ describe('receipt', () => {
   test('is German first, then English', () => {
     expectBilingual(
       mail.composeApplicationReceiptEmail('Erika'),
-      { subject: deApplication.receipt.subject, text: 'dein Mitgliedsantrag wurde vom Vorstand angenommen', html: 'herzlich willkommen bei Musterverein e.V.' },
-      { subject: enApplication.receipt.subject, text: 'the board has accepted your membership application', html: 'welcome to Musterverein e.V.' }
+      { subject: deApplication.receipt.subject, text: 'dein Mitgliedsantrag wurde vom Vorstand angenommen', html: 'herzlich willkommen bei Beispiel &amp; Söhne &lt;e.V.&gt;' },
+      { subject: enApplication.receipt.subject, text: 'the board has accepted your membership application', html: 'welcome to Beispiel &amp; Söhne &lt;e.V.&gt;' }
     )
   })
 })
@@ -183,7 +207,7 @@ describe('sending', () => {
     try {
       await mail.sendEmail('max@example.org', 'max.muster', locale)
       expect(sent().to).toBe('max@example.org')
-      expect(sent().subject).toBe(`${deEmail.subject} / ${enEmail.subject}`)
+      expect(sent().subject).toBe(mail.composeWelcomeEmail("max.muster").subject)
       expect(sent().text).toBe(mail.composeWelcomeEmail('max.muster').text)
       expect(sent().html).toBe(mail.composeWelcomeEmail('max.muster').html)
     } finally {

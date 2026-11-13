@@ -38,7 +38,6 @@ export const escapeHtml = (input: string): string =>
 
 export type SupportedLocale = 'en' | 'de'
 
-const RECOVERY_LINK = 'https://idp.example.org/if/flow/default-recovery-flow/'
 
 /** What a mail consists of, in one language or in both */
 export type MailContent = { subject: string; text: string; html: string }
@@ -83,12 +82,21 @@ export const bilingual = (de: MailContent, en: MailContent): MailContent => ({
     ].join('\n'),
 })
 
+/** The club's names for the templates; `safe*` are for the html variants */
+const orgParams = (): Record<string, string> => {
+    const { name, shortName } = getConfig().org
+    return { orgName: name, safeOrgName: escapeHtml(name), orgShortName: shortName, safeOrgShortName: escapeHtml(shortName) }
+}
+
 /** Fills one language's subject, text and html with the same parameters */
-const render = (copy: MailContent, params: Record<string, string>): MailContent => ({
-    subject: interpolate(copy.subject, params),
-    text: interpolate(copy.text, params),
-    html: interpolate(copy.html, params),
-})
+const render = (copy: MailContent, given: Record<string, string>): MailContent => {
+    const params = { ...orgParams(), ...given }
+    return {
+        subject: interpolate(copy.subject, params),
+        text: interpolate(copy.text, params),
+        html: interpolate(copy.html, params),
+    }
+}
 
 /** Renders a template from both locale files and combines them */
 const renderBilingual = (
@@ -107,8 +115,28 @@ const EMAIL_COPY: Record<SupportedLocale, MailContent> = {
 /**
  * The welcome mail for a new member: username and the password recovery link.
  */
-export const composeWelcomeEmail = (username: string): MailContent =>
-    renderBilingual(EMAIL_COPY, { username, safeUsername: escapeHtml(username), recoveryLink: RECOVERY_LINK })
+export const composeWelcomeEmail = (username: string): MailContent => {
+    const recoveryLink = getConfig().auth.recoveryUrl
+    // Without a recovery link the line (and the button) is left out
+    const copy = recoveryLink
+        ? EMAIL_COPY
+        : {
+              de: withoutRecoveryLink(EMAIL_COPY.de),
+              en: withoutRecoveryLink(EMAIL_COPY.en),
+          }
+    return renderBilingual(copy, {
+        username,
+        safeUsername: escapeHtml(username),
+        recoveryLink: recoveryLink ?? '',
+        safeRecoveryLink: recoveryLink ? escapeHtml(recoveryLink) : '',
+    })
+}
+
+const withoutRecoveryLink = (copy: MailContent): MailContent => ({
+    ...copy,
+    text: copy.text.replace(/^.*\{recoveryLink\}.*\n(\s*\n)?/m, ''),
+    html: copy.html.replace(/\s*<p><a href="\{safeRecoveryLink\}"[^>]*>[^<]*<\/a><\/p>/, ''),
+})
 
 /**
  * Send a welcome email with password recovery link to new member. The mail

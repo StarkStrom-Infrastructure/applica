@@ -3,6 +3,8 @@ import elEn from 'element-plus/dist/locale/en.mjs'
 import elDe from 'element-plus/dist/locale/de.mjs'
 
 const { locale } = useI18n()
+const { settings } = usePublicSettings()
+useHead({ title: () => settings.value.appName })
 
 // Element Plus's own built-in strings (table empty-state, pagination,
 // date-picker month/weekday names) aren't covered by our $t() messages -

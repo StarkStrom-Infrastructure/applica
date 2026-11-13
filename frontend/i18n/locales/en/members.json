@@ -169,7 +169,7 @@
         "item1": "Honorary members with payment=false are excluded",
         "item2": "Members without IBAN/BIC are excluded",
         "item3": "Two CSVs generated: Erstlastschrift & Folgelastschrift",
-        "item4": "Mand-ID format: EXAMPLECLUB + membership number",
+        "item4": "Mand-ID format: {prefix} + membership number",
         "item5": "Members paying by bank transfer are excluded"
       },
       "exportButton": "Export SEPA",
