@@ -124,13 +124,23 @@ export const composeWelcomeEmail = (username: string): MailContent => {
               de: withoutRecoveryLink(EMAIL_COPY.de),
               en: withoutRecoveryLink(EMAIL_COPY.en),
           }
-    return renderBilingual(copy, {
+    const links = getConfig().org.welcomeLinks
+    return renderBilingual(links.length ? copy : { de: withoutLinks(copy.de), en: withoutLinks(copy.en) }, {
+        usefulLinksText: links.map((l) => `      - ${l.label}: ${l.url}`).join('\n'),
+        usefulLinksHtml: `<ul>\n${links.map((l) => `    <li><a href="${escapeHtml(l.url)}" target="_blank">${escapeHtml(l.label)}</a></li>`).join('\n')}\n  </ul>`,
         username,
         safeUsername: escapeHtml(username),
         recoveryLink: recoveryLink ?? '',
         safeRecoveryLink: recoveryLink ? escapeHtml(recoveryLink) : '',
     })
 }
+
+// Without WELCOME_MAIL_LINKS the whole "useful links" block is left out
+const withoutLinks = (copy: MailContent): MailContent => ({
+    ...copy,
+    text: copy.text.replace(/^.*\n\s*\{usefulLinksText\}\n(\s*\n)?/m, ''),
+    html: copy.html.replace(/\s*<p><strong>[^<]*<\/strong><\/p>\s*\{usefulLinksHtml\}/, ''),
+})
 
 const withoutRecoveryLink = (copy: MailContent): MailContent => ({
     ...copy,

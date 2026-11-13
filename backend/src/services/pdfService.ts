@@ -1,4 +1,5 @@
 import PDFDocument from 'pdfkit'
+import { readFileSync } from 'node:fs'
 import { HTTPException } from 'hono/http-exception'
 import { StatusCodes } from 'http-status-codes'
 import { getConfig } from '../config'
@@ -23,6 +24,42 @@ import { eq, inArray } from 'drizzle-orm'
 import { interpolate } from '../i18n/interpolate'
 
 export type SupportedLocale = 'en' | 'de'
+
+const LOGO_MAX_WIDTH = 150
+const LOGO_MAX_HEIGHT = 48
+
+/**
+ * Letterhead on the first page: the club's logo (ORG_LOGO_PATH) top left with
+ * name and address beside it, or just the text block without a logo. Leaves
+ * doc.y below the header; a logo that cannot be read costs the logo only.
+ */
+function drawLetterhead(doc: PDFKit.PDFDocument): void {
+  const { org } = getConfig()
+  const left = doc.page.margins.left
+  const top = doc.page.margins.top
+  const contentWidth = doc.page.width - left - doc.page.margins.right
+  let textX = left
+  let logoHeight = 0
+
+  if (org.logo) {
+    try {
+      // openImage is public in pdfkit but missing from its typings
+      const image = (doc as unknown as { openImage(src: Buffer): { width: number; height: number } & PDFKit.Mixins.ImageSrc }).openImage(readFileSync(org.logo.path))
+      const scale = Math.min(LOGO_MAX_WIDTH / image.width, LOGO_MAX_HEIGHT / image.height, 1)
+      doc.image(image, left, top, { width: image.width * scale, height: image.height * scale })
+      textX = left + image.width * scale + 14
+      logoHeight = image.height * scale
+    } catch (err) {
+      logger.warn('Logo could not be embedded in the PDF', { err: String(err) })
+    }
+  }
+
+  doc.font('Helvetica-Bold').fontSize(10).fillColor('#000000').text(org.name, textX, top, { width: left + contentWidth - textX })
+  if (org.address) doc.font('Helvetica').fontSize(8).fillColor('#444444').text(org.address.replace(/\s*\n\s*/g, ', '), textX, doc.y, { width: left + contentWidth - textX })
+  doc.fillColor('#000000')
+  doc.x = left
+  doc.y = Math.max(doc.y, top + logoHeight) + 16
+}
 
 function formatDate(date: string | Date, dateLocale: string): string {
   const d = typeof date === 'string' ? new Date(date) : date
@@ -78,6 +115,7 @@ export async function generateTerminationPdf(
     const issueDate = formatDate(new Date(), copy.dateLocale)
     const paragraphs = copy.paragraphs.map(p => interpolate(p, { terminationDate }))
 
+    drawLetterhead(doc)
     doc.font('Helvetica').fontSize(11).text(issueDate, { align: 'right' })
     doc.moveDown(2)
 
@@ -204,7 +242,8 @@ export async function generateApplicationPdf(
       doc.font('Helvetica').text(String(value ?? '-'), 50 + labelWidth + 10, y, { width: 495 - labelWidth - 10 })
     }
 
-    doc.font('Helvetica-Bold').fontSize(16).text(copy.heading)
+    drawLetterhead(doc)
+    doc.font('Helvetica-Bold').fontSize(16).text(copy.heading, 50, doc.y)
     doc.font('Helvetica').fontSize(9)
     doc.text(`${l.submittedAt}: ${date(application.createdAt)}   ${l.confirmedAt}: ${date(application.confirmedAt)}`)
 

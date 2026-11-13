@@ -26,6 +26,7 @@ import * as ldapUserService from './ldapUserService'
 import { deleteAuthentikUser } from './authentikUsers'
 import { normalizeSpecialCharacters, randomPassword } from '../common/util'
 import { encrypt, decryptSafe, maskIban } from '../common/crypto'
+import { initialMandate, mandateUpdate, type MandateDateSource } from './sepaMandate'
 
 type CreateLdapUserOptions = {
   failSilently?: boolean
@@ -341,9 +342,19 @@ export async function getOwnMember(ldapUid: string): Promise<OwnMember | null | 
 /**
  * Create a new member
  */
-export async function createMember(data: InsertMemberType, locale: 'en' | 'de' = 'de'): Promise<MemberWithMaskedBank> {
-  const { fields: fieldIds, ...rest } = data as any
-  const memberData = clearBankDetailsForTransfer(rest, rest.paymentMethod)
+export async function createMember(
+  data: InsertMemberType,
+  locale: 'en' | 'de' = 'de',
+  /** Set when the mandate was signed in an online application */
+  mandate?: { signedOn: string | null | undefined; source: MandateDateSource }
+): Promise<MemberWithMaskedBank> {
+  const { fields: fieldIds, sepaMandateSignedOn: givenDate, ...rest } = data as any
+  const memberData = {
+    ...clearBankDetailsForTransfer(rest, rest.paymentMethod),
+    ...initialMandate(rest.paymentMethod ?? 'direct_debit', rest.membershipStartDate, mandate ?? { signedOn: givenDate, source: 'board' }),
+    // Postal address given, country not: Germany (the application form has no country)
+    country: rest.country ?? (rest.city || rest.postalCode ? 'DE' : null),
+  }
   const hasExplicitMembershipNumber = Boolean(memberData.membershipNumber?.trim())
   const maxAttempts = hasExplicitMembershipNumber ? 1 : 3
 
@@ -512,6 +523,7 @@ export async function bulkCreateMembersFromImport(
           // Ensure dates are null if empty
           birthDate: record.birthDate ? record.birthDate : null,
           applicationSignatureDate: record.applicationSignatureDate ? record.applicationSignatureDate : null,
+          ...initialMandate(record.paymentMethod ?? 'direct_debit', record.membershipStartDate, { signedOn: record.sepaMandateSignedOn, source: 'board' }),
         }
 
         // Track records that need membership numbers
@@ -676,7 +688,10 @@ export async function updateMember(
     }
 
     // Switching to (or staying on) transfer drops whatever bank details are stored
-    const changes = clearBankDetailsForTransfer(data, data.paymentMethod ?? currentMember.paymentMethod)
+    const changes = {
+      ...clearBankDetailsForTransfer(data, data.paymentMethod ?? currentMember.paymentMethod),
+      ...mandateUpdate(currentMember, data),
+    }
     // A changed link is stamped with the new entry (or cleared with the link)
     const relinked = 'ldapUid' in data && (data.ldapUid ?? null) !== currentMember.ldapUid
     const entryStamp = relinked

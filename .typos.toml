@@ -5,6 +5,8 @@ extend-exclude = [
   "*.lock",
   "frontend/public/licenses.json",
   "backend/src/db/migrations/",
+  # ISO 20022 schema, reproduced unchanged
+  "backend/src/services/sepa/__tests__/schema/*.xsd",
   # German translations - typos only knows English
   "frontend/i18n/locales/de/",
   "backend/src/i18n/locales/de/",

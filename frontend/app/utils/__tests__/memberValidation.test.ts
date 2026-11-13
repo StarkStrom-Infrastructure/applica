@@ -4,6 +4,7 @@ import {
   isValidMemberPhone,
   mapServerValidationErrors,
   validateMemberForm,
+  mandateDateErrorKey,
   type MemberFormValues,
 } from '../memberValidation'
 
@@ -248,5 +249,49 @@ describe('mapping the backend errors back onto the form', () => {
   test('a body without validation errors maps to nothing', () => {
     expect(mapServerValidationErrors({ message: 'LDAP update failed: timeout' }, 'edit')).toEqual({ issues: [], unmatched: [] })
     expect(mapServerValidationErrors(undefined, 'edit')).toEqual({ issues: [], unmatched: [] })
+  })
+})
+
+describe('the SEPA mandate date', () => {
+  const edit = (overrides: MemberFormValues): ReturnType<typeof validateMemberForm> =>
+    validateMemberForm(importedMember(overrides), { mode: 'edit', ibanErrorKey })
+
+  test('a real day between 2009-11-02 and today is fine', () => {
+    expect(mandateDateErrorKey('2009-11-02')).toBeNull()
+    expect(mandateDateErrorKey('2024-02-29')).toBeNull()
+    expect(edit({ sepaMandateSignedOn: '2024-05-01' })).toEqual([])
+    expect(edit({ sepaMandateSignedOn: '' })).toEqual([])
+  })
+
+  test('before SEPA, in the future or not a day is flagged on its field', () => {
+    const now = new Date('2026-11-13T12:00:00Z')
+    expect(mandateDateErrorKey('2009-11-01', now)).toBe('members.form.errors.mandateDateTooOld')
+    expect(mandateDateErrorKey('2026-11-20', now)).toBe('members.form.errors.mandateDateFuture')
+    expect(mandateDateErrorKey('2026-02-31', now)).toBe('validation.invalidFormat')
+    expect(edit({ sepaMandateSignedOn: '2001-01-01' })).toEqual([
+      { field: 'sepaMandateSignedOn', key: 'members.form.errors.mandateDateTooOld' },
+    ])
+  })
+
+  test('paying by transfer: not checked', () => {
+    expect(edit({ paymentMethod: 'transfer', sepaMandateSignedOn: '2001-01-01' })).toEqual([])
+  })
+
+  test('the backend wording is mapped to the field', () => {
+    const data = { errors: [{ path: ['sepaMandateSignedOn'], message: 'SEPA mandate date must not be in the future', code: 'custom' }] }
+    expect(mapServerValidationErrors(data, 'edit').issues).toEqual([
+      { field: 'sepaMandateSignedOn', key: 'members.form.errors.mandateDateFuture' },
+    ])
+  })
+})
+
+describe('the country', () => {
+  const edit = (country: string): ReturnType<typeof validateMemberForm> =>
+    validateMemberForm(importedMember({ country }), { mode: 'edit', ibanErrorKey })
+  test('two capital letters or empty', () => {
+    for (const ok of ['', 'DE', 'GB']) expect(edit(ok)).toEqual([])
+    for (const bad of ['de', 'D', 'DEU', '1A']) {
+      expect(edit(bad), bad).toEqual([{ field: 'country', key: 'members.form.errors.invalidCountry' }])
+    }
   })
 })

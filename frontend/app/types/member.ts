@@ -15,6 +15,7 @@ export type Member = {
   houseNumber: string | null
   postalCode: string | null
   city: string | null
+  country?: string | null
   phoneLandline: string | null
   phoneMobile: string | null
   emergencyContactName?: string | null
@@ -34,6 +35,9 @@ export type Member = {
   ldapUid: string | null
   payment: boolean
   paymentMethod: PaymentMethod
+  /** Day the SEPA mandate was signed; null for members paying by transfer */
+  sepaMandateSignedOn?: string | null
+  sepaMandateDateSource?: 'application' | 'entry_date' | 'board' | null
   notes: string | null
   courseId: number | null
   degree: string | null
@@ -59,6 +63,7 @@ export type MemberCreate = {
   houseNumber?: string | null
   postalCode?: string | null
   city?: string | null
+  country?: string | null
   phoneLandline?: string | null
   phoneMobile?: string | null
   emailUniversity?: string | null
@@ -75,6 +80,7 @@ export type MemberCreate = {
   ldapUid?: string | null
   payment?: boolean
   paymentMethod?: PaymentMethod
+  sepaMandateSignedOn?: string | null
   notes?: string | null
   courseId?: number
   degree?: string | null
@@ -99,6 +105,7 @@ export type MemberUpdate = {
   houseNumber?: string | null
   postalCode?: string | null
   city?: string | null
+  country?: string | null
   phoneLandline?: string | null
   phoneMobile?: string | null
   emailUniversity?: string | null
@@ -115,6 +122,7 @@ export type MemberUpdate = {
   ldapUid?: string | null
   payment?: boolean
   paymentMethod?: PaymentMethod
+  sepaMandateSignedOn?: string | null
   notes?: string | null
   courseId?: number
   degree?: string | null

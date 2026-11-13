@@ -56,6 +56,10 @@
             <label class="text-sm font-semibold text-text-secondary">{{ t('members.fields.city') }}</label>
             <p class="text-text-color">{{ member.city || '-' }}</p>
           </div>
+          <div class="col-span-2">
+            <label class="text-sm font-semibold text-text-secondary">{{ t('members.fields.country') }}</label>
+            <p class="text-text-color">{{ member.country || '-' }}</p>
+          </div>
         </div>
       </div>
 
@@ -135,6 +139,11 @@
           <div class="col-span-2">
             <label class="text-sm font-semibold text-text-secondary">{{ t('members.fields.paymentMethod') }}</label>
             <p class="text-text-color">{{ t(`members.form.paymentMethod.options.${member.paymentMethod ?? 'direct_debit'}`) }}</p>
+          </div>
+          <div v-if="member.paymentMethod !== 'transfer' && member.sepaMandateSignedOn" class="col-span-2">
+            <label class="text-sm font-semibold text-text-secondary">{{ t('members.fields.sepaMandateSignedOn') }}</label>
+            <p class="text-text-color">{{ formatDate(member.sepaMandateSignedOn) }}</p>
+            <small v-if="member.sepaMandateDateSource" class="text-text-muted">{{ t(`members.form.sepaMandate.source.${member.sepaMandateDateSource}`) }}</small>
           </div>
           <template v-if="member.accountHolder || member.ibanMasked || member.bic">
             <div class="col-span-2">

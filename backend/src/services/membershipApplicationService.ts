@@ -1,4 +1,5 @@
 import { db } from '../db/index'
+import { berlinDay } from './sepaMandate'
 import { membershipApplications, membershipApplicationFields, courses, fields } from '../db/schema'
 import { and, eq, gt, sql, desc, inArray } from 'drizzle-orm'
 import { HTTPException } from 'hono/http-exception'
@@ -449,7 +450,9 @@ export async function acceptApplication(
       semester: application.semester ?? undefined,
       fields: application.fieldIds,
     },
-    locale
+    locale,
+    // The online signature is the mandate signature (consent day, else signing day)
+    { signedOn: (application.consentSepaAt ? berlinDay(application.consentSepaAt) : null) ?? application.signedAt, source: 'application' }
     )
   } catch (err) {
     // Hand the application back so it can be accepted again

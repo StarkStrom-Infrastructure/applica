@@ -32,3 +32,21 @@ export const baseInput = (): Pain008Input => ({
     },
   ],
 })
+
+/** One debtor from a SEPA country outside the EEA (example IBAN/BIC from the IBAN registry) */
+export const nonEeaInput = (): Pain008Input => {
+  const input = baseInput()
+  input.creditor.address = { street: 'Musterstraße', buildingNumber: '1', postCode: '12345', town: 'Musterstadt', country: 'DE' }
+  input.transactions = [
+    {
+      ...input.transactions[0]!,
+      debtor: {
+        name: 'John Smith',
+        iban: 'GB29 NWBK 6016 1331 9268 19',
+        bic: 'NWBKGB2L',
+        address: { street: 'High Street', buildingNumber: '10', postCode: 'SW1A 1AA', town: 'London', country: 'GB' },
+      },
+    },
+  ]
+  return input
+}

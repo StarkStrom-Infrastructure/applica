@@ -148,6 +148,20 @@
             />
             <small v-if="errors.city" :id="errorId('city')" class="text-[--el-color-danger]">{{ errors.city }}</small>
           </div>
+          <div>
+            <label :for="fieldId('country')" class="block text-sm font-semibold mb-2">{{ t('members.fields.country') }}</label>
+            <el-input
+              v-model="form.country"
+              v-bind="fieldAttrs('country')"
+              :placeholder="t('members.form.countryPlaceholder')"
+              maxlength="2"
+              class="w-full"
+              :class="{ 'is-error': errors.country }"
+              @input="form.country = String($event).toUpperCase()"
+            />
+            <small v-if="errors.country" :id="errorId('country')" class="text-[--el-color-danger]">{{ errors.country }}</small>
+            <small v-else class="block text-text-muted">{{ t('members.form.countryHint') }}</small>
+          </div>
         </div>
       </div>
 
@@ -349,6 +363,20 @@
             </small>
             <small v-else-if="byTransfer" class="block text-text-muted">{{ t('members.form.paymentMethod.transferHint') }}</small>
           </div>
+          <div v-if="!byTransfer" class="col-span-2">
+            <label :for="fieldId('sepaMandateSignedOn')" class="block text-sm font-semibold mb-2">{{ t('members.fields.sepaMandateSignedOn') }}</label>
+            <el-input
+              v-model="form.sepaMandateSignedOn"
+              v-bind="fieldAttrs('sepaMandateSignedOn')"
+              type="date"
+              class="w-full"
+              :disabled="!canEditBank"
+              :min="SEPA_DD_START"
+              :class="{ 'is-error': errors.sepaMandateSignedOn }"
+            />
+            <small v-if="errors.sepaMandateSignedOn" :id="errorId('sepaMandateSignedOn')" class="text-[--el-color-danger]">{{ errors.sepaMandateSignedOn }}</small>
+            <small v-else class="block text-text-muted">{{ mandateHint }}</small>
+          </div>
           <small v-if="!byTransfer && !canEditBank" class="col-span-2 text-text-muted">{{ t('members.form.paymentMethod.boardOnly') }}</small>
           <template v-if="!byTransfer && canEditBank">
             <div class="col-span-2">
@@ -532,6 +560,7 @@ import { computed, nextTick, reactive, ref, watch } from 'vue'
 import type { Member, MemberCreate, MemberUpdate } from '~/types/member'
 import {
   MEMBER_FORM_FIELDS,
+  SEPA_DD_START,
   isValidMemberPhone,
   memberFieldLabelKey,
   memberFormFields,
@@ -576,6 +605,11 @@ const removeBankDetails = ref(false)
 const withdrawPublication = ref(false)
 // Paying by transfer: the bank fields are hidden and nothing of them is sent
 const byTransfer = computed(() => form.paymentMethod === 'transfer')
+const mandateHint = computed(() =>
+  props.mode === 'edit' && props.member?.sepaMandateDateSource
+    ? t(`members.form.sepaMandate.source.${props.member.sepaMandateDateSource}`)
+    : t('members.form.sepaMandate.defaultHint')
+)
 
 
 const membershipTypeOptions = computed(() => [
@@ -609,6 +643,7 @@ const form = reactive<any>({
   houseNumber: '',
   postalCode: '',
   city: '',
+  country: props.mode === 'create' ? 'DE' : '',
   phoneLandline: '',
   phoneMobile: '',
   emailUniversity: '',
@@ -617,6 +652,7 @@ const form = reactive<any>({
   isHonoraryMember: false,
   payment: true,
   paymentMethod: 'direct_debit',
+  sepaMandateSignedOn: '',
   membershipStartDate: props.mode === 'create' ? new Date().toISOString().split('T')[0] : '',
   membershipEndDate: null,
   applicationSignaturePlace: '',
@@ -733,6 +769,7 @@ watch(
     form.houseNumber = newMember.houseNumber || ''
     form.postalCode = newMember.postalCode || ''
     form.city = newMember.city || ''
+    form.country = newMember.country || ''
     form.phoneLandline = newMember.phoneLandline || ''
     form.phoneMobile = newMember.phoneMobile || ''
     form.emailUniversity = newMember.emailUniversity || ''
@@ -741,6 +778,7 @@ watch(
     form.isHonoraryMember = newMember.isHonoraryMember
     form.payment = newMember.payment ?? true
     form.paymentMethod = newMember.paymentMethod ?? 'direct_debit'
+    form.sepaMandateSignedOn = newMember.sepaMandateSignedOn || ''
     form.membershipStartDate = newMember.membershipStartDate
     form.membershipEndDate = newMember.membershipEndDate || null
     form.applicationSignaturePlace = newMember.applicationSignaturePlace || ''
@@ -837,6 +875,7 @@ const handleSubmit = (): void => {
       houseNumber: form.houseNumber || null,
       postalCode: form.postalCode || null,
       city: form.city || null,
+      country: form.country || null,
       phoneLandline: form.phoneLandline || null,
       phoneMobile: form.phoneMobile || null,
       emailUniversity: form.emailUniversity || null,
@@ -845,6 +884,8 @@ const handleSubmit = (): void => {
       isHonoraryMember: form.isHonoraryMember,
       payment: form.payment,
       paymentMethod: form.paymentMethod,
+      // Empty: the backend takes the entry date
+      ...(canEditBank.value && !byTransfer.value && form.sepaMandateSignedOn ? { sepaMandateSignedOn: form.sepaMandateSignedOn } : {}),
       membershipStartDate: form.membershipStartDate,
       applicationSignaturePlace: form.applicationSignaturePlace || null,
       applicationSignatureDate: form.applicationSignatureDate || null,
@@ -877,6 +918,7 @@ const handleSubmit = (): void => {
       houseNumber: form.houseNumber || null,
       postalCode: form.postalCode || null,
       city: form.city || null,
+      country: form.country || null,
       phoneLandline: form.phoneLandline || null,
       phoneMobile: form.phoneMobile || null,
       emailUniversity: form.emailUniversity || null,
@@ -885,6 +927,10 @@ const handleSubmit = (): void => {
       isHonoraryMember: form.isHonoraryMember,
       payment: form.payment,
       paymentMethod: form.paymentMethod,
+      // Only a changed date goes out, so the audit log names the field only when it was edited
+      ...(canEditBank.value && !byTransfer.value && (form.sepaMandateSignedOn || null) !== (props.member?.sepaMandateSignedOn ?? null)
+        ? { sepaMandateSignedOn: form.sepaMandateSignedOn || null }
+        : {}),
       membershipStartDate: form.membershipStartDate,
       membershipEndDate: form.membershipEndDate || null,
       applicationSignaturePlace: form.applicationSignaturePlace || null,

@@ -1,6 +1,7 @@
 import { relations, sql } from 'drizzle-orm'
 import {
   boolean,
+  char,
   jsonb,
   integer,
   pgEnum,
@@ -54,6 +55,14 @@ export const paymentMethod = pgEnum('payment_method', [
   'transfer',
 ])
 
+// Where members.sepa_mandate_signed_on comes from: the signature of the online
+// application, the entry date (paper members sign on entry) or a board correction
+export const sepaMandateDateSource = pgEnum('sepa_mandate_date_source', [
+  'application',
+  'entry_date',
+  'board',
+])
+
 export const members = pgTable('members', {
   id: serial('id').primaryKey(),
   membershipNumber: varchar('membership_number', { length: 50 }).unique(),
@@ -70,6 +79,8 @@ export const members = pgTable('members', {
   houseNumber: varchar('house_number', { length: 20 }),
   postalCode: varchar('postal_code', { length: 20 }),
   city: varchar('city', { length: 100 }),
+  // ISO 3166 alpha-2; SEPA debits outside the EEA need the debtor's country
+  country: char('country', { length: 2 }),
   
   // Kontakt
   phoneLandline: varchar('phone_landline', { length: 50 }),
@@ -117,6 +128,9 @@ export const members = pgTable('members', {
   // Zahlung
   payment: boolean('payment').default(true), // Optional payment flag (e.g., honorary member opt-out for SEPA)
   paymentMethod: paymentMethod('payment_method').notNull().default('direct_debit'),
+  // SEPA mandate signature date; NULL for members paying by transfer
+  sepaMandateSignedOn: date('sepa_mandate_signed_on'),
+  sepaMandateDateSource: sepaMandateDateSource('sepa_mandate_date_source'),
   
   // Metadaten
   notes: varchar('notes', { length: 2000 }),

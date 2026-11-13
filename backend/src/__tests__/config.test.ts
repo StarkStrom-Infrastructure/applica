@@ -1,4 +1,8 @@
-import { describe, expect, test } from 'bun:test'
+import { afterAll, describe, expect, test } from 'bun:test'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { syntheticPng } from './fixtures'
 import { ConfigError, deriveMandatePrefix, loadConfig, loadConfigWithWarnings } from '../config'
 
 const base = {
@@ -213,7 +217,7 @@ describe('club identity', () => {
   test('development and test default to a generic club', () => {
     const c = loadConfig(base)
     expect(c.org).toMatchObject({ appName: 'Applica', name: 'Musterverein e.V.', shortName: 'Musterverein e.V.', address: undefined, mailDomain: undefined })
-    expect(c.sepa).toEqual({ creditorId: undefined, creditorName: 'Musterverein e.V.', mandatePrefix: 'MUSTERVEREINEV' })
+    expect(c.sepa).toEqual({ creditorId: undefined, creditorName: 'Musterverein e.V.', mandatePrefix: 'MUSTERVEREINEV', creditorIban: undefined, creditorBic: undefined, prenotificationDays: 14, creditorAddress: { street: undefined, buildingNumber: undefined, postcode: undefined, town: undefined, country: 'DE' } })
   })
 
   test('production requires ORG_NAME', () => {
@@ -249,10 +253,114 @@ describe('club identity', () => {
     expect(refused({ ...base, SEPA_MANDATE_PREFIX: 'bsp-1' })).toEqual(['SEPA_MANDATE_PREFIX'])
   })
 
+  test('SEPA_CREDITOR_IBAN and SEPA_CREDITOR_BIC are optional and validated', () => {
+    expect(loadConfig(base).sepa).toMatchObject({ creditorIban: undefined, creditorBic: undefined })
+    const ok = loadConfig({ ...base, SEPA_CREDITOR_IBAN: 'de89 3704 0044 0532 0130 00', SEPA_CREDITOR_BIC: ' cobadeff xxx ' }).sepa
+    expect(ok).toMatchObject({ creditorIban: 'DE89370400440532013000', creditorBic: 'COBADEFFXXX' })
+    expect(refused({ ...base, SEPA_CREDITOR_IBAN: 'DE89370400440532013001' })).toEqual(['SEPA_CREDITOR_IBAN'])
+    expect(refused({ ...base, SEPA_CREDITOR_BIC: 'COBADEF' })).toEqual(['SEPA_CREDITOR_BIC'])
+  })
+
+  test('a refused IBAN is not repeated in the error', () => {
+    try {
+      loadConfig({ ...base, SEPA_CREDITOR_IBAN: 'DE89370400440532013001' })
+      throw new Error('should have been refused')
+    } catch (err) {
+      expect(err).toBeInstanceOf(ConfigError)
+      expect(String((err as ConfigError).message) + JSON.stringify((err as ConfigError).problems)).not.toContain('DE89370400440532013001')
+    }
+  })
+
+  test('SEPA_PRENOTIFICATION_DAYS defaults to 14 and stays within 1..60', () => {
+    expect(loadConfig(base).sepa.prenotificationDays).toBe(14)
+    expect(loadConfig({ ...base, SEPA_PRENOTIFICATION_DAYS: '5' }).sepa.prenotificationDays).toBe(5)
+    expect(loadConfig({ ...base, SEPA_PRENOTIFICATION_DAYS: '60' }).sepa.prenotificationDays).toBe(60)
+    for (const bad of ['0', '61', '-1', '2.5', 'x']) {
+      expect(refused({ ...base, SEPA_PRENOTIFICATION_DAYS: bad }), bad).toEqual(['SEPA_PRENOTIFICATION_DAYS'])
+    }
+  })
+
+  test('the creditor address is optional, structured and needs a town', () => {
+    expect(loadConfig(base).sepa.creditorAddress.country).toBe('DE')
+    const full = { SEPA_CREDITOR_STREET: 'Musterstr.', SEPA_CREDITOR_BUILDING_NUMBER: '1a', SEPA_CREDITOR_POSTCODE: '80000', SEPA_CREDITOR_TOWN: 'Musterstadt', SEPA_CREDITOR_COUNTRY: 'at' }
+    expect(loadConfig({ ...base, ...full }).sepa.creditorAddress).toEqual({ street: 'Musterstr.', buildingNumber: '1a', postcode: '80000', town: 'Musterstadt', country: 'AT' })
+    expect(loadConfig({ ...base, SEPA_CREDITOR_TOWN: 'Musterstadt' }).sepa.creditorAddress.town).toBe('Musterstadt')
+    expect(refused({ ...base, SEPA_CREDITOR_STREET: 'Musterstr.' })).toEqual(['SEPA_CREDITOR_TOWN'])
+    expect(refused({ ...base, SEPA_CREDITOR_POSTCODE: '80000' })).toEqual(['SEPA_CREDITOR_TOWN'])
+    for (const bad of ['D', 'DEU', '1A']) expect(refused({ ...base, SEPA_CREDITOR_TOWN: 'X', SEPA_CREDITOR_COUNTRY: bad }), bad).toEqual(['SEPA_CREDITOR_COUNTRY'])
+  })
+
+  test('the creditor account is not exposed as a public setting', async () => {
+    const { publicSettings } = await import('../routes/publicSettings')
+    expect(JSON.stringify(publicSettings())).not.toMatch(/iban|bic|prenotification/i)
+  })
+
   test('the recovery link comes from PASSWORD_RECOVERY_URL, else from AUTHENTIK_URL, else none', () => {
     expect(loadConfig(base).auth.recoveryUrl).toBeUndefined()
     const a = { AUTHENTIK_URL: 'https://idp.example.org/', AUTHENTIK_TOKEN: 't' }
     expect(loadConfig({ ...base, ...a }).auth.recoveryUrl).toBe('https://idp.example.org/if/flow/default-recovery-flow/')
     expect(loadConfig({ ...base, ...a, PASSWORD_RECOVERY_URL: 'https://sso.example.org/r' }).auth.recoveryUrl).toBe('https://sso.example.org/r')
+  })
+})
+
+describe('ORG_LOGO_PATH', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'applica-cfg-'))
+  afterAll(() => rmSync(dir, { recursive: true, force: true }))
+  const file = (name: string, content: Buffer): string => {
+    const path = join(dir, name)
+    writeFileSync(path, content)
+    return path
+  }
+
+  test('unset: no logo', () => {
+    expect(loadConfig(base).org.logo).toBeUndefined()
+    expect(loadConfig({ ...base, ORG_LOGO_PATH: '' }).org.logo).toBeUndefined()
+  })
+
+  test('a PNG and a JPEG are accepted, typed by their magic bytes', () => {
+    const png = file('a.png', syntheticPng())
+    const jpg = file('b.bin', Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0]))
+    expect(loadConfig({ ...base, ORG_LOGO_PATH: png }).org.logo).toEqual({ path: png, type: 'image/png' })
+    expect(loadConfig({ ...base, ORG_LOGO_PATH: jpg }).org.logo).toEqual({ path: jpg, type: 'image/jpeg' })
+  })
+
+  test('refused: missing, directory, other file type, larger than 1 MB', () => {
+    const gif = file('c.png', Buffer.from('GIF89a-not-an-accepted-type'))
+    const big = file('d.png', Buffer.concat([syntheticPng(), Buffer.alloc(1024 * 1024)]))
+    for (const bad of [join(dir, 'missing.png'), dir, gif, big]) {
+      expect(refused({ ...base, ORG_LOGO_PATH: bad }), bad).toEqual(['ORG_LOGO_PATH'])
+    }
+  })
+
+  test('the problem text carries no file content', () => {
+    try {
+      loadConfig({ ...base, ORG_LOGO_PATH: join(dir, 'c.png') })
+    } catch (err) {
+      expect((err as Error).message).not.toContain('GIF89a')
+    }
+  })
+})
+
+describe('WELCOME_MAIL_LINKS', () => {
+  test('unset or empty: no links', () => {
+    expect(loadConfig(base).org.welcomeLinks).toEqual([])
+    expect(loadConfig({ ...base, WELCOME_MAIL_LINKS: '' }).org.welcomeLinks).toEqual([])
+  })
+
+  test('Label|url entries separated by ;', () => {
+    const c = loadConfig({ ...base, WELCOME_MAIL_LINKS: ' Wiki | https://wiki.example.org ; Chat|https://chat.example.org/x?a=1|2; ' })
+    expect(c.org.welcomeLinks).toEqual([
+      { label: 'Wiki', url: 'https://wiki.example.org' },
+      { label: 'Chat', url: 'https://chat.example.org/x?a=1|2' },
+    ])
+  })
+
+  test('refused: http, no label, no separator, not a URL, more than 10', () => {
+    for (const bad of ['Wiki|http://wiki.example.org', '|https://wiki.example.org', 'https://wiki.example.org', 'Wiki|not a url', 'Wiki|javascript:alert(1)']) {
+      expect(refused({ ...base, WELCOME_MAIL_LINKS: bad }), bad).toEqual(['WELCOME_MAIL_LINKS'])
+    }
+    const eleven = Array.from({ length: 11 }, (_, i) => `L${i}|https://e${i}.example.org`)
+    expect(refused({ ...base, WELCOME_MAIL_LINKS: eleven.join(';') })).toEqual(['WELCOME_MAIL_LINKS'])
+    expect(refused({ ...base, WELCOME_MAIL_LINKS: eleven.slice(0, 10).join(';') })).toEqual([])
   })
 })

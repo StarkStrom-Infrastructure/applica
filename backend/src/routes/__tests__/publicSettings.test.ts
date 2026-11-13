@@ -1,5 +1,9 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test'
 import { Hono } from 'hono'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { syntheticPng } from '../../__tests__/fixtures'
 import { resetConfig } from '../../config'
 
 /** /api/public/settings: display values only, no login needed */
@@ -84,5 +88,50 @@ describe('GET /api/public/settings', () => {
     } finally {
       keys.forEach((k, i) => (process.env[k] = before[i] as string))
     }
+  })
+})
+
+describe('GET /api/public/logo', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'applica-logo-route-'))
+  afterAll(() => {
+    delete process.env['ORG_LOGO_PATH']
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  test('404 and no logoUrl while ORG_LOGO_PATH is unset', async () => {
+    delete process.env['ORG_LOGO_PATH']
+    resetConfig()
+    expect((await app.request('/api/public/logo')).status).toBe(404)
+    expect(await (await app.request('/api/public/settings')).json()).not.toHaveProperty('logoUrl')
+  })
+
+  test('serves the file with type, ETag and cache headers; logoUrl points at it', async () => {
+    const path = join(dir, 'logo.png')
+    const png = syntheticPng()
+    writeFileSync(path, png)
+    process.env['ORG_LOGO_PATH'] = path
+    resetConfig()
+
+    const res = await app.request('/api/public/logo')
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toBe('image/png')
+    expect(res.headers.get('cache-control')).toContain('public')
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff')
+    const etag = res.headers.get('etag') as string
+    expect(etag).toMatch(/^"[0-9a-f]{40}"$/)
+    expect(Buffer.from(await res.arrayBuffer()).equals(png)).toBe(true)
+
+    const again = await app.request('/api/public/logo', { headers: { 'If-None-Match': etag } })
+    expect(again.status).toBe(304)
+
+    const settings = (await (await app.request('/api/public/settings')).json()) as { logoUrl?: string }
+    expect(settings.logoUrl).toBe('http://localhost:8080/api/public/logo')
+  })
+
+  test('the ETag changes with the file', async () => {
+    const path = join(dir, 'logo.png')
+    const first = (await app.request('/api/public/logo')).headers.get('etag')
+    writeFileSync(path, syntheticPng(80, 40))
+    expect((await app.request('/api/public/logo')).headers.get('etag')).not.toBe(first)
   })
 })

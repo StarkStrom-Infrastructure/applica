@@ -63,6 +63,18 @@ sends. Members paying by transfer are left out of the SEPA export. Existing
 members are direct debit after the update. The method is independent of
 *Payment active*, which still exempts a member from paying at all.
 
+**SEPA mandate date.** A member paying by direct debit carries the day the
+mandate was signed (*SEPA mandate signed on*). It is the signature day of the
+online application, otherwise the entry date: paper members sign when they
+join. The board can correct it in the member form; the hint under the field
+names the source (application, entry date, board). Transfer payers have none.
+The date must be a real day, not in the future and not before 2009-11-02
+(start of SEPA direct debit). The audit log names the field, never the value.
+
+**Country.** Each member has a country (2-letter ISO code, `DE` for existing
+members with an address). Debits from non-EEA SEPA countries such as GB or CH
+need the debtor's town and country, so the board sets it for foreign members.
+
 ### Bulk actions
 
 Selecting members with the checkboxes shows a bar to **terminate** or

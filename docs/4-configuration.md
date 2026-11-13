@@ -227,14 +227,24 @@ frontend reads the display values from `GET /api/public/settings`.
 | --- | --- | --- |
 | `ORG_NAME` | `Musterverein e.V.` outside production | Full legal name, in mails and the application form. **Required in production.** |
 | `ORG_SHORT_NAME` | `ORG_NAME` | Short form for greetings. |
-| `ORG_ADDRESS` | none | One line. |
+| `ORG_ADDRESS` | none | One line. Printed in the PDF header. |
+| `ORG_LOGO_PATH` | none | PNG or JPEG file (at most 1 MB) for the PDF header and, via `GET /api/public/logo`, the portal header. Checked at startup: it must exist, be readable and start with PNG/JPEG magic bytes. Typically mounted next to the legal texts, e.g. `/legal-texts/logo.png`. Unset: no logo. |
 | `ORG_MAIL_DOMAIN` | none | Domain of generated LDAP addresses (`first.last@domain`) and of the "club mail" filter. Unset: no address is suggested, the filter uses the mail flag only. |
 | `SEPA_CREDITOR_ID` | none | SEPA creditor ID, e.g. `DE98ZZZ09999999999` (format is checked). Unset: the application PDF leaves the row out. |
 | `SEPA_CREDITOR_NAME` | `ORG_NAME` | Payee in the direct-debit mandate. |
 | `SEPA_MANDATE_PREFIX` | `ORG_SHORT_NAME` in capitals, A-Z0-9 only | Prefix of the mandate reference (`<prefix><membership number>`). |
+| `SEPA_CREDITOR_IBAN` | none | The club's account that receives the collected fees (checked as IBAN, spaces allowed). For the direct-debit file; not shown anywhere and never logged. |
+| `SEPA_CREDITOR_BIC` | none | BIC of that account (8 or 11 characters, checked). Optional. |
+| `SEPA_PRENOTIFICATION_DAYS` | `14` | Days between the pre-notification to the member and the due date, 1 to 60. |
+| `SEPA_CREDITOR_STREET` | none | Street of the club's postal address in the direct-debit file (structured, optional). Debits from outside the EEA (e.g. GB, CH) need the creditor's address. |
+| `SEPA_CREDITOR_BUILDING_NUMBER` | none | House number of that address. |
+| `SEPA_CREDITOR_POSTCODE` | none | Postcode of that address. |
+| `SEPA_CREDITOR_TOWN` | none | Town of that address. Required as soon as one of the address variables is set. |
+| `SEPA_CREDITOR_COUNTRY` | `DE` | Country of that address, 2-letter ISO code. |
 | `APP_NAME` | `Applica` | Page title and header. "About" and the source links keep the product name. |
 | `STATUTES_URL` | none | Link to the statutes in the application form. Replaces `NUXT_PUBLIC_STATUTES_URL`. |
 | `PASSWORD_RECOVERY_URL` | `<AUTHENTIK_URL>/if/flow/default-recovery-flow/` | Link in the welcome mail. Neither set: the mail has no link. |
+| `WELCOME_MAIL_LINKS` | none | "Useful links" of the welcome mail: `Label\|https://url` entries separated by `;` (https only, at most 10), e.g. `Wiki\|https://wiki.example.org;Chat\|https://chat.example.org`. Unset: the block is left out. |
 
 ### Logging
 

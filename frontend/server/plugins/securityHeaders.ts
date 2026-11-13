@@ -30,7 +30,7 @@ export function buildCsp(nonce: string, apiBaseURL: string, captcha: string): st
     `script-src ${script.join(' ')}`,
     // Element Plus sets inline style attributes
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    `img-src ${["'self'", 'data:', 'blob:', apiOrigin].filter(Boolean).join(' ')}`,
     "font-src 'self' data:",
     `connect-src ${["'self'", apiOrigin].filter(Boolean).join(' ')}`,
     `worker-src ${worker.join(' ')}`,

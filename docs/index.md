@@ -1,6 +1,6 @@
 # Applica
 
-Applica is the membership management of a university club: a web app for the
+Applica is the membership management of a club: a web app for the
 club's field leaders to keep the member list, handle terminations and SEPA
 direct debits, and manage the members' LDAP accounts.
 

@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { createHash } from 'node:crypto'
 import { getConfig } from '../config'
 
 export const app = new Hono()
@@ -9,7 +10,7 @@ export const app = new Hono()
  * but what the application form and the PDFs show anyway.
  */
 export const publicSettings = () => {
-  const { org, sepa } = getConfig()
+  const { org, sepa, http } = getConfig()
   return {
     appName: org.appName,
     orgName: org.name,
@@ -20,10 +21,30 @@ export const publicSettings = () => {
     creditorName: sepa.creditorName,
     mandatePrefix: sepa.mandatePrefix,
     statutesUrl: org.statutesUrl ?? null,
+    ...(org.logo ? { logoUrl: `${http.publicApiBaseUrl}/public/logo` } : {}),
   }
 }
 
 app.get('/public/settings', (c) => {
   c.header('Cache-Control', 'public, max-age=300')
   return c.json(publicSettings())
+})
+
+/** The club's logo (ORG_LOGO_PATH): public like the settings, revalidated by ETag */
+app.get('/public/logo', async (c) => {
+  const { logo } = getConfig().org
+  if (!logo) return c.notFound()
+  let bytes: Uint8Array
+  try {
+    bytes = new Uint8Array(await Bun.file(logo.path).arrayBuffer())
+  } catch {
+    return c.notFound()
+  }
+  const etag = `"${createHash('sha1').update(bytes).digest('hex')}"`
+  c.header('Cache-Control', 'public, max-age=300')
+  c.header('ETag', etag)
+  if (c.req.header('if-none-match') === etag) return c.body(null, 304)
+  c.header('Content-Type', logo.type)
+  c.header('X-Content-Type-Options', 'nosniff')
+  return c.body(bytes as Uint8Array<ArrayBuffer>)
 })

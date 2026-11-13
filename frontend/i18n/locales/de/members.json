@@ -11,6 +11,7 @@
       "houseNumber": "Hausnummer",
       "postalCode": "Postleitzahl",
       "city": "Stadt",
+      "country": "Land",
       "phoneLandline": "Festnetz",
       "phoneMobile": "Mobil",
       "emailUniversity": "Hochschul-E-Mail",
@@ -21,6 +22,7 @@
       "isHonoraryMember": "Ehrenmitglied",
       "payment": "Zahlung aktiv",
       "paymentMethod": "Zahlungsweise",
+      "sepaMandateSignedOn": "SEPA-Mandat unterschrieben am",
       "applicationSignaturePlace": "Unterschriftsort",
       "applicationSignatureDate": "Unterschriftsdatum",
       "accountHolder": "Kontoinhaber",
@@ -69,6 +71,16 @@
           "honorary": "Ehrenmitglied"
         }
       },
+      "countryPlaceholder": "DE",
+      "countryHint": "Zweibuchstabiger Ländercode (ISO), z. B. DE, FR, GB. Bei Lastschriften außerhalb des EWR Pflicht.",
+      "sepaMandate": {
+        "defaultHint": "Leer lassen: das Eintrittsdatum gilt als Unterschriftsdatum.",
+        "source": {
+          "application": "Quelle: Unterschrift im Online-Antrag",
+          "entry_date": "Quelle: Eintrittsdatum (Papierantrag unterschreibt man beim Eintritt)",
+          "board": "Quelle: vom Vorstand korrigiert"
+        }
+      },
       "paymentMethod": {
         "options": {
           "direct_debit": "SEPA-Lastschrift",
@@ -108,6 +120,9 @@
         "invalidPhoneFormat": "Ungültiges Telefonformat. Internationales Format wie +49 oder +44 verwenden",
         "atLeastOneEmailRequired": "Mindestens eine E-Mail-Adresse erforderlich",
         "universityEmailRequiredForStudents": "Hochschul-E-Mail für studentische Mitglieder erforderlich",
+        "invalidCountry": "Ländercode aus zwei Großbuchstaben, z. B. DE",
+        "mandateDateFuture": "Das Datum darf nicht in der Zukunft liegen",
+        "mandateDateTooOld": "Das Datum darf nicht vor dem 02.11.2009 (Start der SEPA-Lastschrift) liegen",
         "invalidEmail": "Ungültige E-Mail",
         "maskedIban": "Die maskierte IBAN kann nicht gespeichert werden. Die vollständige neue IBAN eingeben oder das Feld leer lassen, um die gespeicherte zu behalten",
         "tooLong": "{field} darf höchstens {max} Zeichen lang sein",

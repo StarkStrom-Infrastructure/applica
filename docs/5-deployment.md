@@ -36,7 +36,7 @@ Check what the backend actually got with
 1. Copy `.env.example` to `.env` next to `docker-compose.yml` and fill it in
    (see [Configuration](4-configuration.md)). At least set `JWT_SECRET`, the
    LDAP and SMTP settings, `PUBLIC_API_BASE_URL` and `FRONTEND_ORIGIN`.
-2. Adjust the Traefik host rules in `docker-compose.yml` to your domains.
+2. Set `APP_HOST` (portal) and `API_HOST` (API) for the Traefik host rules in `docker-compose.yml`; the defaults are placeholders.
 3. Start:
 
    ```bash

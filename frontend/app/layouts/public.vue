@@ -13,7 +13,8 @@ function toggleLocale(): void {
   <div class="flex flex-col min-h-full">
     <div class="flex items-center justify-between px-4 py-3 text-white app-header-gradient">
       <span class="flex items-center gap-2 font-bold text-lg tracking-tight">
-        <i class="i-mdi-account-group-outline text-2xl text-brand" />
+        <img v-if="settings.logoUrl" :src="settings.logoUrl" :alt="settings.orgShortName" class="h-8 w-auto max-w-40 object-contain">
+        <i v-else class="i-mdi-account-group-outline text-2xl text-brand" />
         {{ settings.appName }}
       </span>
       <button

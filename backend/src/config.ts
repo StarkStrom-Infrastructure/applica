@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { statSync, openSync, readSync, closeSync } from 'node:fs'
+import { isValidBIC, isValidIBAN } from 'ibantools'
 import { jwtSecretProblem } from './common/jwt'
 
 /**
@@ -131,6 +133,60 @@ const origins = z
 
 const lines = (v: string | undefined): string | undefined => v?.replace(/\\n/g, '\n').trim() || undefined
 
+export type WelcomeLink = { label: string; url: string }
+const MAX_WELCOME_LINKS = 10
+
+/** `Label|https://url;Label|https://url`: https only, at most 10 entries */
+function welcomeLinks(v: string | undefined, ctx: z.RefinementCtx): WelcomeLink[] {
+  const entries = (v ?? '').split(';').map((e) => e.trim()).filter(Boolean)
+  if (entries.length > MAX_WELCOME_LINKS) {
+    ctx.addIssue({ code: 'custom', message: `has more than ${MAX_WELCOME_LINKS} entries` })
+    return z.NEVER
+  }
+  const links: WelcomeLink[] = []
+  for (const entry of entries) {
+    const at = entry.indexOf('|')
+    const label = at > 0 ? entry.slice(0, at).trim() : ''
+    const target = at > 0 ? entry.slice(at + 1).trim() : ''
+    let valid = label !== ''
+    try {
+      valid &&= new URL(target).protocol === 'https:'
+    } catch {
+      valid = false
+    }
+    if (!valid) {
+      ctx.addIssue({ code: 'custom', message: 'entries must look like "Label|https://url", separated by ";"' })
+      return z.NEVER
+    }
+    links.push({ label, url: target })
+  }
+  return links
+}
+
+export const MAX_LOGO_BYTES = 1024 * 1024
+export type LogoType = 'image/png' | 'image/jpeg'
+
+/** The logo file's type by magic bytes, or why it cannot be used (no values of the file in the text) */
+export function inspectLogo(path: string): { type: LogoType } | { problem: string } {
+  try {
+    const stat = statSync(path)
+    if (!stat.isFile()) return { problem: 'is not a file' }
+    if (stat.size > MAX_LOGO_BYTES) return { problem: `is larger than ${MAX_LOGO_BYTES / 1024 / 1024} MB` }
+    const head = Buffer.alloc(8)
+    const fd = openSync(path, 'r')
+    try {
+      readSync(fd, head, 0, 8, 0)
+    } finally {
+      closeSync(fd)
+    }
+    if (head.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return { type: 'image/png' }
+    if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return { type: 'image/jpeg' }
+    return { problem: 'is neither a PNG nor a JPEG file' }
+  } catch {
+    return { problem: 'does not exist or is not readable' }
+  }
+}
+
 const schema = z.object({
   NODE_ENV: optional,
   DATABASE_URL: required,
@@ -219,10 +275,20 @@ const schema = z.object({
   ORG_NAME: optionalTrimmed,
   ORG_SHORT_NAME: optionalTrimmed,
   ORG_ADDRESS: optionalTrimmed,
+  ORG_LOGO_PATH: optionalTrimmed,
+  WELCOME_MAIL_LINKS: z.string().optional().transform(welcomeLinks),
   ORG_MAIL_DOMAIN: optionalTrimmed.transform((v) => v?.replace(/^@/, '').toLowerCase()),
   SEPA_CREDITOR_ID: optionalTrimmed.transform((v) => v?.replace(/\s+/g, '').toUpperCase()),
   SEPA_CREDITOR_NAME: optionalTrimmed,
   SEPA_MANDATE_PREFIX: optionalTrimmed,
+  SEPA_CREDITOR_IBAN: optionalTrimmed.transform((v) => v?.replace(/\s+/g, '').toUpperCase()),
+  SEPA_CREDITOR_BIC: optionalTrimmed.transform((v) => v?.replace(/\s+/g, '').toUpperCase()),
+  SEPA_PRENOTIFICATION_DAYS: int(1, 14),
+  SEPA_CREDITOR_STREET: optionalTrimmed,
+  SEPA_CREDITOR_BUILDING_NUMBER: optionalTrimmed,
+  SEPA_CREDITOR_POSTCODE: optionalTrimmed,
+  SEPA_CREDITOR_TOWN: optionalTrimmed,
+  SEPA_CREDITOR_COUNTRY: optionalTrimmed.transform((v) => v?.toUpperCase()),
   APP_NAME: optionalTrimmed,
   STATUTES_URL: optionalTrimmed,
 })
@@ -253,6 +319,8 @@ function pick(env: Env): Record<string, string | undefined> {
 function build(v: Parsed, isProduction: boolean) {
   const orgName = v.ORG_NAME ?? DEV_ORG_NAME
   const orgShortName = v.ORG_SHORT_NAME ?? orgName
+  const logoCheck = v.ORG_LOGO_PATH ? inspectLogo(v.ORG_LOGO_PATH) : undefined
+  const logo = logoCheck && 'type' in logoCheck ? logoCheck : undefined
   const oidcOn = v.AUTH_MODE !== 'ldap'
   const authentik = v.AUTHENTIK_URL && v.AUTHENTIK_TOKEN ? { baseUrl: v.AUTHENTIK_URL, token: v.AUTHENTIK_TOKEN } : null
   const hmacKey = v.CAPTCHA_HMAC_KEY
@@ -267,11 +335,27 @@ function build(v: Parsed, isProduction: boolean) {
       address: v.ORG_ADDRESS,
       mailDomain: v.ORG_MAIL_DOMAIN,
       statutesUrl: v.STATUTES_URL,
+      /** Validated at startup (crossChecks); undefined = no logo */
+      logo: logo ? { path: v.ORG_LOGO_PATH as string, type: logo.type } : undefined,
+      welcomeLinks: v.WELCOME_MAIL_LINKS,
     },
     sepa: {
       creditorId: v.SEPA_CREDITOR_ID,
       creditorName: v.SEPA_CREDITOR_NAME ?? orgName,
       mandatePrefix: v.SEPA_MANDATE_PREFIX ?? deriveMandatePrefix(orgShortName),
+      /** The club's own account for collected fees; never logged */
+      creditorIban: v.SEPA_CREDITOR_IBAN,
+      creditorBic: v.SEPA_CREDITOR_BIC,
+      /** Days between the pre-notification and the due date */
+      prenotificationDays: v.SEPA_PRENOTIFICATION_DAYS,
+      /** Structured postal address of the creditor (pain.008); town is always set when any part is */
+      creditorAddress: {
+        street: v.SEPA_CREDITOR_STREET,
+        buildingNumber: v.SEPA_CREDITOR_BUILDING_NUMBER,
+        postcode: v.SEPA_CREDITOR_POSTCODE,
+        town: v.SEPA_CREDITOR_TOWN,
+        country: v.SEPA_CREDITOR_COUNTRY ?? 'DE',
+      },
     },
     databaseUrl: v.DATABASE_URL,
     ldap: {
@@ -416,11 +500,32 @@ function crossChecks(v: Parsed, isProduction: boolean, problems: ConfigProblem[]
   if (v.SMTP_USER) need('SMTP_PASS', v.SMTP_PASS, 'when SMTP_USER is set')
 
   if (isProduction) need('ORG_NAME', v.ORG_NAME, 'in production (full legal name of the club, e.g. "Musterverein e.V.")')
+  if (v.ORG_LOGO_PATH) {
+    const check = inspectLogo(v.ORG_LOGO_PATH)
+    if ('problem' in check) problems.push({ name: 'ORG_LOGO_PATH', message: `${check.problem} (PNG or JPEG, at most 1 MB)` })
+  }
   if (v.SEPA_CREDITOR_ID && !CREDITOR_ID_PATTERN.test(v.SEPA_CREDITOR_ID)) {
     problems.push({ name: 'SEPA_CREDITOR_ID', message: 'is not a valid SEPA creditor identifier (e.g. DE98ZZZ09999999999)' })
   }
   if (v.SEPA_MANDATE_PREFIX && !/^[A-Z0-9]{1,20}$/.test(v.SEPA_MANDATE_PREFIX)) {
     problems.push({ name: 'SEPA_MANDATE_PREFIX', message: 'must be 1-20 characters, A-Z and 0-9 only' })
+  }
+
+  // Messages never repeat the value
+  if (v.SEPA_CREDITOR_IBAN && !isValidIBAN(v.SEPA_CREDITOR_IBAN)) {
+    problems.push({ name: 'SEPA_CREDITOR_IBAN', message: 'is not a valid IBAN' })
+  }
+  if (v.SEPA_CREDITOR_BIC && !isValidBIC(v.SEPA_CREDITOR_BIC)) {
+    problems.push({ name: 'SEPA_CREDITOR_BIC', message: 'is not a valid BIC (8 or 11 characters)' })
+  }
+  if (v.SEPA_CREDITOR_COUNTRY && !/^[A-Z]{2}$/.test(v.SEPA_CREDITOR_COUNTRY)) {
+    problems.push({ name: 'SEPA_CREDITOR_COUNTRY', message: 'must be a 2-letter ISO 3166 country code (e.g. DE)' })
+  }
+  if (!v.SEPA_CREDITOR_TOWN && (v.SEPA_CREDITOR_STREET || v.SEPA_CREDITOR_BUILDING_NUMBER || v.SEPA_CREDITOR_POSTCODE)) {
+    problems.push({ name: 'SEPA_CREDITOR_TOWN', message: 'is required when part of the creditor address is set' })
+  }
+  if (v.SEPA_PRENOTIFICATION_DAYS > 60) {
+    problems.push({ name: 'SEPA_PRENOTIFICATION_DAYS', message: 'must be at most 60' })
   }
 
   if (Boolean(v.AUTHENTIK_URL) !== Boolean(v.AUTHENTIK_TOKEN)) {

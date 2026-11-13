@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { createInsertSchema } from 'drizzle-zod'
 import { members } from '../db/schema'
 import { isValidPhone, PHONE_FORMAT_MESSAGE } from '../common/phone'
+import { mandateDateProblem, MANDATE_DATE_MESSAGES } from '../services/sepaMandate'
 
 const BaseSchema = createInsertSchema(members)
 
@@ -16,6 +17,15 @@ const phoneValidator = z.union([
     .refine(isValidPhone, { message: PHONE_FORMAT_MESSAGE }),
   z.null()
 ]).optional()
+
+/** SEPA mandate signature date: a real day, not in the future, not before SEPA direct debit existed */
+const mandateDate = z.string().trim().superRefine((v, ctx) => {
+  const problem = mandateDateProblem(v)
+  if (problem) ctx.addIssue({ code: 'custom', message: MANDATE_DATE_MESSAGES[problem] })
+})
+
+/** ISO 3166-1 alpha-2, upper case */
+const countryCode = z.union([z.string().trim().regex(/^[A-Z]{2}$/, 'Country must be a 2-letter ISO code (e.g. DE)'), z.null()]).optional()
 
 const trimmedNullableString = z.union([z.string().trim(), z.null()]).optional()
 
@@ -58,6 +68,7 @@ const InsertMemberFields = BaseSchema.pick({
   houseNumber: true,
   postalCode: true,
   city: true,
+  country: true,
   phoneLandline: true,
   phoneMobile: true,
   emailUniversity: true,
@@ -93,6 +104,7 @@ const InsertMemberFields = BaseSchema.pick({
   houseNumber: trimmedNullableString,
   postalCode: trimmedNullableString,
   city: trimmedNullableString,
+  country: countryCode,
   membershipStartDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)'),
   birthDate: z.union([z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)'), z.null()]).optional(),
   applicationSignatureDate: z.union([z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)'), z.null()]).optional(),
@@ -100,6 +112,7 @@ const InsertMemberFields = BaseSchema.pick({
   isHonoraryMember: z.boolean().default(false),
   payment: z.boolean().optional(),
   paymentMethod: z.enum(PAYMENT_METHODS).default('direct_debit'),
+  sepaMandateSignedOn: z.union([mandateDate, z.null()]).optional(),
   emailPrivate: z.union([z.string().trim().email('Invalid email'), z.null()]).optional(),
   emailUniversity: z.union([z.string().trim().email('Invalid email'), z.null()]).optional(),
   applicationSignaturePlace: trimmedNullableString,
@@ -142,6 +155,7 @@ export const UpdateMember = BaseSchema.partial().pick({
   houseNumber: true,
   postalCode: true,
   city: true,
+  country: true,
   phoneLandline: true,
   phoneMobile: true,
   emailUniversity: true,
@@ -177,12 +191,14 @@ export const UpdateMember = BaseSchema.partial().pick({
   houseNumber: trimmedNullableString,
   postalCode: trimmedNullableString,
   city: trimmedNullableString,
+  country: countryCode,
   membershipStartDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)').optional(),
   membershipEndDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)').optional().nullable(),
   birthDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)').optional().nullable(),
   applicationSignatureDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)').optional().nullable(),
   membershipType: z.enum(['regular', 'supporting', 'honorary']).optional(),
   paymentMethod: z.enum(PAYMENT_METHODS).optional(),
+  sepaMandateSignedOn: z.union([mandateDate, z.null()]).optional(),
   emailPrivate: z.union([z.string().trim().email('Invalid email'), z.null()]).optional(),
   emailUniversity: z.union([z.string().trim().email('Invalid email'), z.null()]).optional(),
   applicationSignaturePlace: trimmedNullableString,

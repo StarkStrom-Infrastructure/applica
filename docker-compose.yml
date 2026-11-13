@@ -17,7 +17,7 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.mitgliederportal.entrypoints=anubis"
-      - "traefik.http.routers.mitgliederportal.rule=Host(`portal.example.org`)"
+      - "traefik.http.routers.mitgliederportal.rule=Host(`${APP_HOST:-mitglieder.example.org}`)"
       - "traefik.http.routers.mitgliederportal.service=mitgliederportal"
 #      - "traefik.http.routers.mitgliederportal.middlewares=default@file"
       - "traefik.http.services.mitgliederportal.loadbalancer.server.port=3000"
@@ -66,9 +66,19 @@ services:
       - ORG_SHORT_NAME=${ORG_SHORT_NAME:-}
       - ORG_ADDRESS=${ORG_ADDRESS:-}
       - ORG_MAIL_DOMAIN=${ORG_MAIL_DOMAIN:-}
+      - ORG_LOGO_PATH=${ORG_LOGO_PATH:-}
+      - WELCOME_MAIL_LINKS=${WELCOME_MAIL_LINKS:-}
       - SEPA_CREDITOR_ID=${SEPA_CREDITOR_ID:-}
       - SEPA_CREDITOR_NAME=${SEPA_CREDITOR_NAME:-}
       - SEPA_MANDATE_PREFIX=${SEPA_MANDATE_PREFIX:-}
+      - SEPA_CREDITOR_IBAN=${SEPA_CREDITOR_IBAN:-}
+      - SEPA_CREDITOR_BIC=${SEPA_CREDITOR_BIC:-}
+      - SEPA_PRENOTIFICATION_DAYS=${SEPA_PRENOTIFICATION_DAYS:-}
+      - SEPA_CREDITOR_STREET=${SEPA_CREDITOR_STREET:-}
+      - SEPA_CREDITOR_BUILDING_NUMBER=${SEPA_CREDITOR_BUILDING_NUMBER:-}
+      - SEPA_CREDITOR_POSTCODE=${SEPA_CREDITOR_POSTCODE:-}
+      - SEPA_CREDITOR_TOWN=${SEPA_CREDITOR_TOWN:-}
+      - SEPA_CREDITOR_COUNTRY=${SEPA_CREDITOR_COUNTRY:-}
       - APP_NAME=${APP_NAME:-}
       - STATUTES_URL=${STATUTES_URL:-}
       - OIDC_SCOPE=${OIDC_SCOPE:-}
@@ -135,7 +145,7 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.bwapi.entrypoints=https"
-      - "traefik.http.routers.bwapi.rule=Host(`api.example.org`)"
+      - "traefik.http.routers.bwapi.rule=Host(`${API_HOST:-api.mitglieder.example.org}`)"
       - "traefik.http.routers.bwapi.tls=true"
       - "traefik.http.routers.bwapi.tls.certresolver=http"
       - "traefik.http.routers.bwapi.service=bwapi"

@@ -9,6 +9,8 @@ export type PublicSettings = {
   creditorName: string
   mandatePrefix: string
   statutesUrl: string | null
+  /** Only when the backend has ORG_LOGO_PATH set */
+  logoUrl?: string
 }
 
 /** Shown when the backend cannot be reached; no club-specific values */

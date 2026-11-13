@@ -1,9 +1,25 @@
 export type SequenceType = 'FRST' | 'RCUR' | 'OOFF' | 'FNAL'
 
+/** Structured postal address (PostalAddress24); town and country are the minimum */
+export type SepaAddress = {
+  street?: string | null
+  buildingNumber?: string | null
+  postCode?: string | null
+  town: string
+  /** ISO 3166 alpha-2 */
+  country: string
+}
+
 export type SepaParty = {
   name: string
   iban: string
   bic?: string | null
+  /**
+   * Required for debits from SEPA countries outside the EEA (e.g. GB, CH):
+   * debtor address + BIC and the creditor address. The builder writes a
+   * debtor address only in that case (data minimisation).
+   */
+  address?: SepaAddress | null
 }
 
 export type SepaTransaction = {

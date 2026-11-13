@@ -61,6 +61,18 @@ async function assertBankAccess(data: Record<string, unknown>, operatorUid: stri
   }
 }
 
+/** The mandate signature date is the board's to set or correct; a leader's form may send it back unchanged */
+async function assertMandateAccess(
+  data: { sepaMandateSignedOn?: string | null },
+  operatorUid: string,
+  current?: { sepaMandateSignedOn?: string | null } | null
+): Promise<void> {
+  if (data.sepaMandateSignedOn === undefined || data.sepaMandateSignedOn === (current?.sepaMandateSignedOn ?? null)) return
+  if (!(await isBoardMember(operatorUid))) {
+    throw new HTTPException(StatusCodes.FORBIDDEN, { message: 'Only the board can set or change the SEPA mandate date' })
+  }
+}
+
 /** Field leaders see the account holder masked like the IBAN (the board sees it as is) */
 async function forOperator<T extends { accountHolder?: string | null } | Array<{ accountHolder?: string | null }>>(
   operatorUid: string,
@@ -268,6 +280,7 @@ app.get('/members/by-ldap/:uid', zValidator('param', z.object({ uid: z.string().
 app.post('/members', zValidator('json', InsertMember, memberValidationHook('create')), async (c) => {
   const data = c.req.valid('json')
   await assertBankAccess(data, getOperatorUid(c))
+  await assertMandateAccess(data, getOperatorUid(c))
   if (data.ldapUid) await guardLdapUid(data.ldapUid, getOperatorUid(c))
   const member = await memberService.createMember(data, getRequestLocale(c))
   
@@ -395,6 +408,7 @@ app.put(
     // must not reach a leader/board account
     const before = await memberService.getMemberById(id)
     await assertBankAccess(data, operatorUid, before)
+    await assertMandateAccess(data, operatorUid, before)
     // Withdrawing the publication consent is the board's to record
     if ('publicationConsentAt' in data && !(await isBoardMember(operatorUid))) {
       return c.json({ message: 'Only the board can change the publication consent' }, StatusCodes.FORBIDDEN)

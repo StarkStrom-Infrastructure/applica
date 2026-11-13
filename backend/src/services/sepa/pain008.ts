@@ -7,8 +7,8 @@
  * Texts are transliterated to the SEPA Latin set and cut to field length.
  */
 import { MAX_ID, MAX_NAME, MAX_REMITTANCE, escapeXml, toSepaText } from './charset'
-import { assertValidPain008, normaliseSepaIban } from './validate'
-import type { Pain008Input, SepaTransaction } from './types'
+import { assertValidPain008, isNonEeaSepaIban, normaliseSepaIban } from './validate'
+import type { Pain008Input, SepaAddress, SepaTransaction } from './types'
 
 export const formatCents = (cents: number): string => {
   const whole = Math.floor(cents / 100)
@@ -27,6 +27,20 @@ const finInstnId = (bic: string | null | undefined): string =>
 const account = (iban: string): string => el('Id', el('IBAN', normaliseSepaIban(iban)!))
 
 const nm = (value: string): string => el('Nm', escapeXml(toSepaText(value, MAX_NAME)))
+
+/** PostalAddress24 in schema order; empty optional parts are left out */
+const postalAddress = (a: SepaAddress): string => {
+  const opt = (name: string, value: string | null | undefined, max: number): string =>
+    value && toSepaText(value, max) ? text(name, value, max) : ''
+  return el(
+    'PstlAdr',
+    opt('StrtNm', a.street, 70) +
+      opt('BldgNb', a.buildingNumber, 16) +
+      opt('PstCd', a.postCode, 16) +
+      text('TwnNm', a.town, 35) +
+      el('Ctry', a.country)
+  )
+}
 
 const amendment = (tx: SepaTransaction): string => {
   const a = tx.amendment
@@ -50,7 +64,11 @@ const transaction = (tx: SepaTransaction): string =>
         )
       ) +
       el('DbtrAgt', finInstnId(tx.debtor.bic)) +
-      el('Dbtr', nm(tx.debtor.name)) +
+      el(
+        'Dbtr',
+        nm(tx.debtor.name) +
+          (tx.debtor.address && isNonEeaSepaIban(tx.debtor.iban) ? postalAddress(tx.debtor.address) : '')
+      ) +
       el('DbtrAcct', account(tx.debtor.iban)) +
       (toSepaText(tx.remittance, MAX_REMITTANCE) ? el('RmtInf', text('Ustrd', tx.remittance, MAX_REMITTANCE)) : '')
   )
@@ -87,7 +105,7 @@ export const buildPain008 = (input: Pain008Input): string => {
           el('SeqTp', sequenceType)
       ) +
       el('ReqdColltnDt', input.collectionDate) +
-      el('Cdtr', nm(input.creditor.name)) +
+      el('Cdtr', nm(input.creditor.name) + (input.creditor.address ? postalAddress(input.creditor.address) : '')) +
       el('CdtrAcct', account(input.creditor.iban)) +
       el('CdtrAgt', finInstnId(input.creditor.bic)) +
       el('ChrgBr', 'SLEV') +

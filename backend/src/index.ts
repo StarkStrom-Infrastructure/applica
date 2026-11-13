@@ -103,6 +103,12 @@ app.use(
   limitBodySize(MAX_BODY_BYTES), // 50MB limit for CSV imports
   // One line per request, secret query parameters masked
   requestLog(),
+  // The portal is another origin and embeds the logo; secureHeaders() below
+  // would answer same-origin, so this runs after it
+  async (c, next) => {
+    await next()
+    if (c.req.path === '/api/public/logo') c.res.headers.set('Cross-Origin-Resource-Policy', 'cross-origin')
+  },
   secureHeaders(),
   // Add a strict CSP header in production
   async (c, next) => {

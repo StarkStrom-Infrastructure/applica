@@ -1,6 +1,6 @@
 # `Applica` 👥
 
-Membership management for university clubs: a web app for the club's field
+Membership management for clubs: a web app for the club's field
 leaders to keep the member list, handle terminations and SEPA direct debits,
 and manage the members' LDAP accounts.
 

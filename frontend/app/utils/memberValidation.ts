@@ -25,6 +25,7 @@ export const MEMBER_FORM_FIELDS = [
   'houseNumber',
   'postalCode',
   'city',
+  'country',
   'phoneLandline',
   'phoneMobile',
   'emailUniversity',
@@ -35,6 +36,7 @@ export const MEMBER_FORM_FIELDS = [
   'applicationSignaturePlace',
   'applicationSignatureDate',
   'paymentMethod',
+  'sepaMandateSignedOn',
   'accountHolder',
   'iban',
   'bic',
@@ -78,6 +80,21 @@ const EMAIL_PATTERN = /^(?:[A-Za-z0-9_'+-]+\.)*[A-Za-z0-9_'+-]*[A-Za-z0-9_+-]@(?
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 // backend: degree max(50)
 const DEGREE_MAX_LENGTH = 50
+// backend: services/sepaMandate - SEPA direct debit started on this day
+export const SEPA_DD_START = '2009-11-02'
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** i18n key of what is wrong with a mandate date (a real day, not in the future, not before SEPA), or null */
+export function mandateDateErrorKey(value: string, now = new Date()): string | null {
+  const parsed = new Date(`${value}T00:00:00Z`)
+  if (!DATE_PATTERN.test(value) || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+    return 'validation.invalidFormat'
+  }
+  // One day of slack for time zones, as in the backend
+  if (parsed.getTime() > now.getTime() + DAY_MS) return 'members.form.errors.mandateDateFuture'
+  if (value < SEPA_DD_START) return 'members.form.errors.mandateDateTooOld'
+  return null
+}
 
 export function isValidMemberPhone(value: string): boolean {
   const phone = value.trim()
@@ -178,6 +195,12 @@ export function validateMemberForm(form: MemberFormValues, options: MemberValida
       flag(field, 'members.form.errors.invalidEmail')
     }
   }
+  if (!byTransfer && text(form.sepaMandateSignedOn)) {
+    const key = mandateDateErrorKey(text(form.sepaMandateSignedOn))
+    if (key) flag('sepaMandateSignedOn', key)
+  }
+  // backend: country is an upper-case ISO 3166 alpha-2 code
+  if (text(form.country) && !/^[A-Z]{2}$/.test(text(form.country))) flag('country', 'members.form.errors.invalidCountry')
   const dateFields: MemberFormField[] = ['birthDate', 'membershipStartDate', 'applicationSignatureDate']
   if (!creating) dateFields.push('membershipEndDate')
   for (const field of dateFields) {
@@ -241,6 +264,12 @@ function keyForServerIssue(field: MemberFormField, issue: ServerIssue): Pick<Mem
   if (PHONE_FIELDS.has(field)) return { key: 'members.form.errors.invalidPhoneFormat' }
   if (EMAIL_FIELDS.has(field)) return { key: 'members.form.errors.invalidEmail' }
   if (DATE_FIELDS.has(field) && issue.code !== 'too_small') return { key: 'validation.invalidFormat' }
+  if (field === 'sepaMandateSignedOn') {
+    if (/future/i.test(issue.message)) return { key: 'members.form.errors.mandateDateFuture' }
+    if (/before/i.test(issue.message)) return { key: 'members.form.errors.mandateDateTooOld' }
+    return { key: 'validation.invalidFormat' }
+  }
+  if (field === 'country') return { key: 'members.form.errors.invalidCountry' }
   if (field === 'iban') {
     return { key: issue.message.includes('*') ? 'members.form.errors.maskedIban' : 'validation.iban.invalid' }
   }

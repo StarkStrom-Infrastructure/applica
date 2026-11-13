@@ -99,6 +99,31 @@ describe('welcome mail', () => {
     }
   })
 
+  test('without WELCOME_MAIL_LINKS the useful-links block is left out', () => {
+    expect(`${m.text}${m.html}`).not.toMatch(/Nützliche Links|Useful links|usefulLinks|<ul>|Confluence|Slack/)
+    expect(m.text).toContain('Viele Grüße')
+  })
+
+  test('WELCOME_MAIL_LINKS render in text and html, labels and URLs escaped in html', () => {
+    const saved = process.env['WELCOME_MAIL_LINKS']
+    process.env['WELCOME_MAIL_LINKS'] = 'Wiki & Docs|https://wiki.example.org/a?x=1&y="2";Chat|https://chat.example.org'
+    resetConfig()
+    try {
+      const withLinks = mail.composeWelcomeEmail('max.muster')
+      expect(count(withLinks.text, '\n  - Wiki & Docs: https://wiki.example.org/a?x=1&y="2"\n')).toBe(2)
+      expect(count(withLinks.text, '  - Chat: https://chat.example.org\n')).toBe(2)
+      expect(count(withLinks.html, '<li><a href="https://wiki.example.org/a?x=1&amp;y=&quot;2&quot;" target="_blank">Wiki &amp; Docs</a></li>')).toBe(2)
+      expect(withLinks.html).toContain('Nützliche Links')
+      expect(withLinks.html).toContain('Useful links')
+      expect(withLinks.html).not.toMatch(/\{\w+\}/)
+      expect(withLinks.text).toContain('Viele Grüße')
+    } finally {
+      if (saved === undefined) delete process.env['WELCOME_MAIL_LINKS']
+      else process.env['WELCOME_MAIL_LINKS'] = saved
+      resetConfig()
+    }
+  })
+
   test('both blocks carry the username and the recovery link', () => {
     const link = 'https://idp.example.org/recover?a=1&b=2'
     expect(count(m.text, link)).toBe(2)
