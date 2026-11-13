@@ -40,7 +40,10 @@ export default defineNuxtPlugin((nuxtApp) => {
       }
 
       // Don't show toast for validation errors (400) - let the component handle it
-      if (response.status !== 400) {
+      // GET /me: "not linked" (404) and "ambiguous" (409) are shown by the
+      // page / simply hide the header link, not as an error toast
+      const quietMe = String(request).endsWith('/me') && [404, 409].includes(response.status)
+      if (response.status !== 400 && !quietMe) {
         const { $i18n } = useNuxtApp()
         useNotification().error($i18n.t('notify.api.genericError', { status: response.statusText || 'Unknown error' }))
       }

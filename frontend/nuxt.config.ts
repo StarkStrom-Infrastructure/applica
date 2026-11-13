@@ -78,6 +78,7 @@ export default defineNuxtConfig({
           'en/header.json',
           'en/errors.json',
           'en/application.json',
+          'en/myData.json',
         ],
       },
       {
@@ -95,6 +96,7 @@ export default defineNuxtConfig({
           'de/header.json',
           'de/errors.json',
           'de/application.json',
+          'de/myData.json',
         ],
       },
     ],

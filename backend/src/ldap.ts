@@ -10,6 +10,8 @@ export const ldapConfig = {
   fieldLeaderDn: getEnv('LDAP_LEADER_DN'),
   // Optional: without it nobody can use the dunning feature
   boardDn: process.env['LDAP_BOARD_DN'] || '',
+  // Optional: group of the club's members (member self-service, MEMBER_SELF_SERVICE=true)
+  memberDn: process.env['LDAP_MEMBER_GROUP_DN'] || '',
   // Configurable people OU (defaults to 'ou=people')
   peopleOu: process.env['LDAP_PEOPLE_OU'] || 'ou=people',
   // Default groups to add new users to (semicolon-separated DNs)

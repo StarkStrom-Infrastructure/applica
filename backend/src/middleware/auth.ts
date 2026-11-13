@@ -12,7 +12,9 @@ import { logger } from '../common/logger'
  * module load, so a missing secret fails the request (500) instead of crashing
  * the whole process at import time regardless of NODE_ENV.
  */
-export function requireAuth(): (c: Context, next: Next) => Promise<Response | void> {
+export function requireAuth(
+  options: { allowMember?: boolean } = {}
+): (c: Context, next: Next) => Promise<Response | void> {
   return async (c: Context, next: Next) => {
     const secret = env<{ JWT_SECRET: string }>(c).JWT_SECRET
 
@@ -22,8 +24,35 @@ export function requireAuth(): (c: Context, next: Next) => Promise<Response | vo
     }
 
     const jwtMiddleware = jwt({ secret, alg: 'HS256' })
-    return jwtMiddleware(c, next)
+    return jwtMiddleware(c, async () => {
+      // A member's token (self-service) is for /api/me only: every other
+      // route refuses it here, before any group check, unless it opts in
+      if (!options.allowMember && isMemberToken(c)) {
+        throw new HTTPException(StatusCodes.FORBIDDEN, {
+          message: 'Members can only use their own data',
+        })
+      }
+      await next()
+    })
   }
+}
+
+/** Role claim of the token issued to club members who aren't portal users */
+export const MEMBER_ROLE = 'member'
+
+/** Does the verified token belong to a plain member (self-service)? */
+export function isMemberToken(c: Context): boolean {
+  return (c.get('jwtPayload') as { role?: string } | undefined)?.role === MEMBER_ROLE
+}
+
+/** Member self-service is opt-in: MEMBER_SELF_SERVICE=true and a member group */
+export function memberSelfServiceEnabled(): boolean {
+  return process.env['MEMBER_SELF_SERVICE'] === 'true' && !!ldapConfig.memberDn
+}
+
+/** Is this LDAP uid currently in the member group? False while self-service is off. */
+export async function isMember(uid: string): Promise<boolean> {
+  return memberSelfServiceEnabled() ? isGroupMember(ldapConfig.memberDn, uid) : false
 }
 
 /**
@@ -90,6 +119,41 @@ export function requireFieldLeader(): (c: Context, next: Next) => Promise<Respon
       } catch (err) {
         if (err instanceof HTTPException) throw err
         logger.error('Field leader check failed', { err: String(err) })
+        throw new HTTPException(StatusCodes.INTERNAL_SERVER_ERROR, {
+          message: 'Authorization check failed',
+        })
+      }
+    })
+  }
+}
+
+/**
+ * Require a current club member (LDAP member group) - or a portal user, who
+ * may look at their own record too. Re-checked on every request like
+ * requireFieldLeader, so removal from the group locks out at once. Answers
+ * 404 while self-service is switched off.
+ */
+export function requireMember(): (c: Context, next: Next) => Promise<Response | void> {
+  const authMiddleware = requireAuth({ allowMember: true })
+
+  return async (c: Context, next: Next) => {
+    if (!memberSelfServiceEnabled()) {
+      return c.json({ message: 'Member self-service is not enabled' }, StatusCodes.NOT_FOUND)
+    }
+
+    return authMiddleware(c, async () => {
+      try {
+        const uid = getOperatorUid(c)
+        if (!((await isMember(uid)) || (!isMemberToken(c) && (await isPortalUser(uid))))) {
+          throw new HTTPException(StatusCodes.FORBIDDEN, {
+            message: 'Only club members can perform this action',
+          })
+        }
+
+        await next()
+      } catch (err) {
+        if (err instanceof HTTPException) throw err
+        logger.error('Member check failed', { err: String(err) })
         throw new HTTPException(StatusCodes.INTERNAL_SERVER_ERROR, {
           message: 'Authorization check failed',
         })

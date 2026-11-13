@@ -18,7 +18,8 @@
       "oidc_state": "The login timed out. Please try again.",
       "oidc_failed": "The login failed. Please try again.",
       "not_allowed": "This account has no access to the portal.",
-      "server": "Server error during login."
+      "server": "Server error during login.",
+      "mfa_required": "Two-factor authentication is required for this login."
     }
   }
 }

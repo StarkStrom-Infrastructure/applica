@@ -70,3 +70,12 @@ Both have been checked since:
 
 - SEPA export against the database, 462 stored IBANs (#80)
 - CSV import through the dialog: parsed, imported, audit log written
+
+## No unique index on `members.ldap_uid`
+
+Production has a few uids linked to two active records, so a unique index
+would fail its migration. Linking a taken uid is refused in the code and
+`/api/me` answers 409 `member_ambiguous` instead of guessing.
+
+**Done when** `bun run db:duplicate-ldap-uids` reports 0: then add a unique
+index on `ldap_uid` (NULLs stay allowed).

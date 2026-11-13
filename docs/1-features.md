@@ -11,6 +11,10 @@ and the [membership application mails](6-membership-application.md#mails) -
 is in both languages at once: German first, the English version below it,
 and the subject in both.
 
+With `MEMBER_SELF_SERVICE` on, ordinary club members can log in through
+single sign-on too and read their own master data under "My data" - nothing
+else, and nothing editable yet. Details in [Configuration](4-configuration.md#member-self-service).
+
 ## Members
 
 The members page lists all members with search, filters (membership type,

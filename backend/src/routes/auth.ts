@@ -21,10 +21,12 @@ import {
   completeLogin,
   sealHandshake,
   openHandshake,
+  memberMfaRequired,
+  provesMfa,
   HANDSHAKE_COOKIE,
   HANDSHAKE_MAX_AGE_SECONDS,
 } from '../auth/oidc'
-import { isPortalUser } from '../middleware/auth'
+import { isPortalUser, isMember, memberSelfServiceEnabled, MEMBER_ROLE } from '../middleware/auth'
 
 export const app = new Hono().basePath('/auth')
 
@@ -47,7 +49,10 @@ app.use(
 
 /** What the login page needs to know before showing anything */
 app.get('/methods', (c) =>
-  c.json({ password: ldapLoginEnabled(), oidc: oidcEnabled() }, StatusCodes.OK)
+  c.json(
+    { password: ldapLoginEnabled(), oidc: oidcEnabled(), memberSelfService: memberSelfServiceEnabled() },
+    StatusCodes.OK
+  )
 )
 
 /**
@@ -109,11 +114,22 @@ app.get('/oidc/callback', async (c) => {
     return c.redirect(`${frontendUrl()}/login?error=oidc_failed`, StatusCodes.SEE_OTHER)
   }
 
-  // Authorisation is unchanged: only members of the LDAP field leader group
-  // may use the portal, checked again on every request
+  // Portal users (field leaders, board) as before, re-checked on every
+  // request. With self-service on, club members get a token that only
+  // /api/me accepts (role claim).
+  let role: string | undefined
   if (!(await isPortalUser(identity.username))) {
-    logAccessDenied(identity.username, '/auth/oidc/callback', 'User is not a field leader')
-    return c.redirect(`${frontendUrl()}/login?error=not_allowed`, StatusCodes.SEE_OTHER)
+    if (!memberSelfServiceEnabled() || !(await isMember(identity.username))) {
+      logAccessDenied(identity.username, '/auth/oidc/callback', 'User is not a field leader')
+      return c.redirect(`${frontendUrl()}/login?error=not_allowed`, StatusCodes.SEE_OTHER)
+    }
+
+    if (memberMfaRequired() && !provesMfa(identity)) {
+      logAccessDenied(identity.username, '/auth/oidc/callback', 'Member login without two-factor authentication')
+      return c.redirect(`${frontendUrl()}/login?error=mfa_required`, StatusCodes.SEE_OTHER)
+    }
+
+    role = MEMBER_ROLE
   }
 
   const secret = env<{ JWT_SECRET: string }>(c).JWT_SECRET
@@ -126,6 +142,7 @@ app.get('/oidc/callback', async (c) => {
     {
       sub: identity.username,
       name: identity.name,
+      ...(role ? { role } : {}),
       // Same lifetime as a password login
       exp: Math.floor(Date.now() / 1000) + 30 * 60,
     },
@@ -143,7 +160,7 @@ app.get('/oidc/callback', async (c) => {
   })
 
   logAuthenticationAttempt(identity.username, true, 'Successful OIDC login')
-  return c.redirect(`${frontendUrl()}/members`, StatusCodes.SEE_OTHER)
+  return c.redirect(`${frontendUrl()}${role === MEMBER_ROLE ? '/my-data' : '/members'}`, StatusCodes.SEE_OTHER)
 })
 
 // A rejected body gets the same answer as wrong credentials, not the schema's issues
@@ -244,7 +261,8 @@ app.post('/login', zValidator('json', Login, (result, c) => {
   }
 })
 
-app.use('*', requireAuth())
+// Also for member tokens: the frontend asks who it is dealing with
+app.use('*', requireAuth({ allowMember: true }))
 
 app.get('/verify', (c) => {
   const user = c.get('jwtPayload')

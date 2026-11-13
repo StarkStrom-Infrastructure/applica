@@ -26,7 +26,7 @@ const { data: methods } = await useAsyncData('auth-methods', () =>
 const ssoError = computed(() => {
   const error = route.query.error;
   if (!error) return '';
-  const known = ['oidc_unavailable', 'oidc_state', 'oidc_failed', 'not_allowed', 'server'];
+  const known = ['oidc_unavailable', 'oidc_state', 'oidc_failed', 'not_allowed', 'mfa_required', 'server'];
   return t(`login.ssoErrors.${known.includes(String(error)) ? error : 'oidc_failed'}`);
 });
 

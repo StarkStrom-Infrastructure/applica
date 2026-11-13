@@ -1,11 +1,11 @@
 import { Hono } from 'hono'
 import { db } from '../db'
-import { requireAuth } from '../middleware/auth'
+import { requireFieldLeader } from '../middleware/auth'
 import { logger } from '../common/logger'
 
 export const app = new Hono()
 
-app.use('/*', requireAuth())
+app.use('/*', requireFieldLeader())
 
 /**
  * GET /courses-and-fields - Get both courses and fields

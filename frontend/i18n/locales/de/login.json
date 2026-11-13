@@ -18,7 +18,8 @@
       "oidc_state": "Die Anmeldung ist abgelaufen. Bitte erneut versuchen.",
       "oidc_failed": "Die Anmeldung ist fehlgeschlagen. Bitte erneut versuchen.",
       "not_allowed": "Dieses Konto hat keinen Zugriff auf das Portal.",
-      "server": "Serverfehler bei der Anmeldung."
+      "server": "Serverfehler bei der Anmeldung.",
+      "mfa_required": "Für diese Anmeldung ist eine Zwei-Faktor-Authentifizierung erforderlich."
     }
   }
 }

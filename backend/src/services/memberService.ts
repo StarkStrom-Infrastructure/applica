@@ -1,6 +1,6 @@
 import { db } from '../db/index'
 import { members, memberFields } from '../db/schema'
-import { eq, or, ilike, isNull, and, sql, desc, inArray } from 'drizzle-orm'
+import { eq, or, ilike, isNull, and, sql, desc, inArray, ne } from 'drizzle-orm'
 import type {
   RawMember,
   InsertMemberType,
@@ -240,6 +240,7 @@ export async function getMemberByLdapUid(ldapUid: string): Promise<MemberWithMas
       .select()
       .from(members)
       .where(eq(members.ldapUid, ldapUid))
+      .orderBy(members.id)
       .limit(1)
 
     if (result.length === 0) {
@@ -251,6 +252,59 @@ export async function getMemberByLdapUid(ldapUid: string): Promise<MemberWithMas
   } catch (err) {
     logger.error('Failed to fetch member by LDAP UID', { err, ldapUid })
     throw new Error('Failed to fetch member', { cause: err })
+  }
+}
+
+/** What a member may see of their own record: no notes, flags or other internals */
+export type OwnMember = Pick<
+  MemberWithMaskedBank,
+  | 'membershipNumber' | 'firstName' | 'lastName'
+  | 'street' | 'houseNumber' | 'postalCode' | 'city'
+  | 'phoneLandline' | 'phoneMobile' | 'emailPrivate' | 'emailUniversity'
+  | 'emergencyContactName' | 'emergencyContactPhone'
+  | 'membershipType' | 'isHonoraryMember' | 'membershipStartDate' | 'membershipEndDate'
+  | 'accountHolder' | 'ibanMasked' | 'bic' | 'paymentMethod'
+>
+
+/** The member's own record, found only through the LDAP uid of the token */
+export async function getOwnMember(ldapUid: string): Promise<OwnMember | null | 'ambiguous'> {
+  // Two hits are enough to know: several records on one uid (the column has
+  // no unique index yet, docs/7-todo.md) must never hand out an arbitrary one
+  let rows
+  try {
+    rows = await db.select().from(members).where(eq(members.ldapUid, ldapUid)).orderBy(members.id).limit(2)
+  } catch (err) {
+    logger.error('Failed to fetch own member record', { err })
+    throw new Error('Failed to fetch member', { cause: err })
+  }
+  if (rows.length === 0) return null
+  if (rows.length > 1) {
+    logger.warn('LDAP uid is linked to more than one member record', { count: rows.length })
+    return 'ambiguous'
+  }
+  const m = toMaskedMember(rows[0])
+  return {
+    membershipNumber: m.membershipNumber,
+    firstName: m.firstName,
+    lastName: m.lastName,
+    street: m.street,
+    houseNumber: m.houseNumber,
+    postalCode: m.postalCode,
+    city: m.city,
+    phoneLandline: m.phoneLandline,
+    phoneMobile: m.phoneMobile,
+    emailPrivate: m.emailPrivate,
+    emailUniversity: m.emailUniversity,
+    emergencyContactName: m.emergencyContactName,
+    emergencyContactPhone: m.emergencyContactPhone,
+    membershipType: m.membershipType,
+    isHonoraryMember: m.isHonoraryMember,
+    membershipStartDate: m.membershipStartDate,
+    membershipEndDate: m.membershipEndDate,
+    accountHolder: m.accountHolder,
+    ibanMasked: m.ibanMasked,
+    bic: m.bic,
+    paymentMethod: m.paymentMethod,
   }
 }
 
@@ -309,9 +363,9 @@ export async function createMember(data: InsertMemberType, locale: 'en' | 'de' =
           if (!queued) {
             try {
               await sendEmail(emailAddress, ldapUid, locale)
-              logger.info('Welcome email sent', { memberId: newMember.id, email: emailAddress, ldapUid })
+              logger.info('Welcome email sent', { memberId: newMember.id })
             } catch (emailErr) {
-              logger.error('Failed to send welcome email', { err: emailErr, memberId: newMember.id, email: emailAddress })
+              logger.error('Failed to send welcome email', { errName: emailErr instanceof Error ? emailErr.name : 'unknown', memberId: newMember.id })
               // Don't fail member creation if email fails
             }
           }
@@ -880,8 +934,22 @@ async function linkMemberFields(memberId: number, fieldIds: number[]): Promise<v
 /**
  * Link LDAP user to existing member
  */
+/** The uid already belongs to another member record */
+export class LdapUidTakenError extends Error {
+  constructor() {
+    super('This LDAP user is already linked to another member')
+  }
+}
+
 export async function linkLdapUser(memberId: number, ldapUid: string): Promise<MemberWithMaskedBank> {
   try {
+    const taken = await db
+      .select({ id: members.id })
+      .from(members)
+      .where(and(eq(members.ldapUid, ldapUid), ne(members.id, memberId)))
+      .limit(1)
+    if (taken.length > 0) throw new LdapUidTakenError()
+
     const result = await db
       .update(members)
       .set({ ldapUid, updatedAt: new Date() })
@@ -896,7 +964,7 @@ export async function linkLdapUser(memberId: number, ldapUid: string): Promise<M
     return toMaskedMember(result[0])
   } catch (err) {
     logger.error('Failed to link LDAP user', { err, memberId, ldapUid })
-    if (err instanceof HTTPException) throw err
+    if (err instanceof HTTPException || err instanceof LdapUidTakenError) throw err
     throw new Error('Failed to link LDAP user', { cause: err })
   }
 }

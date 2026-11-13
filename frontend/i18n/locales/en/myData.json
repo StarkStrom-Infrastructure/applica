@@ -1,0 +1,43 @@
+{
+  "myData": {
+    "title": "My data",
+    "hint": "This is what the club has stored about your membership. Please ask the board for changes.",
+    "sections": {
+      "personal": "Personal",
+      "address": "Address",
+      "contact": "Contact",
+      "emergency": "Emergency contact",
+      "membership": "Membership",
+      "banking": "Bank details"
+    },
+    "fields": {
+      "membershipNumber": "Membership number",
+      "name": "Name",
+      "address": "Address",
+      "phoneLandline": "Landline",
+      "phoneMobile": "Mobile",
+      "emailPrivate": "Private e-mail",
+      "emailUniversity": "University e-mail",
+      "emergencyName": "Name",
+      "emergencyPhone": "Phone",
+      "membershipType": "Membership",
+      "start": "Start",
+      "end": "End",
+      "paymentMethod": "Payment method",
+      "accountHolder": "Account holder",
+      "iban": "IBAN",
+      "bic": "BIC"
+    },
+    "empty": "–",
+    "ongoing": "ongoing",
+    "notLinked": {
+      "title": "Account not linked",
+      "text": "No membership record is linked to your account yet. Please ask the board to link it."
+    },
+    "failed": "The data could not be loaded. Please try again later.",
+    "ambiguous": {
+      "title": "Account not unique",
+      "text": "Your account matches more than one membership record. Please contact the board."
+    }
+  }
+}

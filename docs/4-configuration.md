@@ -30,6 +30,7 @@ file has to pass them as well.
 | `LDAP_ADMIN_PASSWORD` | required | Password of `LDAP_ADMIN_DN` |
 | `LDAP_LEADER_DN` | required | Group (`posixGroup` with `memberUid`) whose members may log in |
 | `LDAP_BOARD_DN` | empty | Group (`posixGroup` with `memberUid`) that may use dunning. Its members may log in even outside `LDAP_LEADER_DN`. Empty turns the feature off |
+| `LDAP_MEMBER_GROUP_DN` | empty | Group (`posixGroup` with `memberUid`) of all club members, e.g. `cn=Mitglied,ou=group,...`. Only used with `MEMBER_SELF_SERVICE` |
 | `LDAP_PEOPLE_OU` | `ou=people` | Where new user accounts are created, relative to the base DN |
 | `LDAP_DEFAULT_GROUPS` | empty | Semicolon-separated group DNs new users are added to |
 | `LDAP_START_TLS` | `false` | Upgrade an `ldap://` connection with STARTTLS. In production either this or an `ldaps://` URL is required, otherwise the backend logs an error at startup. |
@@ -142,6 +143,28 @@ a form nobody can submit.
 | `OIDC_USERNAME_CLAIM` | `preferred_username` | The claim that holds the LDAP username. It has to match the uid, because the field leader group is still checked in LDAP. |
 | `OIDC_ALLOW_INSECURE` | `false` | Allows `http` to the provider. Only for the test stack. |
 | `COOKIE_DOMAIN` | unset | Domain for the login cookie the backend sets after an SSO login. Needed when the portal and the API run on different subdomains, e.g. `.example.org`. |
+
+### Member self-service
+
+Lets club members log in and read their own master data (read-only; "My data"
+in the portal). Off by default; with it off nothing changes.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `MEMBER_SELF_SERVICE` | `false` | Needs `LDAP_MEMBER_GROUP_DN` and OIDC (`AUTH_MODE=oidc` or `both`). Members log in **only** through single sign-on; the password login stays for field leaders and the board |
+| `MEMBER_REQUIRE_MFA` | `false` | Refuse a member's login unless the id_token's `amr` claim contains `mfa` |
+
+A member's token carries `role: member` and is accepted by `/api/me` only; it
+is refused by every portal route. Membership of the group is checked on every
+request. The record is found through `members.ldapUid` (the token's uid),
+never through an e-mail address, so a member without a linked record sees
+"ask the board to link your account".
+
+`MEMBER_REQUIRE_MFA` relies on Authentik adding `mfa` to `amr` once the login
+went through an authenticator validation stage (code or WebAuthn). Put such a
+stage into the flow of the application. A browser remembered by the stage's
+"last validation" setting skips the check and then carries no `mfa`, so
+members would be refused: switch that setting off for this flow.
 
 Misconfigured OIDC stops the backend at startup instead of at the first
 login attempt.

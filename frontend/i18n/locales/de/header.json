@@ -4,7 +4,8 @@
       "members": "Mitglieder",
       "ldap": "LDAP",
       "applications": "Anträge",
-      "dunning": "Mahnungen"
+      "dunning": "Mahnungen",
+      "myData": "Meine Daten"
     },
     "colorMode": {
       "toLight": "Zu hellem Modus wechseln",

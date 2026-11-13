@@ -131,7 +131,24 @@ export async function buildAuthorizationUrl(): Promise<{ url: string; handshake:
   return { url: url.href, handshake: { state, codeVerifier, createdAt: Date.now() } }
 }
 
-export type OidcIdentity = { username: string; name: string }
+export type OidcIdentity = { username: string; name: string; amr: string[] }
+
+/**
+ * Authentik puts "mfa" into the id_token's `amr` claim once the user passed
+ * an authenticator validation stage (code or WebAuthn as second factor;
+ * authentik/providers/oauth2/id_token.py, constants in
+ * authentik/common/oauth/constants.py). Nothing else counts as proof.
+ */
+export const AMR_MFA = 'mfa'
+
+export function provesMfa(identity: Pick<OidcIdentity, 'amr'>): boolean {
+  return identity.amr.includes(AMR_MFA)
+}
+
+/** MEMBER_REQUIRE_MFA: members must have used a second factor at the provider */
+export function memberMfaRequired(): boolean {
+  return process.env['MEMBER_REQUIRE_MFA'] === 'true'
+}
 
 /**
  * Exchanges the code for tokens, validates the id_token and returns the
@@ -158,6 +175,8 @@ export async function completeLogin(currentUrl: URL, handshake: LoginHandshake):
 
   const name = typeof claims['name'] === 'string' && claims['name'] ? claims['name'] : username
 
+  const amr = Array.isArray(claims['amr']) ? claims['amr'].filter((v): v is string => typeof v === 'string') : []
+
   logger.info('OIDC login completed', { username })
-  return { username, name }
+  return { username, name, amr }
 }

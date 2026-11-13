@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
 import { prettyJSON } from 'hono/pretty-json';
-import { fields, courses, auth, ldapUser, members, metadata, membershipApplications, dunning } from './routes';
+import { fields, courses, auth, ldapUser, members, metadata, membershipApplications, dunning, me } from './routes';
 import { limitBodySize } from './middleware/limitBodySize'
 import { requestIdMiddleware } from './middleware/requestId'
 import { requestLog } from './middleware/requestLog'
@@ -172,6 +172,8 @@ app.use(
 app.route('/', membershipApplications.app);
 // Same reason: the board check must not sit behind the field-leader catch-all
 app.route('/', dunning.app);
+// Member self-service: same reason, the field-leader catch-all must not see it
+app.route('/', me.app);
 
 app.route('/', fields.app);
 app.route('/', courses.app);

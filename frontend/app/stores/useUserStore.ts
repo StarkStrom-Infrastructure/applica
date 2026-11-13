@@ -5,6 +5,9 @@ export const useUserStore = defineStore('user', () => {
   const $user = ref<User | null>(null)
   const $isLoggedIn = computed(() => !!$user.value)
 
+  /** A club member without portal access (self-service) */
+  const $isMember = computed(() => $user.value?.role === 'member')
+
   const jwtToken = useCookie<string | null>('jwtToken', {
     sameSite: 'lax',
     secure: !import.meta.dev,
@@ -38,6 +41,7 @@ export const useUserStore = defineStore('user', () => {
     user: $user,
     token: jwtToken,
     isLoggedIn: $isLoggedIn,
+    isMember: $isMember,
     login,
     logout,
     verify,

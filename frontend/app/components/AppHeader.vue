@@ -23,19 +23,33 @@ const isDark = computed(() => colorMode.value === 'dark')
 const applicationsStore = useMembershipApplicationsStore()
 const dunningStore = useDunningStore()
 
-const navItems = computed(() => [
-  { path: '/members', label: t('header.nav.members') },
-  { path: '/membership-applications', label: t('header.nav.applications'), badge: applicationsStore.pendingCount },
-  { path: '/ldap-users', label: t('header.nav.ldap') },
-  ...(dunningStore.allowed ? [{ path: '/dunning', label: t('header.nav.dunning') }] : []),
-])
+const myDataStore = useMyDataStore()
+
+// Members see no portal navigation, only their own data
+const navItems = computed(() =>
+  userStore.isMember
+    ? []
+    : [
+        { path: '/members', label: t('header.nav.members') },
+        { path: '/membership-applications', label: t('header.nav.applications'), badge: applicationsStore.pendingCount },
+        { path: '/ldap-users', label: t('header.nav.ldap') },
+        ...(dunningStore.allowed ? [{ path: '/dunning', label: t('header.nav.dunning') }] : []),
+        // Portal users who are members too: only with a linked record
+        ...(myDataStore.data ? [{ path: MY_DATA_PATH, label: t('header.nav.myData') }] : []),
+      ]
+)
 
 // The badge shows how many applications are waiting; refreshed when the
 // header mounts, i.e. on every full page load
 onMounted(() => {
-  if (userStore.isLoggedIn) {
+  if (userStore.isLoggedIn && !userStore.isMember) {
     applicationsStore.fetchPendingCount()
     dunningStore.fetchAccess()
+    // Only when the backend has self-service switched on
+    useNuxtApp()
+      .$api<{ memberSelfService?: boolean }>('/auth/methods')
+      .then((methods) => (methods.memberSelfService ? myDataStore.fetch() : undefined))
+      .catch(() => undefined)
   }
 })
 

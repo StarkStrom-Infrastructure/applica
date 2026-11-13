@@ -168,7 +168,13 @@ app.get('/members/propose-ldap-links', async (c) => {
       return c.json({ proposals: [] }, StatusCodes.OK)
     }
     
-    const proposals = await proposeLdapLinks(client, membersWithoutLdap)
+    // Never propose a uid that already belongs to a member record
+    const takenUids = new Set(unlinkedMembers.map((m) => m.ldapUid).filter((u): u is string => !!u))
+    const proposals = (await proposeLdapLinks(client, membersWithoutLdap)).map((p) =>
+      p.proposedUser && takenUids.has(p.proposedUser.uid)
+        ? { ...p, proposedUser: null, isUnmatched: true, reason: 'LDAP user is already linked to another member' }
+        : p
+    )
     return c.json({ proposals }, StatusCodes.OK)
   } catch (err) {
     logger.error('Failed to propose LDAP links', { err: String(err) })
@@ -461,7 +467,21 @@ app.post(
   async (c) => {
     const { id } = c.req.valid('param')
     const { ldapUid } = c.req.valid('json')
-    const member = await memberService.linkLdapUser(id, ldapUid)
+    let member
+    try {
+      member = await memberService.linkLdapUser(id, ldapUid)
+    } catch (err) {
+      if (err instanceof memberService.LdapUidTakenError) {
+        return c.json(
+          {
+            message: err.message,
+            errors: [{ path: 'ldapUid', message: err.message, code: 'ldap_uid_taken' }],
+          },
+          StatusCodes.CONFLICT
+        )
+      }
+      throw err
+    }
     
     // Log LDAP link for audit trail
     const { logMemberLdapLinked } = useAuditLog()

@@ -2,6 +2,8 @@ export type User = {
   sub: string
   name: string
   exp: number
+  /** 'member': self-service token, only good for /me. Absent for portal users. */
+  role?: 'member'
 }
 
 export type LoginResponse = {
@@ -10,3 +12,28 @@ export type LoginResponse = {
 }
 
 export type VerifyResponse = Pick<LoginResponse, 'user'>
+
+/** The member's own record (GET /me): what a member may see of themselves */
+export type OwnMember = {
+  membershipNumber: string | null
+  firstName: string
+  lastName: string
+  street: string | null
+  houseNumber: string | null
+  postalCode: string | null
+  city: string | null
+  phoneLandline: string | null
+  phoneMobile: string | null
+  emailPrivate: string | null
+  emailUniversity: string | null
+  emergencyContactName: string | null
+  emergencyContactPhone: string | null
+  membershipType: 'regular' | 'supporting' | 'honorary'
+  isHonoraryMember: boolean | null
+  membershipStartDate: string
+  membershipEndDate: string | null
+  accountHolder: string | null
+  ibanMasked: string | null
+  bic: string | null
+  paymentMethod: 'direct_debit' | 'transfer'
+}

@@ -4,7 +4,8 @@
       "members": "Members",
       "ldap": "LDAP",
       "applications": "Applications",
-      "dunning": "Reminders"
+      "dunning": "Reminders",
+      "myData": "My data"
     },
     "colorMode": {
       "toLight": "Switch to light mode",

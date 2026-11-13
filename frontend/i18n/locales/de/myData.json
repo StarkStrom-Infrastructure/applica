@@ -1,0 +1,43 @@
+{
+  "myData": {
+    "title": "Meine Daten",
+    "hint": "Das sind die Daten, die der Verein zu deiner Mitgliedschaft gespeichert hat. Änderungen bitte an den Vorstand.",
+    "sections": {
+      "personal": "Persönliches",
+      "address": "Adresse",
+      "contact": "Kontakt",
+      "emergency": "Notfallkontakt",
+      "membership": "Mitgliedschaft",
+      "banking": "Bankverbindung"
+    },
+    "fields": {
+      "membershipNumber": "Mitgliedsnummer",
+      "name": "Name",
+      "address": "Anschrift",
+      "phoneLandline": "Festnetz",
+      "phoneMobile": "Mobil",
+      "emailPrivate": "Private E-Mail",
+      "emailUniversity": "Hochschul-E-Mail",
+      "emergencyName": "Name",
+      "emergencyPhone": "Telefon",
+      "membershipType": "Mitgliedschaft",
+      "start": "Beginn",
+      "end": "Ende",
+      "paymentMethod": "Zahlungsweise",
+      "accountHolder": "Kontoinhaber",
+      "iban": "IBAN",
+      "bic": "BIC"
+    },
+    "empty": "–",
+    "ongoing": "läuft",
+    "notLinked": {
+      "title": "Konto nicht verknüpft",
+      "text": "Mit deinem Konto ist noch kein Mitgliedsdatensatz verknüpft. Bitte den Vorstand, das Konto zu verknüpfen."
+    },
+    "failed": "Die Daten konnten nicht geladen werden. Bitte später erneut versuchen.",
+    "ambiguous": {
+      "title": "Konto nicht eindeutig",
+      "text": "Dein Konto passt zu mehreren Mitgliedsdatensätzen. Bitte an den Vorstand wenden."
+    }
+  }
+}
