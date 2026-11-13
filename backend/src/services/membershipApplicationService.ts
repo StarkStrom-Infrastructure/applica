@@ -254,7 +254,7 @@ export async function countOpenApplicationsForEmail(email: string): Promise<numb
     .from(membershipApplications)
     .where(
       and(
-        eq(membershipApplications.emailPrivate, email),
+        sql`lower(${membershipApplications.emailPrivate}) = ${email.trim().toLowerCase()}`,
         sql`${membershipApplications.status} in ('unconfirmed', 'pending')`
       )
     )
@@ -389,7 +389,22 @@ export async function acceptApplication(
     })
   }
 
-  const member = await createMember(
+  // Claim first: only one of two concurrent accepts gets the row
+  const claimed = await db
+    .update(membershipApplications)
+    .set({ status: 'accepted', reviewedBy, reviewedAt: new Date(), updatedAt: new Date() })
+    .where(and(eq(membershipApplications.id, id), eq(membershipApplications.status, 'pending')))
+    .returning({ id: membershipApplications.id })
+
+  if (claimed.length === 0) {
+    throw new HTTPException(StatusCodes.CONFLICT, {
+      message: 'Application is no longer pending, only a pending one can be accepted',
+    })
+  }
+
+  let member: MemberWithMaskedBank
+  try {
+    member = await createMember(
     {
       firstName: application.firstName,
       lastName: application.lastName,
@@ -422,17 +437,20 @@ export async function acceptApplication(
       fields: application.fieldIds,
     },
     locale
-  )
+    )
+  } catch (err) {
+    // Hand the application back so it can be accepted again
+    await db
+      .update(membershipApplications)
+      .set({ status: 'pending', reviewedBy: null, reviewedAt: null, updatedAt: new Date() })
+      .where(and(eq(membershipApplications.id, id), eq(membershipApplications.status, 'accepted')))
+      .catch((revertErr: unknown) => logger.error('Failed to revert application status', { id, err: revertErr }))
+    throw err
+  }
 
   await db
     .update(membershipApplications)
-    .set({
-      status: 'accepted',
-      memberId: member.id,
-      reviewedBy,
-      reviewedAt: new Date(),
-      updatedAt: new Date(),
-    })
+    .set({ memberId: member.id, updatedAt: new Date() })
     .where(eq(membershipApplications.id, id))
 
   logger.info('Membership application accepted', { id, memberId: member.id, reviewedBy })

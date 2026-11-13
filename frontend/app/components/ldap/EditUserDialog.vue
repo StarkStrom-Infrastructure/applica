@@ -65,19 +65,6 @@
           class="w-full"
         />
       </div>
-
-      <div>
-        <label class="block text-sm font-semibold mb-2">{{ t('ldapUsers.editDialog.fields.password') }}</label>
-        <el-input
-          v-model="form.userPassword"
-          type="password"
-          :placeholder="t('ldapUsers.editDialog.fields.passwordPlaceholder')"
-          class="w-full"
-          :class="{ 'is-error': errors.userPassword }"
-        />
-        <small v-if="errors.userPassword" class="text-[--el-color-danger]">{{ errors.userPassword }}</small>
-        <small class="text-text-secondary">{{ t('ldapUsers.editDialog.fields.passwordHint') }}</small>
-      </div>
     </div>
 
     <template #footer>
@@ -121,7 +108,6 @@ const form = reactive<Partial<LdapUserUpdate>>({
   sn: '',
   mail: '',
   mobile: null,
-  userPassword: '',
   mailEnabled: false,
 })
 
@@ -146,7 +132,6 @@ watch(
       form.sn = newUser.sn
       form.mail = newUser.mail
       form.mobile = newUser.mobile || null
-      form.userPassword = ''
       form.mailEnabled = !!newUser.mailEnabled
       linkedMemberPrivateEmail.value = null
       linkedMemberUniversityEmail.value = null
@@ -212,7 +197,6 @@ const validateForm = (): boolean => {
   errors.givenName = ''
   errors.sn = ''
   errors.mail = ''
-  errors.userPassword = ''
 
   if (!form.givenName?.trim()) {
     errors.givenName = t('ldapUsers.editDialog.errors.firstNameRequired')
@@ -226,10 +210,6 @@ const validateForm = (): boolean => {
     errors.mail = t('ldapUsers.editDialog.errors.emailRequired')
   } else if (!isValidEmail(form.mail)) {
     errors.mail = t('ldapUsers.editDialog.errors.emailInvalid')
-  }
-
-  if (form.userPassword && form.userPassword.length < 8) {
-    errors.userPassword = t('ldapUsers.editDialog.errors.passwordTooShort')
   }
 
   return Object.values(errors).every((e) => !e)
@@ -249,11 +229,6 @@ const handleSubmit = async (): Promise<void> => {
       mail: form.mail!,
       mobile: form.mobile === '' ? null : form.mobile,
       mailEnabled: form.mailEnabled,
-    }
-
-    // Only include password if it's set
-    if (form.userPassword) {
-      update.userPassword = form.userPassword
     }
 
     emit('save', update)

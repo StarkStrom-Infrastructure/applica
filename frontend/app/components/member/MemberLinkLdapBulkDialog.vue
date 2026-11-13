@@ -454,12 +454,14 @@ const handleLink = async (): Promise<void> => {
   }
 }
 
+// The page mounts the dialog already visible (v-if), so the watcher has to run immediately.
 watch(
   () => visible.value,
   (isVisible) => {
     if (isVisible) {
       loadProposals()
     }
-  }
+  },
+  { immediate: true }
 )
 </script>

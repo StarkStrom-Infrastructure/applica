@@ -90,7 +90,7 @@
     <LazyMemberSepaExportDialog
       v-if="sepaExportDialogVisible"
       v-model:visible="sepaExportDialogVisible"
-      :members="store.members"
+      :members="sepaMembers"
     />
 
     <LazyDunningNoticeDialog
@@ -153,7 +153,7 @@
           </el-button>
         </div>
         <div class="hidden md:flex gap-2">
-          <el-button type="warning" :icon="IconDownload" @click="sepaExportDialogVisible = true">
+          <el-button type="warning" :icon="IconDownload" @click="openSepaExport">
             {{ t('members.page.actions.sepaExport') }}
           </el-button>
           <el-dropdown trigger="click" @command="(cmd: 'plain' | 'bank') => exportMembersCsv(cmd === 'bank')">
@@ -257,7 +257,7 @@
         </el-table-column>
         <el-table-column prop="membershipEndDate" :label="t('members.page.table.columns.status')" sortable="custom" min-width="130">
           <template #default="{ row }">
-            <el-tag v-if="!row.membershipEndDate" type="success">{{ t('members.page.table.status.active') }}</el-tag>
+            <el-tag v-if="!hasEnded(row.membershipEndDate)" type="success">{{ t('members.page.table.status.active') }}</el-tag>
             <el-tag v-else type="danger">{{ t('members.page.table.status.ended', { date: formatDate(row.membershipEndDate) }) }}</el-tag>
           </template>
         </el-table-column>
@@ -288,7 +288,7 @@
                   <el-dropdown-item command="edit" :icon="IconPenToSquare">
                     {{ t('members.page.tooltips.edit') }}
                   </el-dropdown-item>
-                  <el-dropdown-item v-if="!row.membershipEndDate" command="terminate" :icon="IconBan" divided>
+                  <el-dropdown-item v-if="!hasEnded(row.membershipEndDate)" command="terminate" :icon="IconBan" divided>
                     {{ t('members.page.tooltips.terminate') }}
                   </el-dropdown-item>
                   <el-dropdown-item v-else command="downloadTermination" :icon="IconFilePdf" divided>
@@ -331,6 +331,7 @@ import { useMembersStore } from '~/stores/useMembersStore'
 import type { TableInstance } from 'element-plus'
 import type { Member, MemberCreate, MemberFilter, MemberUpdate } from '~/types/member'
 import type { BulkAction } from '~/components/member/MemberBulkActionDialog.vue'
+import { hasEnded } from '~/utils/membershipDates'
 import { mapServerValidationErrors, type MemberFieldIssue, type MemberFormMode } from '~/utils/memberValidation'
 
 definePageMeta({
@@ -361,6 +362,17 @@ const importDialogVisible = ref(false)
 const linkLdapDialogVisible = ref(false)
 const bulkLinkLdapDialogVisible = ref(false)
 const sepaExportDialogVisible = ref(false)
+// Own, unfiltered set: the table filters must not decide who is debited
+const sepaMembers = ref<Member[]>([])
+const openSepaExport = async (): Promise<void> => {
+  try {
+    sepaMembers.value = await $api<Member[]>('/members', { query: { limit: String(FETCH_ALL_MEMBERS_LIMIT) } })
+    sepaExportDialogVisible.value = true
+  } catch (err) {
+    logger.error('Failed to load members for the SEPA export', err)
+    notify.error(t('members.page.notify.exportFailed'))
+  }
+}
 const selectedMember = ref<Member | null>(null)
 // The member form stays open while saving; what the backend refuses goes
 // back onto its fields
@@ -700,12 +712,21 @@ const createMember = async (data: MemberCreate | MemberUpdate): Promise<void> =>
       },
     })
     createDialogVisible.value = false
-    await refreshMembers()
-    await store.fetchStats()
+    await reloadAfterSave()
   } catch (err: any) {
     handleMemberSaveError(err, 'create')
   } finally {
     savingMember.value = false
+  }
+}
+
+// The member is saved at this point: a failing reload must not look like a failed save
+const reloadAfterSave = async (): Promise<void> => {
+  try {
+    await refreshMembers()
+    await store.fetchStats()
+  } catch (err) {
+    logger.error('Failed to reload members after save', err)
   }
 }
 
@@ -714,11 +735,11 @@ const saveMember = async (data: MemberCreate | MemberUpdate): Promise<void> => {
   savingMember.value = true
   memberFormServerIssues.value = null
   try {
-    await store.updateMember(selectedMember.value.id, data as MemberUpdate)
+    const updated = await store.updateMember(selectedMember.value.id, data as MemberUpdate)
     notify.success(t('members.page.notify.memberUpdated'))
+    if (updated.ldapMailSynced === false) notify.warn(t('members.page.notify.ldapMailBoardOnly'))
     editDialogVisible.value = false
-    await refreshMembers()
-    await store.fetchStats()
+    await reloadAfterSave()
   } catch (err: any) {
     handleMemberSaveError(err, 'edit')
   } finally {
@@ -896,7 +917,7 @@ const handleLdapUserLinked = async (ldapUid: string): Promise<void> => {
 }
 
 const handleBulkLdapLinked = async (): Promise<void> => {
-  notify.success(t('members.page.notify.bulkLinkedSuccess'))
+  // The dialog itself shows the success toast
   bulkLinkLdapDialogVisible.value = false
   await refreshMembers()
 }

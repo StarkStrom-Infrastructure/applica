@@ -120,7 +120,10 @@ export const members = pgTable('members', {
   notes: varchar('notes', { length: 2000 }),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
-})
+}, (t) => ({
+  // One member per LDAP user: a second link would hand out access to the same account
+  ldapUidUnique: uniqueIndex('members_ldap_uid_unique').on(t.ldapUid).where(sql`${t.ldapUid} IS NOT NULL`),
+}))
 
 // Dunning (Mahnung): one row per claim. The first and the second notice live on
 // the same row, so the table shows what was claimed, when and by whom.
@@ -313,4 +316,14 @@ export const authentikRecoveryJobs = pgTable('authentik_recovery_jobs', {
   // One open job per member: queueing twice is harmless
   onePending: uniqueIndex('authentik_recovery_jobs_one_pending').on(t.memberId).where(sql`${t.status} = 'pending'`),
   due: index('authentik_recovery_jobs_due').on(t.status, t.nextAttemptAt),
+}))
+
+// Solved Altcha challenges that were already accepted (common/captchaReplay.ts).
+// Holds a hash only; rows are removed by the retention job once the challenge
+// has expired anyway.
+export const captchaUsedChallenges = pgTable('captcha_used_challenges', {
+  hash: varchar('hash', { length: 64 }).primaryKey(),
+  expiresAt: timestamp('expires_at').notNull(),
+}, (t) => ({
+  byExpiry: index('captcha_used_challenges_expires_at').on(t.expiresAt),
 }))

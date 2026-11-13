@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { deflateSync, inflateSync } from 'node:zlib'
-import { blackenPngInk } from '../pngInk'
+import { blackenPngInk, isAcceptablePng } from '../pngInk'
 
 /**
  * Builds a small RGBA PNG by hand: one row of `colour`, one transparent row,
@@ -98,5 +98,29 @@ describe('blackenPngInk', () => {
     const broken = makePng([255, 255, 255, 255]).subarray(0, 30)
     expect(() => blackenPngInk(broken)).not.toThrow()
     expect(blackenPngInk(broken)).toEqual(broken)
+  })
+})
+
+describe('size caps', () => {
+  /** A PNG whose header claims `width` x `height`; the pixel data is tiny */
+  function bombPng(width: number, height: number): Buffer {
+    const png = makePng([0, 0, 0, 255], 4, 2)
+    // IHDR data starts after magic (8) + length (4) + type (4)
+    png.writeUInt32BE(width, 16)
+    png.writeUInt32BE(height, 20)
+    return png
+  }
+
+  test('a header claiming a huge image is returned unchanged, nothing allocated', () => {
+    const bomb = bombPng(60_000, 60_000)
+    expect(blackenPngInk(bomb).equals(bomb)).toBe(true)
+  })
+
+  test('isAcceptablePng takes a normal signature and refuses oversized or malformed ones', () => {
+    expect(isAcceptablePng(makePng([0, 0, 0, 255], 600, 200))).toBe(true)
+    expect(isAcceptablePng(bombPng(60_000, 60_000))).toBe(false)
+    expect(isAcceptablePng(bombPng(0, 10))).toBe(false)
+    expect(isAcceptablePng(Buffer.from('not a png at all, just text'))).toBe(false)
+    expect(isAcceptablePng(Buffer.alloc(0))).toBe(false)
   })
 })

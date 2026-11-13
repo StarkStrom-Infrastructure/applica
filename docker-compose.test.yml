@@ -33,7 +33,7 @@ services:
       - DUNNING_BANK_DETAILS=IBAN DE00 0000 0000 0000 0000 00
       - DUNNING_FOOTER=Test e. V.
       - FRONTEND_ORIGIN=http://localhost:3000
-      - JWT_SECRET=${JWT_SECRET:-dev-secret-change-in-production}
+      - JWT_SECRET=${JWT_SECRET:-dev-secret-change-in-production-0123456789}
       - DATA_ENCRYPTION_KEY=${DATA_ENCRYPTION_KEY}
       - PUBLIC_API_BASE_URL=http://localhost:8080/api
       # Captcha on the public application form: none | altcha | turnstile

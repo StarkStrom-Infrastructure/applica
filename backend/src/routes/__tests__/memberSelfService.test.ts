@@ -1,6 +1,7 @@
 import { describe, expect, test, mock, beforeEach, afterAll } from 'bun:test'
 import { Hono } from 'hono'
 import { sign } from 'hono/jwt'
+import { signToken } from '../../common/jwt'
 
 /**
  * Member self-service: a club member's token (role "member") reaches
@@ -52,6 +53,11 @@ mock.module('../../ldap', () => ({
   },
   getLdapClient: async (): Promise<unknown> => ({
     search: async (dn: string, opts: { filter: string }): Promise<unknown> => {
+      // A person lookup (ldapGuard): every uid exists below the people OU
+      const person = /^\(uid=(.*)\)$/.exec(opts.filter)?.[1]
+      if (person) {
+        return { searchEntries: [{ dn: `uid=${person},ou=people,dc=example,dc=org`, uid: person, mail: `${person}@example.org` }] }
+      }
       const uid = /\(memberuid=(.*)\)/i.exec(opts.filter)?.[1] ?? ''
       return { searchEntries: groupOf(dn).includes(uid) ? [{ dn }] : [] }
     },
@@ -62,6 +68,12 @@ mock.module('../../ldap', () => ({
   },
   safeUnbind: async (): Promise<void> => undefined,
 }))
+
+// The real matcher, put back after this file: bun's module mocks outlive the file and would replace it in ldapMatcher.test.ts
+const realMatcher = { ...(await import('../../services/ldapMatcher')) }
+afterAll(() => {
+  mock.module('../../services/ldapMatcher', () => realMatcher)
+})
 
 // Proposes the uid of the first member for everybody
 mock.module('../../services/ldapMatcher', () => ({
@@ -143,8 +155,8 @@ async function call(method: string, path: string, token?: string): Promise<Respo
 }
 
 const exp = (): number => Math.floor(Date.now() / 1000) + 600
-const memberToken = (uid: string): Promise<string> => sign({ sub: uid, name: 'M', role: 'member', exp: exp() }, SECRET)
-const portalToken = (uid: string): Promise<string> => sign({ sub: uid, name: 'P', exp: exp() }, SECRET)
+const memberToken = (uid: string): Promise<string> => signToken({ sub: uid, name: 'M', role: 'member', exp: exp() }, SECRET)
+const portalToken = (uid: string): Promise<string> => signToken({ sub: uid, name: 'P', exp: exp() }, SECRET)
 
 /** Routes that are meant to answer without a portal login, or to members */
 const OPEN = new Set([
@@ -356,5 +368,12 @@ describe('one uid, one record', () => {
     expect(proposals.length).toBe(1)
     expect(proposals[0].proposedUser).toBeNull()
     expect(proposals[0].isUnmatched).toBe(true)
+  })
+})
+
+describe('token claims', () => {
+  test('a token signed with the right secret but without issuer and audience is refused', async () => {
+    const bare = await sign({ sub: 'lead', name: 'P', exp: exp() }, SECRET)
+    expect((await call('GET', '/api/me', bare)).status).toBe(401)
   })
 })

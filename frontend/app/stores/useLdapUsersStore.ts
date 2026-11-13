@@ -9,7 +9,6 @@ export type LdapUserUpdate = {
   givenName: string
   sn: string
   mobile?: string | null
-  userPassword?: string
   mailEnabled?: boolean
 }
 

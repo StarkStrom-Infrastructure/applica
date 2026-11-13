@@ -7,7 +7,7 @@ import { StatusCodes } from 'http-status-codes'
 import { logger } from '../common/logger'
 import { escapeLdapFilter } from '../common/util'
 import { useAuditLog } from '../services/auditLog'
-import { sign } from 'hono/jwt'
+import { signToken } from '../common/jwt'
 import { env } from 'hono/adapter'
 import { rateLimit } from '../middleware/rateLimit'
 import { requireAuth } from '../middleware/auth'
@@ -138,7 +138,7 @@ app.get('/oidc/callback', async (c) => {
     return c.redirect(`${frontendUrl()}/login?error=server`, StatusCodes.SEE_OTHER)
   }
 
-  const token = await sign(
+  const token = await signToken(
     {
       sub: identity.username,
       name: identity.name,
@@ -235,7 +235,7 @@ app.post('/login', zValidator('json', Login, (result, c) => {
 
     return c.json({
       user: payload,
-      token: await sign(payload, env<{ JWT_SECRET: string }>(c).JWT_SECRET),
+      token: await signToken(payload, env<{ JWT_SECRET: string }>(c).JWT_SECRET),
     })
   } catch (err) {
     if (err instanceof HTTPException) {

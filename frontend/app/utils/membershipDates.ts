@@ -13,3 +13,8 @@ export function toIsoDate(date: Date): string {
   const day = String(date.getDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
 }
+
+// Active until the end date has passed, like the backend (end IS NULL OR end > today)
+export function hasEnded(endDate: string | null | undefined, now = new Date()): boolean {
+  return !!endDate && endDate.slice(0, 10) <= toIsoDate(now)
+}

@@ -7,6 +7,8 @@
  * dialog so it can be tested without a browser.
  */
 
+import { toIsoDate } from './membershipDates'
+
 /** Only the fields the split actually looks at */
 export type SepaCandidate = {
   membershipNumber?: string | null
@@ -52,7 +54,11 @@ export function splitForSepa<T extends SepaCandidate>(
     isValidIban: (iban: string) => boolean
   }
 ): SepaSplit<T> {
-  const { folgelastschriftCutoff, terminatedUntil, isValidIban } = options
+  const { isValidIban } = options
+  // The datepicker gives local midnight, the API plain YYYY-MM-DD: compare
+  // calendar days as strings, a Date comparison is off by one around midnight
+  const cutoffDay = toIsoDate(options.folgelastschriftCutoff)
+  const terminatedUntilDay = options.terminatedUntil ? toIsoDate(options.terminatedUntil) : null
 
   // Paying by transfer: not debited, whatever bank details might be there
   const byTransfer = members.filter((m) => m.paymentMethod === 'transfer').map(describeMember)
@@ -76,15 +82,15 @@ export function splitForSepa<T extends SepaCandidate>(
     if (!m.membershipEndDate) {
       return true
     }
-    return terminatedUntil ? new Date(m.membershipEndDate) > terminatedUntil : false
+    return terminatedUntilDay ? m.membershipEndDate.slice(0, 10) > terminatedUntilDay : false
   })
 
   const erstlastschrift: T[] = []
   const folgelastschrift: T[] = []
 
   for (const member of current) {
-    const start = member.membershipStartDate ? new Date(member.membershipStartDate) : null
-    if (start && start <= folgelastschriftCutoff) {
+    const start = member.membershipStartDate ? member.membershipStartDate.slice(0, 10) : null
+    if (start && start <= cutoffDay) {
       folgelastschrift.push(member)
     } else {
       erstlastschrift.push(member)

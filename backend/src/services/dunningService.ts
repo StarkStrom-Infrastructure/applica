@@ -24,6 +24,13 @@ class Skip extends Error {
   }
 }
 
+/** Semester fee in cents; 0 is a valid value, only unset or invalid falls back */
+export function semesterFeeFromEnv(raw: string | undefined = process.env['DUNNING_SEMESTER_FEE_CENTS']): number {
+  if (raw === undefined || raw.trim() === '') return 1500
+  const n = Number(raw)
+  return Number.isInteger(n) && n >= 0 ? n : 1500
+}
+
 function dunningConfig(): { semesterFeeCents: number; bankDetails: string; footer: string } {
   const bankDetails = process.env['DUNNING_BANK_DETAILS']?.replace(/\\n/g, '\n').trim()
   if (!bankDetails) {
@@ -32,7 +39,7 @@ function dunningConfig(): { semesterFeeCents: number; bankDetails: string; foote
     })
   }
   return {
-    semesterFeeCents: Number(process.env['DUNNING_SEMESTER_FEE_CENTS']) || 1500,
+    semesterFeeCents: semesterFeeFromEnv(),
     bankDetails,
     footer: (process.env['DUNNING_FOOTER'] || '').replace(/\\n/g, '\n').trim(),
   }

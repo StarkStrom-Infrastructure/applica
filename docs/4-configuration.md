@@ -92,7 +92,7 @@ effect.
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `TRUST_PROXY` | `false` | Read the client address from `X-Forwarded-For` instead of the socket |
+| `TRUST_PROXY` | `false` | Read the client address from `X-Forwarded-For` instead of the socket. The backend logs a warning at startup in production when it is not `true`. |
 
 Every per-IP limit (60 requests a minute overall, 10 login attempts a minute,
 5 applications an hour) is keyed on the client address. `X-Forwarded-For` is
@@ -114,7 +114,7 @@ default.
 | Variable | Default | Description |
 | --- | --- | --- |
 | `CAPTCHA_PROVIDER` | `none` | `none`, `altcha` or `turnstile` |
-| `CAPTCHA_HMAC_KEY` | `DATA_ENCRYPTION_KEY` | Signs Altcha challenges. Any secret will do; it needs no backup, an old one only invalidates challenges that are in flight. |
+| `CAPTCHA_HMAC_KEY` | `DATA_ENCRYPTION_KEY` | Signs Altcha challenges. Any secret will do; it needs no backup, an old one only invalidates challenges that are in flight. The fallback is not the key itself but a key derived from it. Each solved challenge is accepted once. |
 | `CAPTCHA_ALTCHA_COST` | `2000` | How much work the browser does. About 1-2 seconds on a laptop; raise it to make mass submissions dearer, at the cost of slow phones. |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | required for Turnstile | From the Cloudflare dashboard |
 
@@ -173,7 +173,7 @@ login attempt.
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `JWT_SECRET` | required in production | Secret for the login tokens. Without it the backend exits in production. |
+| `JWT_SECRET` | required in production | Secret for the login tokens, at least 32 bytes (`openssl rand -base64 48`). Without it, or with a shorter one, the backend exits in production. |
 | `FRONTEND_ORIGIN` | `http://localhost:3000` | Allowed CORS origin(s), comma-separated. The first one is the portal's public address, used for links in mails. |
 | `ALLOW_NO_ORIGIN` | `true` | Accept requests without an `Origin` header (curl, server-to-server). Set to `false` to allow browsers only. |
 

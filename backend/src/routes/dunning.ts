@@ -57,7 +57,7 @@ app.get('/dunning/access', requireAuth(), async (c) => {
     allowed: true,
     signerName: name,
     signerPhone: await ldapMobile(uid),
-    semesterFeeCents: Number(process.env['DUNNING_SEMESTER_FEE_CENTS']) || 1500,
+    semesterFeeCents: dunningService.semesterFeeFromEnv(),
   })
 })
 

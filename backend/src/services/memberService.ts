@@ -1,6 +1,7 @@
 import { db } from '../db/index'
+import { isUniqueViolation } from '../db/errors'
 import { members, memberFields } from '../db/schema'
-import { eq, or, ilike, isNull, and, sql, desc, inArray, ne } from 'drizzle-orm'
+import { eq, or, ilike, isNull, and, sql, desc, inArray, ne, type SQL } from 'drizzle-orm'
 import type {
   RawMember,
   InsertMemberType,
@@ -129,6 +130,20 @@ export async function encryptPlaintextBankDetails(): Promise<number> {
   return rows.length
 }
 
+/** Active: no end date, or one that is still ahead (ends after today) */
+function activeMemberCondition(): SQL {
+  return sql`(${members.membershipEndDate} IS NULL OR ${members.membershipEndDate} > current_date)`
+}
+
+/** Postgres error fields; Drizzle 0.45 wraps driver errors, the original is on `cause` */
+export function pgErrorCode(err: any): string | undefined {
+  return err?.cause?.code ?? err?.code
+}
+
+export function pgErrorConstraint(err: any): string | undefined {
+  return err?.cause?.constraint_name ?? err?.cause?.constraint ?? err?.constraint_name ?? err?.constraint
+}
+
 /**
  * Generate next membership number by finding the highest numeric membership number
  */
@@ -190,9 +205,9 @@ export async function getMembers(filter?: MemberFilterType): Promise<MemberWithM
 
     if (filter?.isActive !== undefined) {
       if (filter.isActive) {
-        conditions.push(isNull(members.membershipEndDate))
+        conditions.push(activeMemberCondition())
       } else {
-        conditions.push(sql`${members.membershipEndDate} IS NOT NULL`)
+        conditions.push(sql`${members.membershipEndDate} <= current_date`)
       }
     }
 
@@ -202,7 +217,7 @@ export async function getMembers(filter?: MemberFilterType): Promise<MemberWithM
 
     const result = await query
       .limit(filter?.limit || 50)
-      .orderBy(desc(members.membershipNumber), desc(members.id), members.lastName, members.firstName)
+      .orderBy(sql`(CASE WHEN ${members.membershipNumber} ~ '^[0-9]+$' THEN ${members.membershipNumber}::numeric END) DESC NULLS LAST`, desc(members.membershipNumber), desc(members.id), members.lastName, members.firstName)
 
     logger.info('Members fetched', { count: result.length, filter })
     return result.map(toMaskedMember)
@@ -330,13 +345,24 @@ export async function createMember(data: InsertMemberType, locale: 'en' | 'de' =
       const result = await db.insert(members).values(withEncryptedBankDetails(memberData)).returning()
       const newMember = result[0]
 
-      // Link fields if provided
-      if (fieldIds && Array.isArray(fieldIds) && fieldIds.length > 0) {
-        await linkMemberFields(newMember.id, fieldIds)
-      }
+      let ldapUid: string | undefined
+      try {
+        // Link fields if provided
+        if (fieldIds && Array.isArray(fieldIds) && fieldIds.length > 0) {
+          await linkMemberFields(newMember.id, fieldIds)
+        }
 
-      // Create LDAP user automatically
-      const { uid: ldapUid } = await createLdapUser(newMember)
+        // Create LDAP user automatically
+        ;({ uid: ldapUid } = await createLdapUser(newMember))
+      } catch (stepErr) {
+        // No half-created member: drop the row (field links cascade)
+        try {
+          await db.delete(members).where(eq(members.id, newMember.id))
+        } catch (delErr) {
+          logger.error('Failed to remove half-created member', { memberId: newMember.id, err: delErr })
+        }
+        throw stepErr
+      }
 
       // Update member with LDAP UID if creation was successful
       if (ldapUid) {
@@ -378,8 +404,8 @@ export async function createMember(data: InsertMemberType, locale: 'en' | 'de' =
       lastError = err
 
       const isMembershipNumberConflict =
-        err?.code === '23505' &&
-        err?.constraint_name === 'members_membership_number_unique'
+        pgErrorCode(err) === '23505' &&
+        pgErrorConstraint(err) === 'members_membership_number_unique'
 
       if (isMembershipNumberConflict && !hasExplicitMembershipNumber && attempt < maxAttempts) {
         logger.warn('Membership number collision during member creation, retrying', {
@@ -545,8 +571,10 @@ function cleanPhoneNumber(phone: string | null | undefined): string | null {
  */
 export async function updateMember(
   id: number,
-  data: UpdateMemberType
+  data: UpdateMemberType,
+  options: { syncLdapMail?: boolean } = {}
 ): Promise<MemberWithMaskedBank> {
+  const syncLdapMail = options.syncLdapMail ?? true
   let client
   try {
     const existing = await db
@@ -575,8 +603,11 @@ export async function updateMember(
 
       if ('emailPrivate' in data || 'emailUniversity' in data) {
         const mail = mergedMember.emailUniversity || mergedMember.emailPrivate
-        if (mail) {
+        // The LDAP mail is the recovery address of the account: only the board writes it
+        if (mail && syncLdapMail) {
           ldapUpdate.mail = mail
+        } else if (mail) {
+          logger.info('LDAP mail not synced: operator is not board', { id, ldapUid: currentMember.ldapUid })
         }
       }
 
@@ -733,7 +764,7 @@ export async function getActiveMembersCount(): Promise<number> {
     const result = await db
       .select({ count: sql<number>`count(*)` })
       .from(members)
-      .where(isNull(members.membershipEndDate))
+      .where(activeMemberCondition())
 
     return Number(result[0].count)
   } catch (err) {
@@ -950,11 +981,18 @@ export async function linkLdapUser(memberId: number, ldapUid: string): Promise<M
       .limit(1)
     if (taken.length > 0) throw new LdapUidTakenError()
 
-    const result = await db
-      .update(members)
-      .set({ ldapUid, updatedAt: new Date() })
-      .where(eq(members.id, memberId))
-      .returning()
+    let result
+    try {
+      result = await db
+        .update(members)
+        .set({ ldapUid, updatedAt: new Date() })
+        .where(eq(members.id, memberId))
+        .returning()
+    } catch (err) {
+      // Lost a race against another link: the unique index decides
+      if (isUniqueViolation(err)) throw new LdapUidTakenError()
+      throw err
+    }
 
     if (result.length === 0) {
       throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Member not found' })

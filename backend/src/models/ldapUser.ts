@@ -30,7 +30,6 @@ export const LdapUserUpdateSchema = z.object({
   givenName: z.string().min(1, 'First name required'),
   sn: z.string().min(1, 'Last name required'),
   mobile: z.string().optional().nullable(),
-  userPassword: z.string().min(8, 'Password must be at least 8 characters').optional(),
   mailEnabled: z.boolean().optional(),
 })
 

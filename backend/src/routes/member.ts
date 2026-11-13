@@ -1,7 +1,8 @@
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { StatusCodes } from 'http-status-codes'
-import { requireFieldLeader, getOperatorUid } from '../middleware/auth'
+import { requireFieldLeader, getOperatorUid, isBoardMember } from '../middleware/auth'
+import { assertLdapTargetAllowed, isLdapTargetAllowed } from '../services/ldapGuard'
 import { useAuditLog } from '../services/auditLog'
 import * as memberService from '../services/memberService'
 import * as pdfService from '../services/pdfService'
@@ -17,10 +18,26 @@ import {
 import { LdapUserFilterSchema } from '../models/ldapUser'
 import { getLdapClient, safeUnbind } from '../ldap'
 import { z } from 'zod'
+import { isUniqueViolation } from '../db/errors'
 import { logger } from '../common/logger'
 import { validationErrorResponse, validationIssues } from '../common/validation'
 
 export const app = new Hono()
+
+/**
+ * Field leaders may not point a member at a leader/board account or outside the
+ * people tree (a mail sync or delete would then hit that account); the board may.
+ * `boardOnly` is for deleting the LDAP user together with the member.
+ */
+async function guardLdapUid(uid: string, operatorUid: string, boardOnly = false): Promise<void> {
+  let client
+  try {
+    client = await getLdapClient()
+    await assertLdapTargetAllowed(client, uid, operatorUid, { boardOnly })
+  } finally {
+    await safeUnbind(client)
+  }
+}
 
 // Protect all routes - requires authentication and current field-leader
 // group membership (re-checked per request, matching /ldap/users/*)
@@ -170,11 +187,18 @@ app.get('/members/propose-ldap-links', async (c) => {
     
     // Never propose a uid that already belongs to a member record
     const takenUids = new Set(unlinkedMembers.map((m) => m.ldapUid).filter((u): u is string => !!u))
-    const proposals = (await proposeLdapLinks(client, membersWithoutLdap)).map((p) =>
-      p.proposedUser && takenUids.has(p.proposedUser.uid)
-        ? { ...p, proposedUser: null, isUnmatched: true, reason: 'LDAP user is already linked to another member' }
-        : p
-    )
+    const operatorUid = getOperatorUid(c)
+    const proposals = []
+    for (const p of await proposeLdapLinks(client, membersWithoutLdap)) {
+      const uid = p.proposedUser?.uid
+      if (uid && takenUids.has(uid)) {
+        proposals.push({ ...p, proposedUser: null, isUnmatched: true, reason: 'LDAP user is already linked to another member' })
+      } else if (uid && !(await isLdapTargetAllowed(client, uid, operatorUid))) {
+        proposals.push({ ...p, proposedUser: null, isUnmatched: true, reason: 'LDAP user cannot be linked by this operator' })
+      } else {
+        proposals.push(p)
+      }
+    }
     return c.json({ proposals }, StatusCodes.OK)
   } catch (err) {
     logger.error('Failed to propose LDAP links', { err: String(err) })
@@ -217,6 +241,7 @@ app.get('/members/by-ldap/:uid', zValidator('param', z.object({ uid: z.string().
  */
 app.post('/members', zValidator('json', InsertMember, memberValidationHook('create')), async (c) => {
   const data = c.req.valid('json')
+  if (data.ldapUid) await guardLdapUid(data.ldapUid, getOperatorUid(c))
   const member = await memberService.createMember(data, getRequestLocale(c))
   
   // Log member creation for audit trail
@@ -270,9 +295,14 @@ app.post(
           const proposals = await proposeLdapLinks(client, membersWithoutLdap)
           
           // Auto-link only high-confidence matches (score >= 80)
-          const highConfidenceLinks = proposals
+          const candidates = proposals
             .filter(p => !p.isUnmatched && p.matchScore >= 80 && p.proposedUser)
             .map(p => ({ memberId: p.memberId, ldapUid: p.proposedUser!.uid }))
+          // Never auto-link leader/board accounts for a non-board operator
+          const highConfidenceLinks = []
+          for (const link of candidates) {
+            if (await isLdapTargetAllowed(client, link.ldapUid, operatorUid)) highConfidenceLinks.push(link)
+          }
           
           if (highConfidenceLinks.length > 0) {
             const linkResult = await bulkLinkMembers(highConfidenceLinks)
@@ -319,15 +349,35 @@ app.put(
   async (c) => {
     const { id } = c.req.valid('param')
     const data = c.req.valid('json')
-    const member = await memberService.updateMember(id, data)
+    const operatorUid = getOperatorUid(c)
+
+    // A new ldapUid, or a mail sync into the account the member is linked to,
+    // must not reach a leader/board account
+    const before = await memberService.getMemberById(id)
+    if (data.ldapUid && data.ldapUid !== before?.ldapUid) await guardLdapUid(data.ldapUid, operatorUid)
+    // Only the board writes the LDAP mail (authentik recovery address); others
+    // change the member record only
+    const touchesLdapMail = !!before?.ldapUid && ('emailPrivate' in data || 'emailUniversity' in data)
+    const syncLdapMail = await isBoardMember(operatorUid)
+    if (touchesLdapMail && syncLdapMail) await guardLdapUid(before.ldapUid as string, operatorUid)
+
+    let member
+    try {
+      member = await memberService.updateMember(id, data, { syncLdapMail })
+    } catch (err) {
+      if (isUniqueViolation(err) && data.ldapUid) {
+        return c.json({ message: 'This LDAP user is already linked to another member' }, StatusCodes.CONFLICT)
+      }
+      throw err
+    }
     
     // Log member update for audit trail
-    const { logMemberUpdated } = useAuditLog()
-    const operatorUid = getOperatorUid(c)
+    const { logMemberUpdated, logLdapUserUpdated } = useAuditLog()
+    if (touchesLdapMail && syncLdapMail) logLdapUserUpdated(before.ldapUid as string, ['mail'], operatorUid)
     const changedFields = Object.keys(data)
     logMemberUpdated(id, member.membershipNumber || '', changedFields, operatorUid)
     
-    return c.json(member, StatusCodes.OK)
+    return c.json(touchesLdapMail && !syncLdapMail ? { ...member, ldapMailSynced: false } : member, StatusCodes.OK)
   }
 )
 
@@ -393,7 +443,7 @@ app.post(
  */
 app.post('/members/bulk-delete', zValidator('json', BulkMemberIds), async (c) => {
   const { ids } = c.req.valid('json')
-  const { logMemberDeleted } = useAuditLog()
+  const { logMemberDeleted, logLdapUserDeleted } = useAuditLog()
   const operatorUid = getOperatorUid(c)
 
   let deleted = 0
@@ -404,10 +454,12 @@ app.post('/members/bulk-delete', zValidator('json', BulkMemberIds), async (c) =>
   for (const id of ids) {
     try {
       const member = await memberService.getMemberById(id)
+      if (member?.ldapUid) await guardLdapUid(member.ldapUid, operatorUid, true)
       await memberService.deleteMember(id)
       deleted++
       if (member) {
         logMemberDeleted(id, member.membershipNumber || '', member.firstName, member.lastName, operatorUid)
+        if (member.ldapUid) logLdapUserDeleted(member.ldapUid, operatorUid)
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
@@ -444,14 +496,17 @@ app.delete('/members/:id', zValidator('param', DeleteMember), async (c) => {
   
   // Get member info before deletion for audit log
   const member = await memberService.getMemberById(id)
-  
+  const operatorUid = getOperatorUid(c)
+
+  // Deleting the member deletes its LDAP user: board only
+  if (member?.ldapUid) await guardLdapUid(member.ldapUid, operatorUid, true)
   await memberService.deleteMember(id)
   
   // Log member deletion for audit trail
   if (member) {
-    const { logMemberDeleted } = useAuditLog()
-      const operatorUid = getOperatorUid(c)
+    const { logMemberDeleted, logLdapUserDeleted } = useAuditLog()
     logMemberDeleted(id, member.membershipNumber || '', member.firstName, member.lastName, operatorUid)
+    if (member.ldapUid) logLdapUserDeleted(member.ldapUid, operatorUid)
   }
   
   return c.json({ message: 'Member deleted' }, StatusCodes.OK)
@@ -467,6 +522,8 @@ app.post(
   async (c) => {
     const { id } = c.req.valid('param')
     const { ldapUid } = c.req.valid('json')
+    const operatorUid = getOperatorUid(c)
+    await guardLdapUid(ldapUid, operatorUid)
     let member
     try {
       member = await memberService.linkLdapUser(id, ldapUid)
@@ -485,7 +542,6 @@ app.post(
     
     // Log LDAP link for audit trail
     const { logMemberLdapLinked } = useAuditLog()
-    const operatorUid = getOperatorUid(c)
     logMemberLdapLinked(id, ldapUid, operatorUid)
     
     return c.json(member, StatusCodes.OK)
@@ -581,11 +637,12 @@ app.post(
   })),
   async (c) => {
     const { links } = c.req.valid('json')
+    const operatorUid = getOperatorUid(c)
+    for (const uid of new Set(links.map((l) => l.ldapUid))) await guardLdapUid(uid, operatorUid)
     const result = await bulkLinkMembers(links)
     
     // Log bulk LDAP links for audit trail
     const { logMemberLdapLinked } = useAuditLog()
-    const operatorUid = getOperatorUid(c)
     
     // Log each successful link
     const failedIds = new Set(result.failed.map((f) => f.memberId))

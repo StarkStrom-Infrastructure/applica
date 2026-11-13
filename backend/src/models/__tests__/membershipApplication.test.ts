@@ -1,0 +1,60 @@
+import { describe, expect, test } from 'bun:test'
+import { InsertMembershipApplication } from '../membershipApplication'
+
+/** Magic + IHDR only: the schema checks the header, it does not decode */
+function pngDataUrl(width: number, height: number, magic = true): string {
+  const head = Buffer.alloc(8 + 8 + 13)
+  if (magic) Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(head, 0)
+  head.writeUInt32BE(13, 8)
+  head.write('IHDR', 12, 'ascii')
+  head.writeUInt32BE(width, 16)
+  head.writeUInt32BE(height, 20)
+  return `data:image/png;base64,${head.toString('base64')}`
+}
+
+const valid = {
+  firstName: 'Max',
+  lastName: 'Mustermann',
+  birthDate: '2000-01-01',
+  faculty: 'Informatik',
+  studentId: '12345678',
+  street: 'Hauptstr.',
+  houseNumber: '1',
+  postalCode: '80333',
+  city: 'München',
+  phoneMobile: '+49 170 1234567',
+  emailUniversity: 'max@uni.example.org',
+  emailPrivate: 'Max.Mustermann@Example.ORG',
+  emergencyContactName: 'Erika',
+  emergencyContactPhone: '+49 170 7654321',
+  accountHolder: 'Max Mustermann',
+  iban: 'DE89 3704 0044 0532 0130 00',
+  bic: 'COBADEFFXXX',
+  signaturePng: pngDataUrl(600, 200),
+  signedPlace: 'München',
+  consentStatutes: true,
+  consentSepa: true,
+  consentNda: true,
+  consentPrivacy: true,
+}
+
+describe('InsertMembershipApplication', () => {
+  test('the private email is normalised to lower case', () => {
+    const parsed = InsertMembershipApplication.parse(valid)
+    expect(parsed.emailPrivate).toBe('max.mustermann@example.org')
+  })
+
+  test('a normal signature is accepted', () => {
+    expect(InsertMembershipApplication.safeParse(valid).success).toBe(true)
+  })
+
+  test('a signature with an oversized header is rejected', () => {
+    const result = InsertMembershipApplication.safeParse({ ...valid, signaturePng: pngDataUrl(60_000, 60_000) })
+    expect(result.success).toBe(false)
+  })
+
+  test('data that is not a PNG is rejected', () => {
+    const result = InsertMembershipApplication.safeParse({ ...valid, signaturePng: pngDataUrl(600, 200, false) })
+    expect(result.success).toBe(false)
+  })
+})

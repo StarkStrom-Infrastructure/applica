@@ -1,101 +1,22 @@
 import { Client } from 'ldapts'
-import type { LdapUser } from '../models/ldapUser'
 import type { MemberIdentity } from './memberService'
 import * as ldapUserService from './ldapUserService'
 import { logger } from '../common/logger'
 import { db } from '../db'
 import { members } from '../db/schema'
-import { eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
+import { isUniqueViolation } from '../db/errors'
 import { getLdapClient, safeUnbind } from '../ldap'
+import {
+  findBestLdapMatch,
+  firstNameMatches,
+  proposeFor,
+  scoreLdapUserMatch,
+  type LdapUserProposal,
+} from './ldapMatchScore'
 
-/**
- * Generate proposed LDAP UID from member name
- * Format: first letter of firstName + lastName (lowercase)
- * Example: Erika Mustermann -> emustermann
- */
-function generateProposedLdapUid(firstName: string, lastName: string): string {
-  const firstLetter = firstName.charAt(0).toLowerCase()
-  const lastNameLower = lastName.toLowerCase()
-  return `${firstLetter}${lastNameLower}`
-}
-
-/**
- * Score how well an LDAP user matches a member
- * Higher score = better match
- */
-function scoreLdapUserMatch(member: MemberIdentity, ldapUser: LdapUser): number {
-  let score = 0
-
-  // Exact name match (best score)
-  if (
-    ldapUser.givenName?.toLowerCase() === member.firstName?.toLowerCase() &&
-    ldapUser.sn?.toLowerCase() === member.lastName?.toLowerCase()
-  ) {
-    score += 100
-  }
-
-  // Partial name match
-  if (ldapUser.givenName?.toLowerCase() === member.firstName?.toLowerCase()) {
-    score += 40
-  }
-  if (ldapUser.sn?.toLowerCase() === member.lastName?.toLowerCase()) {
-    score += 40
-  }
-
-  // Email match
-  if (
-    member.emailUniversity &&
-    ldapUser.mail?.toLowerCase() === member.emailUniversity.toLowerCase()
-  ) {
-    score += 60
-  }
-  if (
-    member.emailPrivate &&
-    ldapUser.mail?.toLowerCase() === member.emailPrivate.toLowerCase()
-  ) {
-    score += 50
-  }
-
-  return score
-}
-
-/**
- * Find best matching LDAP user for a member
- * Returns the LDAP user with highest match score if score >= threshold
- */
-function findBestLdapMatch(
-  member: MemberIdentity,
-  ldapUsers: LdapUser[],
-  threshold: number = 60
-): LdapUser | null {
-  const scored = ldapUsers.map((user) => ({
-    user,
-    score: scoreLdapUserMatch(member, user),
-  }))
-
-  const sorted = scored.sort((a, b) => b.score - a.score)
-  const best = sorted[0]
-
-  if (best && best.score >= threshold) {
-    return best.user
-  }
-
-  return null
-}
-
-export type LdapUserProposal = {
-  memberId: number
-  membershipNumber: string | null
-  firstName: string
-  lastName: string
-  email: string | null
-  proposedUid: string
-  proposedUser: LdapUser | null
-  matchScore: number
-  alternativeMatches: LdapUser[]
-  isUnmatched: boolean
-  reason?: string
-}
+export { findBestLdapMatch, firstNameMatches, proposeFor, scoreLdapUserMatch }
+export type { LdapUserProposal }
 
 /**
  * Propose LDAP user links for a list of members
@@ -111,60 +32,7 @@ export async function proposeLdapLinks(
       limit: 1000,
     })
 
-    const proposals: LdapUserProposal[] = members.map((member) => {
-      const proposedUid = generateProposedLdapUid(member.firstName, member.lastName)
-
-      // Find exact UID match first (fastest)
-      const exactMatch = allLdapUsers.find((u) => u.uid === proposedUid)
-
-      if (exactMatch) {
-        return {
-          memberId: member.id,
-          membershipNumber: member.membershipNumber || null,
-          firstName: member.firstName,
-          lastName: member.lastName,
-          email: member.emailUniversity || member.emailPrivate || null,
-          proposedUid,
-          proposedUser: exactMatch,
-          matchScore: 100,
-          alternativeMatches: [],
-          isUnmatched: false,
-        }
-      }
-
-      // If no exact match, find best match by name/email
-      const bestMatch = findBestLdapMatch(member, allLdapUsers, 60)
-      const matchScore = bestMatch
-        ? allLdapUsers
-            .map((u) => scoreLdapUserMatch(member, u))
-            .reduce((max, score) => Math.max(max, score), 0)
-        : 0
-
-      // Get top 3 alternative matches
-      const scored = allLdapUsers
-        .map((user) => ({
-          user,
-          score: scoreLdapUserMatch(member, user),
-        }))
-        .sort((a, b) => b.score - a.score)
-        .slice(1, 4) // Skip best, take next 3
-
-      return {
-        memberId: member.id,
-        membershipNumber: member.membershipNumber || null,
-        firstName: member.firstName,
-        lastName: member.lastName,
-        email: member.emailUniversity || member.emailPrivate || null,
-        proposedUid,
-        proposedUser: bestMatch || null,
-        matchScore,
-        alternativeMatches: scored.map((s) => s.user),
-        isUnmatched: !bestMatch,
-        reason: !bestMatch
-          ? 'No matching LDAP user found by name or email'
-          : undefined,
-      }
-    })
+    const proposals = members.map((member) => proposeFor(member, allLdapUsers))
 
     logger.info('Generated LDAP link proposals', {
       total: proposals.length,
@@ -212,12 +80,21 @@ export async function bulkLinkMembers(
         throw new Error('Member not found')
       }
 
-      // Update member with LDAP UID
-      const result = await db
-        .update(members)
-        .set({ ldapUid, updatedAt: new Date() })
-        .where(eq(members.id, memberId))
-        .returning()
+      // Only an unlinked member, and only a uid nobody holds (unique index)
+      let result
+      try {
+        result = await db
+          .update(members)
+          .set({ ldapUid, updatedAt: new Date() })
+          .where(and(eq(members.id, memberId), isNull(members.ldapUid)))
+          .returning()
+      } catch (err) {
+        if (isUniqueViolation(err)) throw new Error('This LDAP user is already linked to another member', { cause: err })
+        throw err
+      }
+      if (result.length === 0) {
+        throw new Error('Member is already linked to an LDAP user')
+      }
 
       if (result.length > 0) {
         linked.push(memberId)

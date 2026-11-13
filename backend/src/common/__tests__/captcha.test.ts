@@ -1,0 +1,80 @@
+import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test'
+
+// The replay store is the database; here it is a set
+const used = new Set<string>()
+mock.module('../captchaReplay', () => ({
+  consumeChallenge: async (signature: string): Promise<boolean> => {
+    if (used.has(signature)) return false
+    used.add(signature)
+    return true
+  },
+  deleteExpiredChallenges: async (): Promise<number> => 0,
+}))
+
+const { altchaHmacKey, createAltchaChallenge, verifyCaptcha } = await import('../captcha')
+const { solveChallenge } = await import('altcha-lib')
+const { deriveKey } = await import('altcha-lib/algorithms/pbkdf2')
+
+const saved: Record<string, string | undefined> = {}
+const keys = ['CAPTCHA_PROVIDER', 'CAPTCHA_HMAC_KEY', 'DATA_ENCRYPTION_KEY', 'CAPTCHA_ALTCHA_COST']
+
+beforeAll(() => {
+  for (const k of keys) saved[k] = process.env[k]
+  process.env['CAPTCHA_PROVIDER'] = 'altcha'
+  process.env['CAPTCHA_HMAC_KEY'] = 'captcha-test-key'
+  process.env['CAPTCHA_ALTCHA_COST'] = '10'
+})
+
+afterAll(() => {
+  for (const k of keys) {
+    if (saved[k] === undefined) delete process.env[k]
+    else process.env[k] = saved[k]
+  }
+})
+
+async function solvedToken(): Promise<string> {
+  const challenge = await createAltchaChallenge()
+  const solution = await solveChallenge({ challenge, deriveKey })
+  return Buffer.from(JSON.stringify({ challenge, solution })).toString('base64')
+}
+
+describe('altcha replay', () => {
+  test('a solved challenge works once, the second submission is refused', async () => {
+    const token = await solvedToken()
+    expect(await verifyCaptcha(token)).toBe(true)
+    expect(await verifyCaptcha(token)).toBe(false)
+  })
+
+  test('a different solved challenge is accepted independently', async () => {
+    expect(await verifyCaptcha(await solvedToken())).toBe(true)
+    expect(await verifyCaptcha(await solvedToken())).toBe(true)
+  })
+
+  test('garbage is refused', async () => {
+    expect(await verifyCaptcha('not-base64-json')).toBe(false)
+    expect(await verifyCaptcha(undefined)).toBe(false)
+  })
+})
+
+describe('altchaHmacKey', () => {
+  test('an explicit CAPTCHA_HMAC_KEY is used as it is', () => {
+    expect(altchaHmacKey()).toBe('captcha-test-key')
+  })
+
+  test('the fallback is derived from DATA_ENCRYPTION_KEY, never the key itself', () => {
+    delete process.env['CAPTCHA_HMAC_KEY']
+    process.env['DATA_ENCRYPTION_KEY'] = 'raw-data-key'
+    const derived = altchaHmacKey()
+    expect(derived).not.toBe('raw-data-key')
+    expect(derived).toBe(altchaHmacKey())
+    expect(derived).toMatch(/^[0-9a-f]{64}$/)
+    process.env['CAPTCHA_HMAC_KEY'] = 'captcha-test-key'
+  })
+
+  test('no key at all is an error', () => {
+    delete process.env['CAPTCHA_HMAC_KEY']
+    delete process.env['DATA_ENCRYPTION_KEY']
+    expect(() => altchaHmacKey()).toThrow()
+    process.env['CAPTCHA_HMAC_KEY'] = 'captcha-test-key'
+  })
+})

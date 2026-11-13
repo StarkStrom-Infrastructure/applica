@@ -97,6 +97,7 @@ const submitting = ref(false)
 /** Empty until the captcha is solved, or when none is configured */
 const captchaToken = ref('')
 const captchaRequired = ref(false)
+const captcha = ref<{ reset: () => void } | null>(null)
 const submittedTo = ref('')
 const errors = ref<Record<string, string>>({})
 
@@ -231,6 +232,8 @@ async function submit(): Promise<void> {
     }
     notify.error(data?.message || t('application.errors.submitFailed'))
   } finally {
+    // The token was spent whatever the outcome; a retry needs a fresh one
+    if (!submittedTo.value) captcha.value?.reset()
     submitting.value = false
   }
 }
@@ -426,6 +429,7 @@ async function submit(): Promise<void> {
 
         <div v-if="step === 3" class="pt-2 space-y-1">
           <FormCaptcha
+            ref="captcha"
             @update:token="captchaToken = $event"
             @update:required="captchaRequired = $event"
           />

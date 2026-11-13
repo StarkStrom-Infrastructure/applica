@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { membershipApplications } from '../db/schema'
 import { isValidPhone, PHONE_FORMAT_MESSAGE } from '../common/phone'
+import { isAcceptablePng } from '../common/pngInk'
 
 /**
  * Validation of the public membership application form. Stricter than the
@@ -21,6 +22,10 @@ const signatureDataUrl = z
   .string()
   .regex(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/, 'Signature must be a PNG data URL')
   .max(500_000, 'Signature is too large')
+  .refine(
+    (v) => isAcceptablePng(Buffer.from(v.slice('data:image/png;base64,'.length), 'base64')),
+    'Signature is not a valid PNG of acceptable size'
+  )
 
 // Must be true - the form cannot be submitted without these four declarations
 const requiredConsent = z.literal(true, { message: 'Consent is required' })
@@ -43,7 +48,7 @@ export const InsertMembershipApplication = z.object({
   phoneLandline: z.union([phoneValidator, z.literal(''), z.null()]).optional(),
   phoneMobile: phoneValidator,
   emailUniversity: z.string().trim().email('Invalid email').max(255),
-  emailPrivate: z.string().trim().email('Invalid email').max(255),
+  emailPrivate: z.string().trim().toLowerCase().email('Invalid email').max(255),
 
   // Studies
   courseId: z.number().int().positive().optional(),

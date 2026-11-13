@@ -20,7 +20,8 @@ function member(overrides: Partial<SepaCandidate> = {}): SepaCandidate {
   }
 }
 
-const CUTOFF = new Date('2026-07-01')
+// The datepicker hands over local midnight
+const CUTOFF = new Date(2026, 6, 1)
 const split = (
   members: SepaCandidate[],
   terminatedUntil: Date | null = null
@@ -136,15 +137,30 @@ describe('members who have left', () => {
   })
 
   test('left after the cutoff: still debited', () => {
-    const result = split([member({ membershipEndDate: '2026-08-31' })], new Date('2025-07-20'))
+    const result = split([member({ membershipEndDate: '2026-08-31' })], new Date(2025, 6, 20))
 
     expect(result.folgelastschrift).toHaveLength(1)
   })
 
   test('left on the cutoff day: not debited again', () => {
-    const result = split([member({ membershipEndDate: '2025-07-20' })], new Date('2025-07-20'))
+    const result = split([member({ membershipEndDate: '2025-07-20' })], new Date(2025, 6, 20))
 
     expect(result.folgelastschrift).toHaveLength(0)
+  })
+})
+
+describe('calendar days at the boundaries (local midnight from the datepicker)', () => {
+  test('start the day before the cutoff is recurring, the day after is first', () => {
+    expect(split([member({ membershipStartDate: '2026-06-30' })]).folgelastschrift).toHaveLength(1)
+    expect(split([member({ membershipStartDate: '2026-07-01' })]).folgelastschrift).toHaveLength(1)
+    expect(split([member({ membershipStartDate: '2026-07-02' })]).erstlastschrift).toHaveLength(1)
+  })
+
+  test('left the day before the cutoff day is not debited, the day after is', () => {
+    const until = new Date(2025, 6, 20)
+    expect(split([member({ membershipEndDate: '2025-07-19' })], until).folgelastschrift).toHaveLength(0)
+    expect(split([member({ membershipEndDate: '2025-07-20' })], until).folgelastschrift).toHaveLength(0)
+    expect(split([member({ membershipEndDate: '2025-07-21' })], until).folgelastschrift).toHaveLength(1)
   })
 })
 
@@ -155,5 +171,16 @@ describe('describeMember', () => {
 
   test('copes with a missing membership number', () => {
     expect(describeMember(member({ membershipNumber: null }))).toBe('? Beispiel, Anna')
+  })
+})
+
+describe('hasEnded', () => {
+  const today = new Date(2026, 10, 13)
+  test('active until the end date has passed', async () => {
+    const { hasEnded } = await import('../membershipDates')
+    expect(hasEnded(null, today)).toBe(false)
+    expect(hasEnded('2026-11-14', today)).toBe(false)
+    expect(hasEnded('2026-11-13', today)).toBe(true)
+    expect(hasEnded('2026-01-01', today)).toBe(true)
   })
 })

@@ -57,17 +57,13 @@
         "emailSourceManual": "Enter an email manually.",
         "mailEnabledLabel": "ExampleClub Mail",
         "phone": "Phone",
-        "phonePlaceholder": "Enter phone number",
-        "password": "New Password",
-        "passwordPlaceholder": "Min. 8 characters (empty = no change)",
-        "passwordHint": "Leave empty to keep current password"
+        "phonePlaceholder": "Enter phone number"
       },
       "errors": {
         "firstNameRequired": "First name required",
         "lastNameRequired": "Last name required",
         "emailRequired": "Email required",
-        "emailInvalid": "Invalid email address",
-        "passwordTooShort": "Password must be at least 8 characters"
+        "emailInvalid": "Invalid email address"
       }
     },
     "batchDeleteDialog": {

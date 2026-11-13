@@ -5,6 +5,7 @@ import { HTTPException } from 'hono/http-exception'
 import { StatusCodes } from 'http-status-codes'
 import { getLdapClient, ldapConfig, safeUnbind } from '../ldap'
 import { escapeLdapFilter } from '../common/util'
+import { jwtVerification } from '../common/jwt'
 import { logger } from '../common/logger'
 
 /**
@@ -23,7 +24,7 @@ export function requireAuth(
       return c.json({ message: 'Server misconfigured' }, StatusCodes.INTERNAL_SERVER_ERROR)
     }
 
-    const jwtMiddleware = jwt({ secret, alg: 'HS256' })
+    const jwtMiddleware = jwt({ secret, alg: 'HS256', verification: jwtVerification })
     return jwtMiddleware(c, async () => {
       // A member's token (self-service) is for /api/me only: every other
       // route refuses it here, before any group check, unless it opts in

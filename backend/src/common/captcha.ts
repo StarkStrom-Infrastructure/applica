@@ -1,7 +1,9 @@
+import { createHmac } from 'node:crypto'
 import { createChallenge, randomInt, verifySolution } from 'altcha-lib'
 import { deriveKey } from 'altcha-lib/algorithms/pbkdf2'
 import type { Challenge, Solution } from 'altcha-lib/types'
 import { logger } from './logger'
+import { consumeChallenge } from './captchaReplay'
 
 /**
  * A captcha in front of the public membership application form, on top of
@@ -25,8 +27,12 @@ export type CaptchaProvider = 'none' | 'altcha' | 'turnstile'
 
 const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
 
-/** How long a solved challenge stays acceptable */
-const CHALLENGE_MAX_AGE_MS = 30 * 60 * 1000
+/**
+ * How long a challenge stays acceptable. The widget fetches it when the form
+ * opens and the form is not refreshed, so this has to cover filling it in.
+ * Each solved challenge works once (captchaReplay.ts).
+ */
+export const CHALLENGE_MAX_AGE_MS = 30 * 60 * 1000
 
 export function captchaProvider(): CaptchaProvider {
   const provider = (process.env['CAPTCHA_PROVIDER'] || 'none').toLowerCase()
@@ -39,17 +45,23 @@ export function captchaEnabled(): boolean {
 
 /**
  * The Altcha HMAC key signs the challenges, so a solution can be checked
- * without storing anything. It may be any secret; the data encryption key is
- * the fallback so there is one less thing to set up and back up.
+ * without storing anything. It may be any secret. The data encryption key is
+ * the fallback so there is one less thing to set up and back up; a separate
+ * key is derived from it, so the key that protects bank details is never
+ * used as a signing key itself.
  */
-function altchaHmacKey(): string {
-  const key = process.env['CAPTCHA_HMAC_KEY'] || process.env['DATA_ENCRYPTION_KEY']
+export function altchaHmacKey(): string {
+  const explicit = process.env['CAPTCHA_HMAC_KEY']
+  if (explicit) {
+    return explicit
+  }
 
-  if (!key) {
+  const fallback = process.env['DATA_ENCRYPTION_KEY']
+  if (!fallback) {
     throw new Error('CAPTCHA_PROVIDER=altcha needs CAPTCHA_HMAC_KEY (or DATA_ENCRYPTION_KEY)')
   }
 
-  return key
+  return createHmac('sha256', fallback).update('applica:captcha-altcha-hmac:v1').digest('hex')
 }
 
 function turnstileSecret(): string {
@@ -187,6 +199,16 @@ export async function verifyCaptcha(token: string | undefined, ip?: string): Pro
           invalidSignature: result.invalidSignature,
           invalidSolution: result.invalidSolution,
         })
+        return false
+      }
+
+      // One solved challenge, one submission
+      const fresh = await consumeChallenge(
+        challenge.signature ?? JSON.stringify(challenge.parameters),
+        new Date(Date.now() + CHALLENGE_MAX_AGE_MS + 60_000)
+      )
+      if (!fresh) {
+        logger.warn('Altcha challenge was used before')
         return false
       }
 

@@ -5,6 +5,7 @@ import { StatusCodes } from 'http-status-codes'
 import { getLdapClient, safeUnbind } from '../ldap'
 import { logger } from '../common/logger'
 import { useAuditLog } from '../services/auditLog'
+import { assertLdapTargetAllowed, assertOperatorIsBoard } from '../services/ldapGuard'
 import { requireFieldLeader, getOperatorUid } from '../middleware/auth'
 import { rateLimit } from '../middleware/rateLimit'
 import {
@@ -100,6 +101,14 @@ app.put('/:uid', zValidator('json', LdapUserUpdateSchema), async (c) => {
     ldapClient = await getLdapClient()
     const uid = c.req.param('uid')
     const update = c.req.valid('json')
+    const operatorUid = getOperatorUid(c)
+
+    // Leader and board accounts are off limits; a new mail address (it takes
+    // the account over via password recovery) is a board decision
+    const target = await assertLdapTargetAllowed(ldapClient, uid, operatorUid)
+    if (update.mail.trim().toLowerCase() !== target.mail.trim().toLowerCase()) {
+      await assertOperatorIsBoard(operatorUid)
+    }
 
     const updatedUser = await updateLdapUser(ldapClient, uid, update)
 
@@ -108,13 +117,8 @@ app.put('/:uid', zValidator('json', LdapUserUpdateSchema), async (c) => {
     })
 
     // Log LDAP user update for audit trail
-    const { logLdapUserUpdated, logPasswordChanged } = useAuditLog()
-    const operatorUid = getOperatorUid(c)
-    const changedAttributes = Object.keys(update)
-    logLdapUserUpdated(uid, changedAttributes, operatorUid)
-    if (changedAttributes.includes('userPassword')) {
-      logPasswordChanged(uid, operatorUid)
-    }
+    const { logLdapUserUpdated } = useAuditLog()
+    logLdapUserUpdated(uid, Object.keys(update), operatorUid)
 
     return c.json(updatedUser)
   } catch (err) {
@@ -148,7 +152,9 @@ app.delete('/:uid', async (c) => {
   try {
     ldapClient = await getLdapClient()
     const uid = c.req.param('uid')
+    const operatorUid = getOperatorUid(c)
 
+    await assertLdapTargetAllowed(ldapClient, uid, operatorUid, { boardOnly: true })
     await deleteLdapUser(ldapClient, uid)
 
     logger.info('LDAP user deleted', {
@@ -157,7 +163,6 @@ app.delete('/:uid', async (c) => {
 
     // Log LDAP user deletion for audit trail
     const { logLdapUserDeleted } = useAuditLog()
-    const operatorUid = getOperatorUid(c)
     logLdapUserDeleted(uid, operatorUid)
 
     return c.json({
@@ -194,6 +199,18 @@ app.post('/batch/delete', zValidator('json', LdapUserBatchDeleteSchema), async (
   try {
     ldapClient = await getLdapClient()
     const { uids } = c.req.valid('json')
+    const operatorUid = getOperatorUid(c)
+
+    // Board only; every uid must be a person in the people tree
+    await assertOperatorIsBoard(operatorUid)
+    for (const uid of uids) {
+      try {
+        await assertLdapTargetAllowed(ldapClient, uid, operatorUid, { boardOnly: true })
+      } catch (err) {
+        // Unknown uids are reported per uid by the batch itself
+        if (!(err instanceof HTTPException && err.status === StatusCodes.NOT_FOUND)) throw err
+      }
+    }
 
     const result = await deleteLdapUsersBatch(ldapClient, uids)
 
@@ -208,7 +225,6 @@ app.post('/batch/delete', zValidator('json', LdapUserBatchDeleteSchema), async (
 
     // Log each successfully deleted user for audit trail
     const { logLdapUserDeleted } = useAuditLog()
-    const operatorUid = getOperatorUid(c)
     result.successful.forEach(uid => {
       logLdapUserDeleted(uid, operatorUid)
     })

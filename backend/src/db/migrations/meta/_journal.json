@@ -120,6 +120,20 @@
       "when": 1794573066660,
       "tag": "0016_authentik_welcome_gate",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1794598222588,
+      "tag": "0017_captcha_used_challenges",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1794598485795,
+      "tag": "0018_members_ldap_uid_unique",
+      "breakpoints": true
     }
   ]
 }

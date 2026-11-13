@@ -31,8 +31,11 @@ const failed = ref(false)
 type Turnstile = {
   render: (el: HTMLElement, options: Record<string, unknown>) => string
   remove: (id: string) => void
+  reset: (id: string) => void
 }
 let turnstileId: string | null = null
+type AltchaWidget = HTMLElement & { reset?: () => void; verify?: () => void }
+let altchaWidget: AltchaWidget | null = null
 
 function loadScript(src: string): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -65,6 +68,7 @@ async function mountAltcha(challengeUrl: string): Promise<void> {
   })
 
   container.value?.appendChild(widget)
+  altchaWidget = widget
 }
 
 async function mountTurnstile(siteKey: string): Promise<void> {
@@ -82,6 +86,22 @@ async function mountTurnstile(siteKey: string): Promise<void> {
     'error-callback': () => emit('update:token', ''),
   })
 }
+
+/**
+ * A solved challenge works once. After a submit that failed, the token in
+ * the form is spent: clear it and get a fresh one.
+ */
+function reset(): void {
+  emit('update:token', '')
+  if (altchaWidget) {
+    altchaWidget.reset?.()
+    altchaWidget.verify?.()
+  } else if (turnstileId) {
+    ;(window as unknown as { turnstile?: Turnstile }).turnstile?.reset(turnstileId)
+  }
+}
+
+defineExpose({ reset })
 
 onMounted(async () => {
   try {

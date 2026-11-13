@@ -321,6 +321,7 @@
         "memberCreatedWithNumber": "Mitglied erfolgreich erstellt #{number}",
         "memberCreatedTitle": "Mitglied erstellt",
         "memberUpdated": "Mitglied erfolgreich aktualisiert",
+        "ldapMailBoardOnly": "LDAP-Mail ändert nur der Vorstand",
         "exportFailed": "Mitglieder konnten nicht exportiert werden",
         "importedCount": "{count} Mitglied(er) erfolgreich importiert",
         "importedLinkedFragment": ", {count} automatisch mit LDAP verknüpft",

@@ -15,6 +15,7 @@ import { ZodError } from 'zod';
 // Ensure JWT secret is set in production; warn in development
 const JWT_SECRET = process.env['JWT_SECRET']
 import { logger as appLogger } from './common/logger'
+import { jwtSecretProblem } from './common/jwt'
 import { assertEncryptionKey } from './common/crypto'
 import { encryptPlaintextBankDetails } from './services/memberService'
 import { verifyMailServer } from './services/emailService'
@@ -43,6 +44,22 @@ if (!JWT_SECRET) {
   } else {
     appLogger.warn('JWT_SECRET is not set. Protected routes will reject requests if used.');
   }
+} else {
+  const problem = jwtSecretProblem(JWT_SECRET)
+  if (problem) {
+    if (process.env['NODE_ENV'] === 'production') {
+      appLogger.error(problem)
+      process.exit(1)
+    } else {
+      appLogger.warn(problem)
+    }
+  }
+}
+
+// Without it every visitor shares the proxy's address: rate limits and the
+// audit log would see one client
+if (process.env['NODE_ENV'] === 'production' && process.env['TRUST_PROXY'] !== 'true') {
+  appLogger.warn('TRUST_PROXY is not true in production; behind a reverse proxy all clients appear with its address')
 }
 
 // Warn if LDAP traffic isn't encrypted in production (credentials/binds would travel in cleartext).

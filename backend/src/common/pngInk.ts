@@ -17,6 +17,32 @@ import { logger } from './logger'
 
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
+/**
+ * Largest signature accepted. A browser canvas of the form is far smaller;
+ * the cap keeps a forged IHDR from making the PDF renderer allocate gigabytes.
+ */
+export const MAX_PNG_WIDTH = 3000
+export const MAX_PNG_HEIGHT = 1500
+
+/**
+ * Is this a PNG with a sane header? Checks the signature, that IHDR comes
+ * first and that the dimensions are within the caps. Nothing is decoded.
+ */
+export function isAcceptablePng(png: Buffer): boolean {
+  if (png.length < PNG_MAGIC.length + 8 + 13 || !png.subarray(0, PNG_MAGIC.length).equals(PNG_MAGIC)) {
+    return false
+  }
+
+  const ihdrAt = PNG_MAGIC.length
+  if (png.readUInt32BE(ihdrAt) !== 13 || png.toString('ascii', ihdrAt + 4, ihdrAt + 8) !== 'IHDR') {
+    return false
+  }
+
+  const width = png.readUInt32BE(ihdrAt + 8)
+  const height = png.readUInt32BE(ihdrAt + 12)
+  return width > 0 && height > 0 && width <= MAX_PNG_WIDTH && height <= MAX_PNG_HEIGHT
+}
+
 type Chunk = { type: string; data: Buffer }
 
 function readChunks(png: Buffer): Chunk[] {
@@ -137,6 +163,9 @@ export function blackenPngInk(png: Buffer): Buffer {
 
     const width = ihdr.data.readUInt32BE(0)
     const height = ihdr.data.readUInt32BE(4)
+    if (width === 0 || height === 0 || width > MAX_PNG_WIDTH || height > MAX_PNG_HEIGHT) {
+      return png
+    }
     const bitDepth = ihdr.data.readUInt8(8)
     const colorType = ihdr.data.readUInt8(9)
     const interlace = ihdr.data.readUInt8(12)
@@ -152,7 +181,9 @@ export function blackenPngInk(png: Buffer): Buffer {
       return png
     }
 
-    const pixels = unfilter(inflateSync(idat), width, height, bpp)
+    // Never inflate to more than the header promises
+    const expected = (width * bpp + 1) * height
+    const pixels = unfilter(inflateSync(idat, { maxOutputLength: expected }), width, height, bpp)
 
     // Red, green and blue to zero; alpha, and so the shape, untouched
     for (let i = 0; i < pixels.length; i += bpp) {

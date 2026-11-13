@@ -2,6 +2,7 @@ import { db } from '../db/index'
 import { membershipApplications } from '../db/schema'
 import { and, eq, lt } from 'drizzle-orm'
 import { logger } from '../common/logger'
+import { deleteExpiredChallenges } from '../common/captchaReplay'
 
 /**
  * Retention of membership applications (see docs/6-membership-application.md).
@@ -42,6 +43,8 @@ async function deleteOlderThan(
 export async function runRetention(): Promise<{ unconfirmed: number; rejected: number }> {
   const unconfirmed = await deleteOlderThan('unconfirmed', UNCONFIRMED_MAX_AGE_DAYS)
   const rejected = await deleteOlderThan('rejected', REJECTED_MAX_AGE_DAYS)
+  // Used captcha challenges only matter until they expire
+  await deleteExpiredChallenges()
   return { unconfirmed, rejected }
 }
 

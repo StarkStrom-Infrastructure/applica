@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "members_ldap_uid_unique" ON "members" USING btree ("ldap_uid") WHERE "members"."ldap_uid" IS NOT NULL;

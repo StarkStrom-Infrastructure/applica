@@ -78,8 +78,8 @@ function buildSearchFilter(filter: LdapUserFilter): string {
 }
 
 /**
- * Hash password using SSHA (Salted SHA-1)
- * More secure than plain SHA as it includes a random salt
+ * Hash the initial password of a newly created user (SSHA, salted SHA-1).
+ * Never used for updates: Applica does not write passwords of existing users.
  */
 export function hashPassword(password: string): string {
   const salt = randomBytes(16)
@@ -228,11 +228,6 @@ export async function updateLdapUser(
     }
   }
 
-  // Update password if provided
-  if (update.userPassword) {
-    addReplace('userPassword', hashPassword(update.userPassword))
-  }
-
   // Update common name based on given and surname
   if (update.givenName || update.sn) {
     const firstName = update.givenName || user.givenName
@@ -280,7 +275,7 @@ export async function deleteLdapUser(client: Client, uid: string): Promise<void>
   logger.info(`User ${uid} deleted from LDAP`, { dn: user.dn })
 
   // Clean up database records
-  await deleteUserFromDatabase(user.mail)
+  await deleteUserFromDatabase(user.uid)
 }
 
 /**
@@ -336,12 +331,8 @@ export async function deleteLdapUsersBatch(
   }
 
   // Clean up database records for successful deletions
-  const emails = users
-    .filter((u) => successful.includes(u.uid))
-    .map((u) => u.mail)
-
-  if (emails.length > 0) {
-    await deleteUsersFromDatabase(emails)
+  if (successful.length > 0) {
+    await deleteUsersFromDatabase(successful)
   }
 
   logger.info(`Batch delete completed`, {

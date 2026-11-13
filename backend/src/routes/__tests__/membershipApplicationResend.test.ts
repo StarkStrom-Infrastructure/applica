@@ -1,5 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterAll } from 'bun:test'
-import { sign } from 'hono/jwt'
+import { signToken } from '../../common/jwt'
 
 /**
  * Resending the confirmation mail from the portal: admin only, only for
@@ -105,7 +105,7 @@ async function resend(id: number | string, auth: boolean = true): Promise<Respon
 const unconfirmed = (): Row => ({ id: 7, status: 'unconfirmed', firstName: 'Erika', emailPrivate: 'erika@example.org' })
 
 beforeEach(async () => {
-  jwt = await sign({ sub: 'leader1', exp: Math.floor(Date.now() / 1000) + 3600 }, process.env['JWT_SECRET'] as string, 'HS256')
+  jwt = await signToken({ sub: 'leader1', exp: Math.floor(Date.now() / 1000) + 3600 }, process.env['JWT_SECRET'] as string)
   leader = true
   updateResult = []
   selectResult = []
