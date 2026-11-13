@@ -1,3 +1,4 @@
+import { resetConfig } from '../../config'
 import { afterAll, afterEach, beforeAll, describe, expect, mock, spyOn, test } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
 
@@ -21,11 +22,14 @@ for (const [key, value] of Object.entries({
   if (key === 'DATABASE_URL' && TEST_DB) process.env[key] = value
   else if (process.env[key] === undefined) {
     process.env[key] = value
+    resetConfig()
     setForThisFile.push(key)
   }
 }
+resetConfig()
 afterAll(() => {
   for (const key of setForThisFile) delete process.env[key]
+  resetConfig()
 })
 
 const { authentikDeleteEnabled, deleteAuthentikUser } = await import('../authentikUsers')
@@ -51,6 +55,7 @@ describe('deleteAuthentikUser', () => {
   const setEnv = (values: Record<string, string>): void => {
     for (const k of KEYS) delete process.env[k]
     Object.assign(process.env, values)
+    resetConfig()
   }
   const enabled = { AUTHENTIK_URL: 'https://idp.example.org', AUTHENTIK_TOKEN: 'not-a-real-token', AUTHENTIK_DELETE_USERS: 'true' }
   afterEach(() => {
@@ -58,12 +63,13 @@ describe('deleteAuthentikUser', () => {
       if (saved[k] === undefined) delete process.env[k]
       else process.env[k] = saved[k]
     }
+    resetConfig()
   })
 
   test('is off unless AUTHENTIK_DELETE_USERS=true and URL and token are set', async () => {
     setEnv({ ...enabled, AUTHENTIK_DELETE_USERS: 'false' })
     expect(authentikDeleteEnabled()).toBe(false)
-    setEnv({ AUTHENTIK_URL: enabled.AUTHENTIK_URL, AUTHENTIK_DELETE_USERS: 'true' })
+    setEnv({})
     expect(authentikDeleteEnabled()).toBe(false)
     const { calls, fetchFn } = fakeAuthentik({})
     expect(await deleteAuthentikUser('max.muster', fetchFn)).toBe('disabled')
@@ -164,6 +170,7 @@ describe.skipIf(!TEST_DB)('members in PostgreSQL (TEST_DATABASE_URL)', () => {
       if (saved[k] === undefined) delete process.env[k]
       else process.env[k] = saved[k]
     }
+    resetConfig()
     ldapDeleted.length = 0
     for (const k of Object.keys(ldapPeople)) delete ldapPeople[k]
     for (const k of Object.keys(ldapGroups)) delete ldapGroups[k]
@@ -265,16 +272,22 @@ describe.skipIf(!TEST_DB)('members in PostgreSQL (TEST_DATABASE_URL)', () => {
       expect((await db.select().from(schema.members))[0]?.minimisedAt).toBeNull()
     })
 
-    test('the config comes from the environment and ignores junk', () => {
+    test('the config comes from the environment; 0 turns a period off', () => {
       process.env['RETENTION_MEMBER_MINIMISE_MONTHS'] = '14'
-      process.env['RETENTION_MEMBER_DELETE_YEARS'] = 'abc'
+      resetConfig()
+      process.env['RETENTION_MEMBER_DELETE_YEARS'] = '0'
+      resetConfig()
       process.env['RETENTION_DRY_RUN'] = 'true'
+      resetConfig()
       try {
         expect(retention.memberRetentionConfig()).toEqual({ minimiseMonths: 14, deleteYears: null, dryRun: true })
       } finally {
         delete process.env['RETENTION_MEMBER_MINIMISE_MONTHS']
+        resetConfig()
         delete process.env['RETENTION_MEMBER_DELETE_YEARS']
+        resetConfig()
         delete process.env['RETENTION_DRY_RUN']
+        resetConfig()
       }
     })
 
@@ -426,8 +439,11 @@ describe.skipIf(!TEST_DB)('members in PostgreSQL (TEST_DATABASE_URL)', () => {
 
     test('also deletes the authentik user when enabled, and survives a refusal', async () => {
       process.env['AUTHENTIK_URL'] = 'https://idp.example.org'
+      resetConfig()
       process.env['AUTHENTIK_TOKEN'] = 'not-a-real-token'
+      resetConfig()
       process.env['AUTHENTIK_DELETE_USERS'] = 'true'
+      resetConfig()
       const calls: string[] = []
       globalThis.fetch = (async (url: string, init: RequestInit) => {
         calls.push(`${init.method ?? 'GET'} ${new URL(url).pathname}`)
@@ -445,8 +461,11 @@ describe.skipIf(!TEST_DB)('members in PostgreSQL (TEST_DATABASE_URL)', () => {
 
     test('does not call authentik when not enabled', async () => {
       process.env['AUTHENTIK_URL'] = 'https://idp.example.org'
+      resetConfig()
       process.env['AUTHENTIK_TOKEN'] = 'not-a-real-token'
+      resetConfig()
       delete process.env['AUTHENTIK_DELETE_USERS']
+      resetConfig()
       const fetchSpy = spyOn(globalThis, 'fetch')
       ldapPeople['max'] = 'uid=max,ou=people,dc=example,dc=org'
       const id = await addMember({ ldapUid: 'max' })

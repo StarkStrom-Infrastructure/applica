@@ -1,4 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterAll } from 'bun:test'
+import { resetConfig } from '../../config'
 import { signToken } from '../../common/jwt'
 
 /**
@@ -28,6 +29,7 @@ for (const [key, value] of Object.entries({
     setForThisFile.push(key)
   }
 }
+resetConfig()
 
 type Row = { id: number; status: string; firstName: string; emailPrivate: string }
 

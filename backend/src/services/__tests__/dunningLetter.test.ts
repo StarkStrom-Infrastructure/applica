@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test'
+import { resetConfig } from '../../config'
 
 // The mail service creates its transport at load time; nothing connects.
 const setForThisFile: string[] = []
@@ -14,8 +15,10 @@ for (const [key, value] of Object.entries({
     setForThisFile.push(key)
   }
 }
+resetConfig()
 afterAll(() => {
   for (const key of setForThisFile) delete process.env[key]
+  resetConfig()
 })
 
 const { composeDunningEmail, generateDunningPdf, buildParagraphs, semesterLabel } = await import(

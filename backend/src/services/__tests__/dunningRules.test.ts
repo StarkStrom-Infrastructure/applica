@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, mock, spyOn, test } from 'bun:test'
+import { resetConfig } from '../../config'
 import { readdirSync, readFileSync } from 'node:fs'
 
 // Pure rules first; the PostgreSQL part (TEST_DATABASE_URL, a throwaway
@@ -20,8 +21,10 @@ for (const [key, value] of Object.entries({
     setForThisFile.push(key)
   }
 }
+resetConfig()
 afterAll(() => {
   for (const key of setForThisFile) delete process.env[key]
+  resetConfig()
 })
 
 const { DunningDryRun, DunningStatusUpdate, semesterPeriod } = await import('../../models/dunning')

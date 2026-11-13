@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes, timingSafeEqual, createHash } from 'crypto'
 import { logger } from './logger'
+import { getConfig } from '../config'
 
 /**
  * Encryption of personal data that is stored but rarely read - currently the
@@ -21,7 +22,7 @@ function getKey(): Buffer {
     return cachedKey
   }
 
-  const raw = process.env['DATA_ENCRYPTION_KEY']
+  const raw = getConfig().dataEncryptionKey
   if (!raw) {
     throw new Error(
       'DATA_ENCRYPTION_KEY is not set. Generate one with: openssl rand -base64 32'

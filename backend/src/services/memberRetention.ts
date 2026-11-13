@@ -6,6 +6,7 @@ import { logger } from '../common/logger'
 import { withLdap } from '../withLdap'
 import { assertLdapTargetAllowed } from './ldapGuard'
 import { deleteMember } from './memberService'
+import { getConfig } from '../config'
 
 /**
  * Retention of data of former members (docs/6-membership-application.md).
@@ -31,17 +32,8 @@ import { deleteMember } from './memberService'
 
 export type MemberRetentionConfig = { minimiseMonths: number | null; deleteYears: number | null; dryRun: boolean }
 
-const positive = (value: string | undefined): number | null => {
-  const n = Number(value)
-  return Number.isFinite(n) && n > 0 ? n : null
-}
-
 export function memberRetentionConfig(): MemberRetentionConfig {
-  return {
-    minimiseMonths: positive(process.env['RETENTION_MEMBER_MINIMISE_MONTHS']),
-    deleteYears: positive(process.env['RETENTION_MEMBER_DELETE_YEARS']),
-    dryRun: process.env['RETENTION_DRY_RUN']?.trim().toLowerCase() === 'true',
-  }
+  return getConfig().retention.member
 }
 
 export type MemberRetentionResult = {

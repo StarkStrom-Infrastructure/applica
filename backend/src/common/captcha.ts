@@ -4,6 +4,7 @@ import { deriveKey } from 'altcha-lib/algorithms/pbkdf2'
 import type { Challenge, Solution } from 'altcha-lib/types'
 import { logger } from './logger'
 import { consumeChallenge } from './captchaReplay'
+import { getConfig } from '../config'
 
 /**
  * A captcha in front of the public membership application form, on top of
@@ -35,8 +36,7 @@ const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/sit
 export const CHALLENGE_MAX_AGE_MS = 30 * 60 * 1000
 
 export function captchaProvider(): CaptchaProvider {
-  const provider = (process.env['CAPTCHA_PROVIDER'] || 'none').toLowerCase()
-  return provider === 'altcha' || provider === 'turnstile' ? provider : 'none'
+  return getConfig().captcha.provider
 }
 
 export function captchaEnabled(): boolean {
@@ -51,12 +51,12 @@ export function captchaEnabled(): boolean {
  * used as a signing key itself.
  */
 export function altchaHmacKey(): string {
-  const explicit = process.env['CAPTCHA_HMAC_KEY']
+  const explicit = getConfig().captcha.hmacKey
   if (explicit) {
     return explicit
   }
 
-  const fallback = process.env['DATA_ENCRYPTION_KEY']
+  const fallback = getConfig().dataEncryptionKey
   if (!fallback) {
     throw new Error('CAPTCHA_PROVIDER=altcha needs CAPTCHA_HMAC_KEY (or DATA_ENCRYPTION_KEY)')
   }
@@ -65,7 +65,7 @@ export function altchaHmacKey(): string {
 }
 
 function turnstileSecret(): string {
-  const secret = process.env['TURNSTILE_SECRET_KEY']
+  const secret = getConfig().captcha.turnstileSecretKey
 
   if (!secret) {
     throw new Error('CAPTCHA_PROVIDER=turnstile needs TURNSTILE_SECRET_KEY')
@@ -85,7 +85,7 @@ export function publicCaptchaConfig(challengeUrl: string): PublicCaptchaConfig {
     case 'altcha':
       return { provider: 'altcha', challengeUrl }
     case 'turnstile':
-      return { provider: 'turnstile', siteKey: process.env['TURNSTILE_SITE_KEY'] || '' }
+      return { provider: 'turnstile', siteKey: getConfig().captcha.turnstileSiteKey ?? '' }
     default:
       return { provider: 'none' }
   }
@@ -106,7 +106,7 @@ const ALGORITHM = 'PBKDF2/SHA-256'
  * the rest of the form.
  */
 function cost(): number {
-  return Number(process.env['CAPTCHA_ALTCHA_COST'] || 2_000)
+  return getConfig().captcha.altchaCost
 }
 
 /**

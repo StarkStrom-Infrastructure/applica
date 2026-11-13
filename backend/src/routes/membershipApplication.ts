@@ -23,6 +23,7 @@ import {
   frontendBaseUrl,
   apiBaseUrl,
 } from '../services/emailService'
+import { getConfig } from '../config'
 
 /**
  * The public membership application form. These are the only routes that
@@ -42,7 +43,7 @@ const HOUR = 60 * 60 * 1000
 // raise it, or list that network in RATE_LIMIT_TRUSTED_NETWORKS.
 const submitRateLimit = rateLimit({
   windowMs: HOUR,
-  max: Number(process.env['APPLICATION_RATE_LIMIT'] || 5),
+  max: getConfig().rateLimit.application,
   methods: ['POST'],
 })
 // Attempts per hour to guess a confirmation token. Opening the confirmation
@@ -51,14 +52,14 @@ const submitRateLimit = rateLimit({
 // nothing about a token.
 const confirmRateLimit = rateLimit({
   windowMs: HOUR,
-  max: Number(process.env['APPLICATION_CONFIRM_RATE_LIMIT'] || 20),
+  max: getConfig().rateLimit.applicationConfirm,
   methods: ['GET', 'POST'],
 })
 // Challenges are cheap to hand out but not free: a widget asks for one per
 // visit, a reload gets another
 const challengeRateLimit = rateLimit({
   windowMs: HOUR,
-  max: Number(process.env['CAPTCHA_CHALLENGE_RATE_LIMIT'] || 60),
+  max: getConfig().rateLimit.captchaChallenge,
   methods: ['GET'],
 })
 

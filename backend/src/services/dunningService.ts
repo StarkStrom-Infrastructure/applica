@@ -6,7 +6,7 @@ import { StatusCodes } from 'http-status-codes'
 import { db } from '../db/index'
 import { dunningCases, members } from '../db/schema'
 import { logger } from '../common/logger'
-import { getEnv } from '../common/util'
+import { getConfig } from '../config'
 import { semesterPeriod, type DunningClaim, type DunningNoticeOptions, type DunningSkipReason } from '../models/dunning'
 import { useAuditLog } from './auditLog'
 import { composeDunningEmail, generateDunningPdf, letterFromSnapshot, snapshotOf, type DunningLetter } from './dunningLetter'
@@ -25,25 +25,14 @@ class Skip extends Error {
   }
 }
 
-/** Semester fee in cents; 0 is a valid value, only unset or invalid falls back */
-export function semesterFeeFromEnv(raw: string | undefined = process.env['DUNNING_SEMESTER_FEE_CENTS']): number {
-  if (raw === undefined || raw.trim() === '') return 1500
-  const n = Number(raw)
-  return Number.isInteger(n) && n >= 0 ? n : 1500
-}
-
 function dunningConfig(): { semesterFeeCents: number; bankDetails: string; footer: string } {
-  const bankDetails = process.env['DUNNING_BANK_DETAILS']?.replace(/\\n/g, '\n').trim()
+  const { bankDetails, footer, semesterFeeCents } = getConfig().dunning
   if (!bankDetails) {
     throw new HTTPException(StatusCodes.SERVICE_UNAVAILABLE, {
       message: 'DUNNING_BANK_DETAILS is not configured',
     })
   }
-  return {
-    semesterFeeCents: semesterFeeFromEnv(),
-    bankDetails,
-    footer: (process.env['DUNNING_FOOTER'] || '').replace(/\\n/g, '\n').trim(),
-  }
+  return { semesterFeeCents, bankDetails, footer }
 }
 
 /** The calendar day in the club's time zone, as YYYY-MM-DD */
@@ -148,8 +137,8 @@ async function sendNotice(to: string, letter: DunningLetter, caseId: number): Pr
     [{ filename: 'Mahnung.pdf', content: Buffer.from(pdf), contentType: 'application/pdf' }],
     {
       // Optional, as the mail server has to allow the app's login to send from it
-      fromEmail: process.env['DUNNING_FROM_EMAIL'],
-      replyTo: process.env['SMTP_BOARD_EMAIL'] || getEnv('SMTP_REPLY_TO'),
+      fromEmail: getConfig().dunning.fromEmail,
+      replyTo: getConfig().smtp.boardEmail,
     }
   )
 }

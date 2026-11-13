@@ -3,6 +3,7 @@ import { db } from '../db/index'
 import { authentikRecoveryJobs, members } from '../db/schema'
 import { logger } from '../common/logger'
 import { sendEmail } from './emailService'
+import { getConfig } from '../config'
 
 /**
  * Welcome mail of new members, held back until authentik knows the user.
@@ -35,10 +36,7 @@ const TICK_MS = 15_000
 const KEEP_DAYS = 30
 
 export function authentikConfig(): AuthentikConfig | null {
-  const baseUrl = process.env['AUTHENTIK_URL']?.trim().replace(/\/+$/, '')
-  const token = process.env['AUTHENTIK_TOKEN']?.trim()
-  if (!baseUrl || !token) return null
-  return { baseUrl, token }
+  return getConfig().authentik.connection
 }
 
 export const authentikEnabled = (): boolean => authentikConfig() !== null

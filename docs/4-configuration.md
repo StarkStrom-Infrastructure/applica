@@ -14,6 +14,13 @@ file has to pass them as well.
 
 ## Backend
 
+The backend validates its whole environment once at startup
+(`backend/src/config.ts`). On a missing or invalid variable it logs the
+variable names and what is wrong with them (never the values) and exits with
+status 1. An empty value counts as unset. A variable that is only needed in
+some mode (OIDC, a captcha provider, Authentik) is required exactly when that
+mode is on.
+
 ### Database
 
 | Variable | Description |

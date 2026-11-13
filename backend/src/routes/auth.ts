@@ -8,7 +8,6 @@ import { logger } from '../common/logger'
 import { escapeLdapFilter } from '../common/util'
 import { useAuditLog } from '../services/auditLog'
 import { signToken } from '../common/jwt'
-import { env } from 'hono/adapter'
 import { rateLimit } from '../middleware/rateLimit'
 import { requireAuth } from '../middleware/auth'
 import { clientIp } from '../common/clientIp'
@@ -27,12 +26,12 @@ import {
   HANDSHAKE_MAX_AGE_SECONDS,
 } from '../auth/oidc'
 import { isPortalUser, isMember, isBoardMember, memberSelfServiceEnabled, MEMBER_ROLE } from '../middleware/auth'
+import { getConfig } from '../config'
 
 export const app = new Hono().basePath('/auth')
 
 /** Public address of the portal, for the redirects of the OIDC flow */
-const frontendUrl = (): string =>
-  (process.env['FRONTEND_ORIGIN'] || 'http://localhost:3000').split(',')[0].trim().replace(/\/$/, '')
+const frontendUrl = (): string => getConfig().http.frontendUrl
 
 // Stricter limit on login to slow down credential brute-forcing
 // Guessing passwords is the thing this stops, so it stays tight. A board
@@ -42,7 +41,7 @@ app.use(
   '/login',
   rateLimit({
     windowMs: 60_000,
-    max: Number(process.env['LOGIN_RATE_LIMIT'] || 10),
+    max: getConfig().rateLimit.login,
     methods: ['POST'],
   })
 )
@@ -70,7 +69,7 @@ app.get('/oidc/login', async (c) => {
     setCookie(c, HANDSHAKE_COOKIE, sealHandshake(handshake), {
       httpOnly: true,
       sameSite: 'Lax',
-      secure: process.env['NODE_ENV'] === 'production',
+      secure: getConfig().isProduction,
       path: '/',
       maxAge: HANDSHAKE_MAX_AGE_SECONDS,
     })
@@ -132,7 +131,7 @@ app.get('/oidc/callback', async (c) => {
     role = MEMBER_ROLE
   }
 
-  const secret = env<{ JWT_SECRET: string }>(c).JWT_SECRET
+  const secret = getConfig().jwtSecret
   if (!secret) {
     logger.error('JWT_SECRET missing while completing the OIDC login')
     return c.redirect(`${frontendUrl()}/login?error=server`, StatusCodes.SEE_OTHER)
@@ -153,10 +152,10 @@ app.get('/oidc/callback', async (c) => {
   // deliberately isn't httpOnly
   setCookie(c, 'jwtToken', token, {
     sameSite: 'Lax',
-    secure: process.env['NODE_ENV'] === 'production',
+    secure: getConfig().isProduction,
     path: '/',
     maxAge: 30 * 60,
-    ...(process.env['COOKIE_DOMAIN'] ? { domain: process.env['COOKIE_DOMAIN'] } : {}),
+    ...(getConfig().http.cookieDomain ? { domain: getConfig().http.cookieDomain } : {}),
   })
 
   logAuthenticationAttempt(identity.username, true, 'Successful OIDC login')
@@ -236,7 +235,7 @@ app.post('/login', zValidator('json', Login, (result, c) => {
     return c.json({
       // isBoard only steers the UI (hides bank inputs); the routes check the group themselves
       user: { ...payload, isBoard: await isBoardMember(payload.sub).catch(() => false) },
-      token: await signToken(payload, env<{ JWT_SECRET: string }>(c).JWT_SECRET),
+      token: await signToken(payload, getConfig().jwtSecret as string),
     })
   } catch (err) {
     if (err instanceof HTTPException) {

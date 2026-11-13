@@ -1,6 +1,5 @@
 import type { Context, Next } from 'hono'
 import { jwt } from 'hono/jwt'
-import { env } from 'hono/adapter'
 import { HTTPException } from 'hono/http-exception'
 import { StatusCodes } from 'http-status-codes'
 import { ldapConfig } from '../ldap'
@@ -8,6 +7,7 @@ import { withLdap } from '../withLdap'
 import { escapeLdapFilter } from '../common/util'
 import { jwtVerification } from '../common/jwt'
 import { logger } from '../common/logger'
+import { getConfig } from '../config'
 
 /**
  * Require a valid JWT on the request. Reads JWT_SECRET per-request instead of at
@@ -18,7 +18,7 @@ export function requireAuth(
   options: { allowMember?: boolean } = {}
 ): (c: Context, next: Next) => Promise<Response | void> {
   return async (c: Context, next: Next) => {
-    const secret = env<{ JWT_SECRET: string }>(c).JWT_SECRET
+    const secret = getConfig().jwtSecret
 
     if (!secret) {
       logger.error('JWT_SECRET missing in environment for protected route')
@@ -49,7 +49,7 @@ export function isMemberToken(c: Context): boolean {
 
 /** Member self-service is opt-in: MEMBER_SELF_SERVICE=true and a member group */
 export function memberSelfServiceEnabled(): boolean {
-  return process.env['MEMBER_SELF_SERVICE'] === 'true' && !!ldapConfig.memberDn
+  return getConfig().auth.memberSelfService && !!ldapConfig.memberDn
 }
 
 /** Is this LDAP uid currently in the member group? False while self-service is off. */

@@ -1,6 +1,6 @@
 import nodemailer from 'nodemailer';
 import type { SentMessageInfo } from 'nodemailer';
-import { getEnv } from '../common/util';
+import { getConfig } from '../config';
 import { logger } from '../common/logger';
 import deEmail from '../i18n/locales/de/email.json';
 import enEmail from '../i18n/locales/en/email.json';
@@ -10,19 +10,19 @@ import { interpolate } from '../i18n/interpolate';
 /**
  * Create reusable transporter with nodemailer settings.
  */
+const smtp = getConfig().smtp;
+
 export const transporter = nodemailer.createTransport({
-    host: getEnv('SMTP_HOST'),
-    port: parseInt(getEnv('SMTP_PORT'), 10),
-    secure: getEnv('SMTP_PORT') === '465',
+    host: smtp.host,
+    port: smtp.port,
+    secure: smtp.secure,
     // Optional: relays like the test stack's Mailcatcher don't take a login
-    auth: process.env['SMTP_USER']
-        ? { user: process.env['SMTP_USER'], pass: getEnv('SMTP_PASS') }
-        : undefined,
+    auth: smtp.user ? { user: smtp.user, pass: smtp.pass as string } : undefined,
     // An unreachable mail server must fail quickly instead of holding a
     // request open for minutes (nodemailer defaults to 2 minutes)
-    connectionTimeout: Number(process.env['SMTP_TIMEOUT_MS']) || 10_000,
-    greetingTimeout: Number(process.env['SMTP_TIMEOUT_MS']) || 10_000,
-    socketTimeout: Number(process.env['SMTP_TIMEOUT_MS']) || 20_000,
+    connectionTimeout: smtp.timeoutMs ?? 10_000,
+    greetingTimeout: smtp.timeoutMs ?? 10_000,
+    socketTimeout: smtp.timeoutMs ?? 20_000,
 });
 
 /**
@@ -119,14 +119,14 @@ export const sendEmail = async (email: string, username: string, _locale: Suppor
 
     try {
         const info = await transporter.sendMail({
-            from: `"${getEnv('SMTP_FROM_NAME')}" <${getEnv('SMTP_FROM_EMAIL')}>`,
+            from: `"${getConfig().smtp.fromName}" <${getConfig().smtp.fromEmail}>`,
             to: email,
             subject,
             text,
             html,
             headers: {
                 'X-Mailer': 'nodemailer',
-                'Reply-To': getEnv('SMTP_REPLY_TO'),
+                'Reply-To': getConfig().smtp.replyTo,
             }
         });
 
@@ -152,7 +152,7 @@ const applicationCopy = <K extends keyof typeof deApplication>(kind: K): Record<
 
 /** First configured frontend origin - the public address of the portal */
 const frontendBaseUrl = (): string =>
-    (process.env['FRONTEND_ORIGIN'] || 'http://localhost:3000').split(',')[0].trim().replace(/\/$/, '');
+    getConfig().http.frontendUrl;
 
 /**
  * Public address of this API, as a browser reaches it - for the captcha
@@ -160,7 +160,7 @@ const frontendBaseUrl = (): string =>
  * portal instead (a page with a button, see routes/membershipApplication.ts).
  */
 const apiBaseUrl = (): string =>
-    (process.env['PUBLIC_API_BASE_URL'] || 'http://localhost:8080/api').trim().replace(/\/$/, '');
+    getConfig().http.publicApiBaseUrl;
 
 /**
  * What nodemailer puts on its errors, and what actually helps when mail
@@ -193,11 +193,11 @@ const describeMailError = (error: unknown): Record<string, unknown> => {
         responseCode: err?.responseCode,
         serverResponse: err?.response,
         smtp: {
-            host: process.env['SMTP_HOST'],
-            port: process.env['SMTP_PORT'],
-            secure: process.env['SMTP_PORT'] === '465',
+            host: getConfig().smtp.host,
+            port: getConfig().smtp.port,
+            secure: getConfig().smtp.secure,
             startedFrom: err?.address ? `${err.address}:${err.port ?? ''}` : undefined,
-            withLogin: Boolean(process.env['SMTP_USER']),
+            withLogin: Boolean(getConfig().smtp.user),
         },
     };
 };
@@ -211,9 +211,9 @@ export const verifyMailServer = async (): Promise<void> => {
     try {
         await transporter.verify();
         logger.info('SMTP server reachable', {
-            host: process.env['SMTP_HOST'],
-            port: process.env['SMTP_PORT'],
-            withLogin: Boolean(process.env['SMTP_USER']),
+            host: getConfig().smtp.host,
+            port: getConfig().smtp.port,
+            withLogin: Boolean(getConfig().smtp.user),
         });
     } catch (error) {
         logger.error('SMTP server not reachable - mails will fail', describeMailError(error));
@@ -233,14 +233,14 @@ export const sendMail = async (
 ): Promise<SentMessageInfo> => {
     try {
         const info = await transporter.sendMail({
-            from: `"${getEnv('SMTP_FROM_NAME')}" <${sender?.fromEmail || getEnv('SMTP_FROM_EMAIL')}>`,
+            from: `"${getConfig().smtp.fromName}" <${sender?.fromEmail || getConfig().smtp.fromEmail}>`,
             to,
             subject,
             text,
             html,
             headers: {
                 'X-Mailer': 'nodemailer',
-                'Reply-To': sender?.replyTo || getEnv('SMTP_REPLY_TO'),
+                'Reply-To': sender?.replyTo || getConfig().smtp.replyTo,
             },
             ...(attachments ? { attachments } : {}),
         });
@@ -306,7 +306,7 @@ export const sendApplicationBoardNotification = async (
 ): Promise<SentMessageInfo> => {
     const { subject, text, html } = composeApplicationBoardNotification(application);
     return sendMail(
-        process.env['SMTP_BOARD_EMAIL'] || getEnv('SMTP_REPLY_TO'),
+        getConfig().smtp.boardEmail,
         subject,
         text,
         html,

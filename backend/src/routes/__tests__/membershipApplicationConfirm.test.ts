@@ -1,4 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterAll } from 'bun:test'
+import { resetConfig } from '../../config'
 
 /**
  * The confirmation link of the application mail. Mail scanners open every
@@ -31,6 +32,7 @@ for (const [key, value] of Object.entries({
     setForThisFile.push(key)
   }
 }
+resetConfig()
 
 type Row = { id: number; status: string; confirmationExpiresAt: Date | null; confirmedAt: Date | null }
 

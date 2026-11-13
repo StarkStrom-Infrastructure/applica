@@ -1,6 +1,7 @@
 import * as client from 'openid-client'
 import { logger } from '../common/logger'
 import { encrypt, decrypt } from '../common/crypto'
+import { getConfig } from '../config'
 
 /**
  * Login through an OpenID Connect provider (the club runs Authentik), as an
@@ -17,8 +18,7 @@ import { encrypt, decrypt } from '../common/crypto'
 export type AuthMode = 'ldap' | 'oidc' | 'both'
 
 export function authMode(): AuthMode {
-  const mode = (process.env['AUTH_MODE'] || 'ldap').toLowerCase()
-  return mode === 'oidc' || mode === 'both' ? mode : 'ldap'
+  return getConfig().auth.mode
 }
 
 export function oidcEnabled(): boolean {
@@ -37,24 +37,17 @@ type OidcConfig = {
   scope: string
   /** Claim that holds the LDAP username (uid), e.g. preferred_username */
   usernameClaim: string
+  /** http to the provider; only for the test stack */
+  allowInsecure: boolean
 }
 
 export function oidcConfig(): OidcConfig {
-  const required = ['OIDC_ISSUER', 'OIDC_CLIENT_ID', 'OIDC_CLIENT_SECRET', 'OIDC_REDIRECT_URI']
-  const missing = required.filter((key) => !process.env[key])
-
-  if (missing.length > 0) {
-    throw new Error(`AUTH_MODE includes OIDC but these are not set: ${missing.join(', ')}`)
+  const oidc = getConfig().auth.oidc
+  if (!oidc) {
+    throw new Error('OIDC is not enabled (AUTH_MODE=ldap)')
   }
 
-  return {
-    issuer: process.env['OIDC_ISSUER'] as string,
-    clientId: process.env['OIDC_CLIENT_ID'] as string,
-    clientSecret: process.env['OIDC_CLIENT_SECRET'] as string,
-    redirectUri: process.env['OIDC_REDIRECT_URI'] as string,
-    scope: process.env['OIDC_SCOPE'] || 'openid profile email',
-    usernameClaim: process.env['OIDC_USERNAME_CLAIM'] || 'preferred_username',
-  }
+  return oidc
 }
 
 let discovered: Promise<client.Configuration> | null = null
@@ -65,7 +58,7 @@ async function configuration(): Promise<client.Configuration> {
     const cfg = oidcConfig()
     // http is refused unless allowed on purpose - for the test stack, never
     // for a real provider
-    const insecure = process.env['OIDC_ALLOW_INSECURE'] === 'true'
+    const insecure = cfg.allowInsecure
     if (insecure) {
       logger.warn('OIDC: plain http allowed (OIDC_ALLOW_INSECURE=true) - only do this in testing')
     }
@@ -147,7 +140,7 @@ export function provesMfa(identity: Pick<OidcIdentity, 'amr'>): boolean {
 
 /** MEMBER_REQUIRE_MFA: members must have used a second factor at the provider */
 export function memberMfaRequired(): boolean {
-  return process.env['MEMBER_REQUIRE_MFA'] === 'true'
+  return getConfig().auth.memberRequireMfa
 }
 
 /**

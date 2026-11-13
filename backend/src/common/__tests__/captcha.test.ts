@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test'
+import { resetConfig } from '../../config'
 
 // The replay store is the database; here it is a set
 const used = new Set<string>()
@@ -21,8 +22,11 @@ const keys = ['CAPTCHA_PROVIDER', 'CAPTCHA_HMAC_KEY', 'DATA_ENCRYPTION_KEY', 'CA
 beforeAll(() => {
   for (const k of keys) saved[k] = process.env[k]
   process.env['CAPTCHA_PROVIDER'] = 'altcha'
+  resetConfig()
   process.env['CAPTCHA_HMAC_KEY'] = 'captcha-test-key'
+  resetConfig()
   process.env['CAPTCHA_ALTCHA_COST'] = '10'
+  resetConfig()
 })
 
 afterAll(() => {
@@ -30,6 +34,7 @@ afterAll(() => {
     if (saved[k] === undefined) delete process.env[k]
     else process.env[k] = saved[k]
   }
+  resetConfig()
 })
 
 async function solvedToken(): Promise<string> {
@@ -63,18 +68,24 @@ describe('altchaHmacKey', () => {
 
   test('the fallback is derived from DATA_ENCRYPTION_KEY, never the key itself', () => {
     delete process.env['CAPTCHA_HMAC_KEY']
+    resetConfig()
     process.env['DATA_ENCRYPTION_KEY'] = 'raw-data-key'
+    resetConfig()
     const derived = altchaHmacKey()
     expect(derived).not.toBe('raw-data-key')
     expect(derived).toBe(altchaHmacKey())
     expect(derived).toMatch(/^[0-9a-f]{64}$/)
     process.env['CAPTCHA_HMAC_KEY'] = 'captcha-test-key'
+    resetConfig()
   })
 
   test('no key at all is an error', () => {
     delete process.env['CAPTCHA_HMAC_KEY']
+    resetConfig()
     delete process.env['DATA_ENCRYPTION_KEY']
+    resetConfig()
     expect(() => altchaHmacKey()).toThrow()
     process.env['CAPTCHA_HMAC_KEY'] = 'captcha-test-key'
+    resetConfig()
   })
 })

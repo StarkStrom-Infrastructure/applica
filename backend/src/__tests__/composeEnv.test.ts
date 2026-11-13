@@ -25,8 +25,11 @@ const NOT_DOCUMENTED: Record<string, string> = {
 const ENV_READ = [
   /process\.env\[\s*['"]([A-Z][A-Z0-9_]*)['"]\s*\]/g,
   /process\.env\.([A-Z][A-Z0-9_]*)/g,
-  /getEnv\(\s*['"]([A-Z][A-Z0-9_]*)['"]\s*\)/g,
 ]
+
+// src/config.ts reads the environment through the keys of its schema
+const CONFIG = join(SRC, 'config.ts')
+const SCHEMA_KEYS = /^ {2}([A-Z][A-Z0-9_]*): /gm
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -42,6 +45,9 @@ function variablesReadByBackend(): Set<string> {
     const code = readFileSync(file, 'utf8')
     for (const pattern of ENV_READ) {
       for (const match of code.matchAll(pattern)) names.add(match[1] as string)
+    }
+    if (file === CONFIG) {
+      for (const match of code.matchAll(SCHEMA_KEYS)) names.add(match[1] as string)
     }
   }
   return names

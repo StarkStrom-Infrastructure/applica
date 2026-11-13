@@ -1,3 +1,4 @@
+import { getConfig } from '../config'
 /**
  * Addresses that are not rate limited.
  *
@@ -144,7 +145,7 @@ function inNetwork(address: Uint8Array, network: Network): boolean {
 }
 
 export function trustedNetworks(): Network[] {
-  const raw = process.env['RATE_LIMIT_TRUSTED_NETWORKS'] || ''
+  const raw = getConfig().http.trustedNetworks
 
   if (!cached || cached.raw !== raw) {
     const networks: Network[] = []

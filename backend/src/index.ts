@@ -1,3 +1,4 @@
+import { configWarnings } from './checkConfig'
 import { Hono } from 'hono';
 // removed hono logger import to avoid name collision with app logger
 import { cors } from 'hono/cors';
@@ -12,62 +13,27 @@ import { rateLimit } from './middleware/rateLimit'
 import { ReasonPhrases, StatusCodes } from 'http-status-codes';
 import { ZodError } from 'zod';
 
-// Ensure JWT secret is set in production; warn in development
-const JWT_SECRET = process.env['JWT_SECRET']
 import { logger as appLogger } from './common/logger'
-import { jwtSecretProblem } from './common/jwt'
-import { assertEncryptionKey } from './common/crypto'
+import { getConfig } from './config'
 import { verifyMailServer } from './services/emailService'
 import { authMode, oidcEnabled, oidcConfig } from './auth/oidc'
 import { startRetentionJob } from './services/retention'
 import { startAuthentikRecoveryWorker } from './services/authentikRecovery'
 import { captchaEnabled, captchaProvider, createAltchaChallenge } from './common/captcha'
 
-// Bank details of membership applications are encrypted with this key; a
-// missing or malformed one must fail at startup, not on the first application
-try {
-  assertEncryptionKey()
-} catch (err) {
-  if (process.env['NODE_ENV'] === 'production') {
-    appLogger.error('DATA_ENCRYPTION_KEY is invalid', { err: String(err) })
-    process.exit(1)
-  } else {
-    appLogger.warn('DATA_ENCRYPTION_KEY is not set. Membership applications will fail.', { err: String(err) })
-  }
-}
-
-if (!JWT_SECRET) {
-  if (process.env['NODE_ENV'] === 'production') {
-    appLogger.error('JWT_SECRET must be set in production environment')
-    process.exit(1)
-  } else {
-    appLogger.warn('JWT_SECRET is not set. Protected routes will reject requests if used.');
-  }
-} else {
-  const problem = jwtSecretProblem(JWT_SECRET)
-  if (problem) {
-    if (process.env['NODE_ENV'] === 'production') {
-      appLogger.error(problem)
-      process.exit(1)
-    } else {
-      appLogger.warn(problem)
-    }
-  }
-}
+// The environment was validated by ./checkConfig, the first import
+const config = getConfig()
+for (const warning of configWarnings) appLogger.warn(warning)
 
 // Without it every visitor shares the proxy's address: rate limits and the
 // audit log would see one client
-if (process.env['NODE_ENV'] === 'production' && process.env['TRUST_PROXY'] !== 'true') {
+if (config.isProduction && !config.http.trustProxy) {
   appLogger.warn('TRUST_PROXY is not true in production; behind a reverse proxy all clients appear with its address')
 }
 
 // Warn if LDAP traffic isn't encrypted in production (credentials/binds would travel in cleartext).
 // Either implicit TLS (ldaps://) or STARTTLS (LDAP_START_TLS=true) satisfies this.
-if (
-  process.env['NODE_ENV'] === 'production' &&
-  !process.env['LDAP_URL']?.startsWith('ldaps://') &&
-  process.env['LDAP_START_TLS'] !== 'true'
-) {
+if (config.isProduction && !config.ldap.url.startsWith('ldaps://') && !config.ldap.startTls) {
   appLogger.error('LDAP_URL is not using ldaps:// and LDAP_START_TLS is not set in production; LDAP traffic (including bind passwords) will be sent in cleartext')
 }
 
@@ -98,11 +64,6 @@ if (oidcEnabled()) {
 if (captchaEnabled()) {
   const provider = captchaProvider()
 
-  if (provider === 'turnstile' && !process.env['TURNSTILE_SITE_KEY']) {
-    appLogger.error('CAPTCHA_PROVIDER=turnstile needs TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY')
-    process.exit(1)
-  }
-
   if (provider === 'altcha') {
     try {
       await createAltchaChallenge()
@@ -120,13 +81,11 @@ const app = new Hono().basePath('/api');
 // Limit request body size - increased for CSV imports
 const MAX_BODY_BYTES = 50 * 1024 * 1024
 
-const FRONTEND_ORIGINS = (process.env['FRONTEND_ORIGIN'] || 'http://localhost:3000')
-  .split(',')
-  .map((s) => s.trim())
+const FRONTEND_ORIGINS = config.http.frontendOrigins
 
 // CORS: Allow no-origin requests (curl, server-to-server, non-browser clients)
 // Set ALLOW_NO_ORIGIN=false in production if you want to restrict to browsers only
-const ALLOW_NO_ORIGIN = process.env['ALLOW_NO_ORIGIN'] !== 'false'
+const ALLOW_NO_ORIGIN = config.http.allowNoOrigin
 
 // Log configured origins at startup to aid debugging in production
 appLogger.info('Configured FRONTEND_ORIGIN(s)', { FRONTEND_ORIGINS })
@@ -140,7 +99,7 @@ app.use(
   secureHeaders(),
   // Add a strict CSP header in production
   async (c, next) => {
-    if (process.env['NODE_ENV'] === 'production') {
+    if (config.isProduction) {
       c.header(
         'Content-Security-Policy',
         "default-src 'self'; frame-ancestors 'none'; base-uri 'self'"
@@ -171,8 +130,8 @@ app.use(
 app.use(
   '*',
   rateLimit({
-    windowMs: Number(process.env['RATE_LIMIT_WINDOW_MS'] || 60_000),
-    max: Number(process.env['RATE_LIMIT_MAX'] || 60),
+    windowMs: config.rateLimit.windowMs,
+    max: config.rateLimit.max,
   })
 )
 

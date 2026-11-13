@@ -1,4 +1,5 @@
 import { describe, expect, test, afterEach } from 'bun:test'
+import { resetConfig } from '../../config'
 import { clientIp, trustProxy } from '../clientIp'
 import type { Context } from 'hono'
 
@@ -11,14 +12,17 @@ function contextWith(headers: Record<string, string>): Context {
 
 afterEach(() => {
   delete process.env['TRUST_PROXY']
+  resetConfig()
 })
 
 describe('trustProxy', () => {
-  test('is off unless it is asked for', () => {
+  test('is off unless it is asked for (false and unset are off)', () => {
     expect(trustProxy()).toBe(false)
-    process.env['TRUST_PROXY'] = 'yes'
+    process.env['TRUST_PROXY'] = 'false'
+    resetConfig()
     expect(trustProxy()).toBe(false)
     process.env['TRUST_PROXY'] = 'true'
+    resetConfig()
     expect(trustProxy()).toBe(true)
   })
 })
@@ -40,6 +44,7 @@ describe('clientIp without a trusted proxy', () => {
 describe('clientIp behind a trusted proxy', () => {
   test('takes the last entry, the one the proxy appended', () => {
     process.env['TRUST_PROXY'] = 'true'
+    resetConfig()
     // Everything before it was supplied by the caller and can be invented
     const ip = clientIp(contextWith({ 'x-forwarded-for': '9.9.9.9, 203.0.113.7' }))
     expect(ip).toBe('203.0.113.7')
@@ -47,12 +52,14 @@ describe('clientIp behind a trusted proxy', () => {
 
   test('copes with a single entry and with stray spaces', () => {
     process.env['TRUST_PROXY'] = 'true'
+    resetConfig()
     expect(clientIp(contextWith({ 'x-forwarded-for': '203.0.113.7' }))).toBe('203.0.113.7')
     expect(clientIp(contextWith({ 'x-forwarded-for': '  203.0.113.7  ' }))).toBe('203.0.113.7')
   })
 
   test('falls back to X-Real-IP when there is no chain', () => {
     process.env['TRUST_PROXY'] = 'true'
+    resetConfig()
     expect(clientIp(contextWith({ 'x-real-ip': '203.0.113.7' }))).toBe('203.0.113.7')
   })
 })
@@ -62,11 +69,13 @@ describe('IPv4 mapped into IPv6', () => {
   // want the plain form
   test('is normalised', () => {
     process.env['TRUST_PROXY'] = 'true'
+    resetConfig()
     expect(clientIp(contextWith({ 'x-forwarded-for': '::ffff:192.0.2.1' }))).toBe('192.0.2.1')
   })
 
   test('a real IPv6 address is left alone', () => {
     process.env['TRUST_PROXY'] = 'true'
+    resetConfig()
     expect(clientIp(contextWith({ 'x-forwarded-for': '2001:db8::1' }))).toBe('2001:db8::1')
   })
 })

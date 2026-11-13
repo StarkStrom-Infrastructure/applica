@@ -1,5 +1,6 @@
 import type { Context } from 'hono'
 import { getConnInfo } from 'hono/bun'
+import { getConfig } from '../config'
 
 /**
  * The address a request really came from.
@@ -19,7 +20,7 @@ import { getConnInfo } from 'hono/bun'
  * how the portal is deployed (see docs/5-deployment.md).
  */
 export function trustProxy(): boolean {
-  return process.env['TRUST_PROXY'] === 'true'
+  return getConfig().http.trustProxy
 }
 
 export function clientIp(c: Context): string | undefined {

@@ -4,6 +4,7 @@ import { and, eq, isNull, lt, or } from 'drizzle-orm'
 import { logger } from '../common/logger'
 import { deleteExpiredChallenges } from '../common/captchaReplay'
 import { runMemberRetention } from './memberRetention'
+import { getConfig } from '../config'
 
 /**
  * Retention of membership applications (see docs/6-membership-application.md).
@@ -16,8 +17,8 @@ import { runMemberRetention } from './memberRetention'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-export const UNCONFIRMED_MAX_AGE_DAYS = Number(process.env['APPLICATION_UNCONFIRMED_DAYS']) || 14
-export const REJECTED_MAX_AGE_DAYS = Number(process.env['APPLICATION_REJECTED_DAYS']) || 180
+const UNCONFIRMED_MAX_AGE_DAYS = (): number => getConfig().retention.applicationUnconfirmedDays
+const REJECTED_MAX_AGE_DAYS = (): number => getConfig().retention.applicationRejectedDays
 
 async function deleteOlderThan(
   status: 'unconfirmed' | 'rejected',
@@ -51,8 +52,8 @@ async function deleteOlderThan(
 }
 
 export async function runRetention(): Promise<{ unconfirmed: number; rejected: number }> {
-  const unconfirmed = await deleteOlderThan('unconfirmed', UNCONFIRMED_MAX_AGE_DAYS)
-  const rejected = await deleteOlderThan('rejected', REJECTED_MAX_AGE_DAYS)
+  const unconfirmed = await deleteOlderThan('unconfirmed', UNCONFIRMED_MAX_AGE_DAYS())
+  const rejected = await deleteOlderThan('rejected', REJECTED_MAX_AGE_DAYS())
   // Used captcha challenges only matter until they expire
   await deleteExpiredChallenges()
   // Former members, off unless configured (services/memberRetention.ts)
@@ -74,8 +75,8 @@ export function startRetentionJob(intervalMs = DAY_MS): NodeJS.Timeout {
   timer.unref?.()
   logger.info('Retention job started', {
     intervalHours: intervalMs / (60 * 60 * 1000),
-    unconfirmedMaxAgeDays: UNCONFIRMED_MAX_AGE_DAYS,
-    rejectedMaxAgeDays: REJECTED_MAX_AGE_DAYS,
+    unconfirmedMaxAgeDays: UNCONFIRMED_MAX_AGE_DAYS(),
+    rejectedMaxAgeDays: REJECTED_MAX_AGE_DAYS(),
   })
   return timer
 }

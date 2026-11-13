@@ -1,4 +1,5 @@
 import { describe, expect, test, spyOn, afterAll } from 'bun:test'
+import { resetConfig } from '../../config'
 import deEmail from '../../i18n/locales/de/email.json'
 import enEmail from '../../i18n/locales/en/email.json'
 import deApplication from '../../i18n/locales/de/application.json'
@@ -25,6 +26,7 @@ for (const [key, value] of Object.entries({
     setForThisFile.push(key)
   }
 }
+resetConfig()
 
 afterAll(() => {
   for (const key of setForThisFile) {

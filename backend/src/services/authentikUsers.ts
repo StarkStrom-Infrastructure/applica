@@ -1,5 +1,6 @@
 import { logger } from '../common/logger'
 import { authentikConfig } from './authentikRecovery'
+import { getConfig } from '../config'
 
 /**
  * Removes the authentik user of a deleted member (opt-in: AUTHENTIK_DELETE_USERS=true,
@@ -18,7 +19,7 @@ type Fetch = typeof fetch
 export type AuthentikDeleteResult = 'disabled' | 'deleted' | 'not_found' | 'forbidden' | 'error'
 
 export const authentikDeleteEnabled = (): boolean =>
-  process.env['AUTHENTIK_DELETE_USERS']?.trim().toLowerCase() === 'true' && authentikConfig() !== null
+  getConfig().authentik.deleteUsers
 
 export async function deleteAuthentikUser(username: string, fetchFn: Fetch = fetch): Promise<AuthentikDeleteResult> {
   const cfg = authentikConfig()

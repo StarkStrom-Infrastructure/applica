@@ -1,17 +1,21 @@
 import { describe, expect, test, afterEach } from 'bun:test'
+import { resetConfig } from '../../config'
 import { isTrustedAddress, parseNetwork } from '../trustedNetworks'
 
 function withNetworks(value: string, fn: () => void): void {
   process.env['RATE_LIMIT_TRUSTED_NETWORKS'] = value
+  resetConfig()
   try {
     fn()
   } finally {
     delete process.env['RATE_LIMIT_TRUSTED_NETWORKS']
+    resetConfig()
   }
 }
 
 afterEach(() => {
   delete process.env['RATE_LIMIT_TRUSTED_NETWORKS']
+  resetConfig()
 })
 
 describe('nothing configured', () => {

@@ -1,4 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterAll } from 'bun:test'
+import { resetConfig } from '../../config'
 import { Hono } from 'hono'
 import { sign } from 'hono/jwt'
 import { signToken } from '../../common/jwt'
@@ -33,6 +34,7 @@ for (const [key, value] of Object.entries({
     setForThisFile.push(key)
   }
 }
+resetConfig()
 const SECRET = process.env['JWT_SECRET'] as string
 
 // Who is in which group; changed per test
@@ -135,6 +137,7 @@ app.route('/', metadata.app)
 afterAll(() => {
   mock.restore()
   for (const key of setForThisFile) delete process.env[key]
+  resetConfig()
 })
 
 /** Does the query condition carry this value (as a bound parameter)? */

@@ -16,6 +16,7 @@ import {
   DunningSend,
   DunningStatusUpdate,
 } from '../models/dunning'
+import { getConfig } from '../config'
 
 export const app = new Hono()
 
@@ -61,7 +62,7 @@ app.get('/dunning/access', requireAuth(), async (c) => {
     allowed: true,
     signerName: name,
     signerPhone: mobile,
-    semesterFeeCents: dunningService.semesterFeeFromEnv(),
+    semesterFeeCents: getConfig().dunning.semesterFeeCents,
   })
 })
 

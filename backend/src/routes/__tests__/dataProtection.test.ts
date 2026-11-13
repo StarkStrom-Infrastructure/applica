@@ -1,4 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterAll } from 'bun:test'
+import { resetConfig } from '../../config'
 import { Hono } from 'hono'
 import { signToken } from '../../common/jwt'
 import { encrypt } from '../../common/crypto'
@@ -29,6 +30,7 @@ for (const [key, value] of Object.entries({
     setForThisFile.push(key)
   }
 }
+resetConfig()
 const SECRET = process.env['JWT_SECRET'] as string
 
 const groups: Record<string, string[]> = {}
@@ -105,6 +107,7 @@ app.route('/', membershipApplications.app)
 
 afterAll(() => {
   for (const key of setForThisFile) delete process.env[key]
+  resetConfig()
 })
 
 const exp = (): number => Math.floor(Date.now() / 1000) + 600

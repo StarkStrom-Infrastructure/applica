@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { resetConfig } from '../../config'
 
 /**
  * An empty or malformed login body gets the same terse answer as wrong
@@ -18,6 +19,7 @@ for (const [key, value] of Object.entries({
 })) {
   process.env[key] ??= value
 }
+resetConfig()
 
 const { app: auth } = await import('../auth')
 const { Login } = await import('../../models/auth')

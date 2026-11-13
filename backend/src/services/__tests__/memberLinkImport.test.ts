@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, mock, spyOn, test } from 'bun:test'
+import { resetConfig } from '../../config'
 import { readdirSync, readFileSync } from 'node:fs'
 
 // The pure checks run anywhere; the rest needs TEST_DATABASE_URL (a
@@ -21,6 +22,7 @@ for (const [key, value] of Object.entries({
     setForThisFile.push(key)
   }
 }
+resetConfig()
 
 // uid -> entryUUID of the directory right now
 const directory: Record<string, string> = {}
@@ -39,6 +41,7 @@ mock.module('../../ldap', () => ({
 afterAll(() => {
   mock.module('../../ldap', () => realLdap)
   for (const key of setForThisFile) delete process.env[key]
+  resetConfig()
 })
 
 const memberService = await import('../memberService')

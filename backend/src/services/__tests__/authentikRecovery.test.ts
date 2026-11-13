@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, mock, spyOn, test } from 'bun:test'
+import { resetConfig } from '../../config'
 import { readdirSync, readFileSync } from 'node:fs'
 
 // The module opens its database client on import (lazily connecting); the
@@ -17,11 +18,14 @@ for (const [key, value] of Object.entries({
   if (key === 'DATABASE_URL' && TEST_DB) process.env[key] = value
   else if (process.env[key] === undefined) {
     process.env[key] = value
+    resetConfig()
     setForThisFile.push(key)
   }
 }
+resetConfig()
 afterAll(() => {
   for (const key of setForThisFile) delete process.env[key]
+  resetConfig()
 })
 
 const { MAX_AGE_MS, attempt, authentikConfig, authentikEnabled, backoffMs, enqueueWelcomeMail, runDueJobs, startAuthentikRecoveryWorker, userExists } =
@@ -64,22 +68,20 @@ describe('authentikConfig', () => {
   const setEnv = (values: Record<string, string>): void => {
     for (const k of KEYS) delete process.env[k]
     Object.assign(process.env, values)
+    resetConfig()
   }
   afterEach(() => {
     for (const k of KEYS) {
       if (saved[k] === undefined) delete process.env[k]
       else process.env[k] = saved[k]
     }
+    resetConfig()
   })
 
-  test('disabled unless URL and token are both set', () => {
+  test('disabled unless URL and token are set (one alone is refused at startup, see config.test.ts)', () => {
     setEnv({})
     expect(authentikConfig()).toBeNull()
     expect(authentikEnabled()).toBe(false)
-    setEnv({ AUTHENTIK_URL: 'https://x' })
-    expect(authentikConfig()).toBeNull()
-    setEnv({ AUTHENTIK_TOKEN: 't' })
-    expect(authentikConfig()).toBeNull()
   })
 
   test('trims the URL', () => {
@@ -186,7 +188,9 @@ describe.skipIf(!TEST_DB)('jobs in PostgreSQL (TEST_DATABASE_URL)', () => {
       for (const stmt of readFileSync(new URL(f, dir), 'utf8').split('--> statement-breakpoint')) await sql.execute(rawSql.raw(stmt))
     }
     process.env['AUTHENTIK_URL'] = 'https://idp.example.org'
+    resetConfig()
     process.env['AUTHENTIK_TOKEN'] = 'test-token-not-real'
+    resetConfig()
     realFetch = globalThis.fetch
   })
 
@@ -203,6 +207,7 @@ describe.skipIf(!TEST_DB)('jobs in PostgreSQL (TEST_DATABASE_URL)', () => {
       if (saved[k] === undefined) delete process.env[k]
       else process.env[k] = saved[k]
     }
+    resetConfig()
   })
 
   const newMember = async (over: Partial<typeof schema.members.$inferInsert> = {}): Promise<number> => {

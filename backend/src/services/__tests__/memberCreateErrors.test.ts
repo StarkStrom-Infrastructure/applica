@@ -1,4 +1,5 @@
 import { describe, expect, test, mock, beforeEach, afterAll } from 'bun:test'
+import { resetConfig } from '../../config'
 
 /**
  * Member creation errors and accepting an application. Drizzle 0.45 wraps
@@ -25,6 +26,7 @@ for (const [key, value] of Object.entries({
     setForThisFile.push(key)
   }
 }
+resetConfig()
 
 type Row = Record<string, unknown>
 const application = {
@@ -89,6 +91,7 @@ const { acceptApplication } = await import('../membershipApplicationService')
 afterAll(() => {
   mock.restore()
   for (const key of setForThisFile) delete process.env[key]
+  resetConfig()
 })
 
 const wrapped = (code: string, constraint: string): Error =>
@@ -158,16 +161,5 @@ describe('acceptApplication', () => {
     insertErrors = [new Error('db down')]
     await expect(acceptApplication(7, '2026-02-01', 'board')).rejects.toThrow('Failed to create member')
     expect(updates.at(-1)).toMatchObject({ status: 'pending', reviewedBy: null, reviewedAt: null })
-  })
-})
-
-describe('semester fee from the environment', () => {
-  test('0 is kept, unset or invalid falls back', async () => {
-    const { semesterFeeFromEnv } = await import('../dunningService')
-    expect(semesterFeeFromEnv('0')).toBe(0)
-    expect(semesterFeeFromEnv('1200')).toBe(1200)
-    expect(semesterFeeFromEnv(undefined)).toBe(1500)
-    expect(semesterFeeFromEnv('')).toBe(1500)
-    expect(semesterFeeFromEnv('abc')).toBe(1500)
   })
 })
