@@ -158,8 +158,8 @@ a form nobody can submit.
 
 ### Member self-service
 
-Lets club members log in and read their own master data (read-only; "My data"
-in the portal). Off by default; with it off nothing changes.
+Lets club members log in, read their own master data ("My data" in the portal)
+and change a few harmless fields. Off by default; with it off nothing changes.
 
 | Variable | Default | Description |
 | --- | --- | --- |
@@ -171,6 +171,15 @@ is refused by every portal route. Membership of the group is checked on every
 request. The record is found through `members.ldapUid` (the token's uid),
 never through an e-mail address, so a member without a linked record sees
 "ask the board to link your account".
+
+`PATCH /api/me` changes only street, house number, postal code, city, both
+phone numbers and the emergency contact (strict allowlist, anything else is a
+400); phone numbers follow into the LDAP `mobile`. E-mail (the LDAP `mail`
+carries send rights), name, membership and bank data stay with the board.
+`PUT /api/me/consent/publication` gives or withdraws the photo/video/social
+media consent against the current legal-text version (`publication`
+declaration); time and version of consent and withdrawal are stored on the
+member, and both changes go to the audit log with field names or version only.
 
 `MEMBER_REQUIRE_MFA` relies on Authentik adding `mfa` to `amr` once the login
 went through an authenticator validation stage (code or WebAuthn). Put such a

@@ -40,7 +40,8 @@
       "publicationConsentGiven": "Consent given on {date}",
       "publicationConsentWithdraw": "Withdraw publication consent",
       "publicationConsentNone": "No consent",
-      "notes": "Notes"
+      "notes": "Notes",
+      "publicationConsentWithdrawnOn": "Consent withdrawn on {date}"
     },
     "form": {
       "title": {
@@ -131,41 +132,68 @@
       }
     },
     "importDialog": {
-      "title": "Import Members from CSV",
+      "title": "Import members from CSV",
+      "intro": "Download the template, fill it in and upload it. Everything is checked first (dry run); nothing is saved until you confirm.",
       "uploadPrompt": "Upload a CSV file with member data",
-      "selectFile": "Select CSV File",
+      "downloadTemplate": "Download template",
+      "selectFile": "Select CSV file",
       "expectedFormat": {
-        "title": "Expected CSV Format:",
-        "required": "Required columns:",
-        "optional": "Optional columns:"
+        "title": "Format",
+        "columns": "Required columns: Vorname, Nachname, Startdatum (first name, last name, start date). All other columns of the template are optional; unknown columns are rejected. Dates as DD.MM.YYYY or YYYY-MM-DD.",
+        "limits": "Separator ; or ,  Encoding UTF-8 or Windows-1252. At most 1 MB and 2000 rows."
       },
       "preview": {
-        "title": "Preview: {count} members will be imported",
-        "skippedRows": "{count} rows will be skipped due to validation errors"
+        "title": "Dry run: {create} members will be created",
+        "summary": "{duplicates} duplicates skipped, {errors} with errors, {total} rows in total. Nothing saved yet.",
+        "noAccounts": "No LDAP accounts are created and no e-mails are sent.",
+        "warnings": " {count} without e-mail and birth date."
       },
-      "chooseDifferentFile": "Choose Different File",
-      "warnings": {
-        "title": "Rows that will be skipped:",
-        "rowError": "Row {row}: {message}"
+      "chooseDifferentFile": "Choose different file",
+      "downloadErrors": "Error report (CSV)",
+      "filter": {
+        "all": "All"
+      },
+      "status": {
+        "create": "Create",
+        "skip-duplicate": "Duplicate",
+        "error": "Error"
+      },
+      "duplicate": {
+        "existingEmail": "Same e-mail as an existing member",
+        "existingName": "Same name and birth date as an existing member",
+        "fileEmail": "Same e-mail as row {row}",
+        "fileName": "Same name and birth date as row {row}"
       },
       "table": {
-        "columns": {
-          "memberNumber": "Member #",
-          "emailUni": "Email Uni",
-          "startDate": "Start Date",
-          "honorary": "Honorary"
-        }
+        "row": "Row",
+        "status": "Status",
+        "name": "Name",
+        "email": "E-mail",
+        "startDate": "Start date",
+        "problem": "Note"
       },
-      "importButton": "Import Members",
-      "importButtonWithSkip": "Import {count} Members (Skip {skipCount} Errors)",
+      "importButton": "Import {count} members",
       "errors": {
-        "readFailed": "Failed to read file",
-        "emptyFile": "CSV file is empty or has no data rows",
-        "columnMismatch": "Column count mismatch (expected {expected}, got {got}). Data: \"{preview}...\"",
-        "missingFirstName": "Missing firstName (lastName: \"{name}\")",
-        "missingLastName": "Missing lastName (firstName: \"{name}\")",
-        "missingStartDate": "Missing membershipStartDate (name: \"{name}\")",
-        "invalidPaymentMethod": "{name}: unknown payment method \"{value}\" (allowed: direct_debit, transfer)"
+        "tooLarge": "The file is larger than 1 MB",
+        "generic": "The import failed"
+      },
+      "reason": {
+        "required": "Required",
+        "invalid": "Invalid value",
+        "invalid_date": "Not a real date (DD.MM.YYYY or YYYY-MM-DD)",
+        "invalid_email": "Invalid e-mail address",
+        "invalid_phone": "Invalid phone number (international format, e.g. +49 …)",
+        "invalid_country": "Two-letter country code expected (e.g. DE)",
+        "invalid_iban": "Invalid IBAN",
+        "invalid_bic": "Invalid BIC",
+        "unknown_type": "Unknown type (regular, supporting, honorary)",
+        "unknown_boolean": "\"ja\" or \"nein\" expected",
+        "unknown_payment_method": "Unknown payment method (direct_debit, transfer)",
+        "mandate_future": "The date must not be in the future",
+        "mandate_too_old": "The date is before SEPA direct debit existed",
+        "too_long": "At most {max} characters",
+        "number_in_use": "Membership number already in use",
+        "no_email_no_birth_date": "Neither e-mail nor birth date: later duplicates will not be detected"
       }
     },
     "sepaExportDialog": {
@@ -277,13 +305,14 @@
         "allTypesPlaceholder": "All Types",
         "publicationAll": "Publication: all",
         "publicationYes": "Publication allowed",
-        "publicationNo": "No consent",
         "searchPlaceholder": "Search",
         "activeOptions": {
           "all": "All Members",
           "active": "Active",
           "terminated": "Terminated"
-        }
+        },
+        "publicationWithdrawn": "Consent withdrawn",
+        "publicationUnanswered": "No answer yet"
       },
       "table": {
         "empty": "No members found.",
@@ -348,14 +377,7 @@
         "exportFailed": "Failed to export members",
         "importedCount": "{count} member(s) imported successfully",
         "importedLinkedFragment": ", {count} automatically linked to LDAP",
-        "importedUnmatchedFragment": ". {count} member(s) need manual LDAP linking",
         "importCompleteTitle": "Import Complete",
-        "emptyResponse": "Empty response from server",
-        "noMembersImported": "No members were imported",
-        "importRowErrors": "{count} row(s) not imported: {rows}",
-        "importFailed": "Failed to import members",
-        "openBulkLinkHint": "Open \"Auto-Link to LDAP\" to link remaining members",
-        "ldapLinkingTitle": "LDAP Linking",
         "membershipTerminated": "Membership terminated",
         "terminationFailed": "Failed to terminate membership",
         "downloadTerminationFailed": "Failed to download termination notice",
@@ -368,7 +390,8 @@
         "deleteFailed": "Failed to delete member",
         "ldapUserLinked": "LDAP user {uid} linked successfully",
         "bulkLinkedSuccess": "Members linked to LDAP successfully",
-        "unexpectedError": "An unexpected error occurred"
+        "unexpectedError": "An unexpected error occurred",
+        "importedSkippedFragment": ", {count} duplicate(s) skipped"
       },
       "confirm": {
         "unlinkLdap": {

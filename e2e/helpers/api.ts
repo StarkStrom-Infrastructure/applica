@@ -166,3 +166,43 @@ export async function getMember(
   const response = await request.get(`${API}/members/${id}`, { headers: { authorization: `Bearer ${token}` } })
   return response.json()
 }
+
+/** A club member who signs in through SSO: a created member gets an LDAP account in the member group (LDAP_DEFAULT_GROUPS) */
+export const SELF_SERVICE_MEMBER = {
+  membershipNumber: 'E2E-SELF',
+  firstName: 'Erika',
+  lastName: 'Selbstbedienung',
+  emailPrivate: 'e2e-self@example.com',
+}
+
+/** Made fresh for every run (the tests change its data and answer the consent); returns its LDAP uid */
+export async function recreateSelfServiceMember(request: APIRequestContext): Promise<string> {
+  const token = await apiToken(request)
+  const headers = { authorization: `Bearer ${token}` }
+  const find = async () => {
+    const found = await request.get(`${API}/members?search=${encodeURIComponent(SELF_SERVICE_MEMBER.emailPrivate)}`, { headers })
+    const members = (await found.json()) as Array<{ id: number; ldapUid?: string | null; membershipNumber?: string | null }>
+    return (Array.isArray(members) ? members : []).filter((m) => m.membershipNumber === SELF_SERVICE_MEMBER.membershipNumber)
+  }
+  for (const member of await find()) {
+    await request.delete(`${API}/members/${member.id}`, { headers })
+  }
+
+  const response = await request.post(`${API}/members`, {
+    headers,
+    data: {
+      ...SELF_SERVICE_MEMBER,
+      membershipStartDate: '2024-01-01',
+      membershipType: 'regular',
+      isHonoraryMember: false,
+      payment: false,
+      paymentMethod: 'transfer',
+    },
+  })
+  if (!response.ok()) {
+    throw new Error(`Could not create ${SELF_SERVICE_MEMBER.membershipNumber}: ${response.status()} ${await response.text()}`)
+  }
+  const uid = (await find())[0]?.ldapUid
+  if (!uid) throw new Error('The created member has no LDAP account')
+  return uid
+}

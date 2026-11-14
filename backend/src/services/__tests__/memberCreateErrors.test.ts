@@ -36,6 +36,7 @@ const application = {
   signedPlace: 'M', signedAt: '2026-01-01', accountHolder: 'A B', ibanEncrypted: null, bicEncrypted: null,
   courseId: null, degree: null, semester: null, signaturePng: null,
   consentPublicationAt: new Date('2026-01-02T10:00:00Z'),
+  declarationsVersion: 'v-app',
 }
 let insertErrors: unknown[] = []
 let inserts = 0
@@ -138,6 +139,17 @@ describe('acceptApplication', () => {
   test('carries the publication consent over to the member', async () => {
     await acceptApplication(7, '2026-02-01', 'board')
     expect(inserted[0]?.['publicationConsentAt']).toEqual(new Date('2026-01-02T10:00:00Z'))
+  })
+
+  test('copies the application\'s declarations version as the consent version', async () => {
+    await acceptApplication(7, '2026-02-01', 'board')
+    expect(inserted[0]?.['publicationConsentVersion']).toBe('v-app')
+  })
+
+  test('a member created by the board with a consent gets the current version', async () => {
+    await createMember(({ ...(base as object), publicationConsentAt: new Date() } as never))
+    expect(inserted[0]?.['publicationConsentVersion']).toEqual(expect.any(String))
+    expect(inserted[0]?.['publicationConsentWithdrawnAt']).toBeNull()
   })
 
   test('claims, creates the member and links it', async () => {

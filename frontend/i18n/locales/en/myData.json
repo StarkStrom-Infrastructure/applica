@@ -1,7 +1,7 @@
 {
   "myData": {
     "title": "My data",
-    "hint": "This is what the club has stored about your membership. Please ask the board for changes.",
+    "hint": "This is the data the club holds about your membership. You can change your address, phone numbers and emergency contact yourself; for everything else (name, e-mail, membership, bank details) please contact the board.",
     "sections": {
       "personal": "Personal",
       "address": "Address",
@@ -38,6 +38,41 @@
     "ambiguous": {
       "title": "Account not unique",
       "text": "Your account matches more than one membership record. Please contact the board."
+    },
+    "edit": {
+      "button": "Edit",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saved": "Saved.",
+      "failed": "The change could not be saved.",
+      "invalid": "Please check your input (phone numbers with country code, e.g. +49 ...).",
+      "street": "Street",
+      "houseNumber": "House number",
+      "postalCode": "Postal code",
+      "city": "City",
+      "emergencyPair": "Emergency contact: name and phone together, or both empty.",
+      "country": "Country (ISO code, e.g. DE)"
+    },
+    "consent": {
+      "title": "Photos, videos and social media",
+      "state": {
+        "given": "You gave consent (on {date}, version {version}).",
+        "withdrawn": "You withdrew consent (on {date}, version {version}).",
+        "unanswered": "No answer is stored yet."
+      },
+      "give": "Give consent",
+      "withdraw": "Withdraw",
+      "decline": "Decline",
+      "done": "Saved.",
+      "failed": "Your answer could not be saved.",
+      "versionLine": "Text version: {version}",
+      "textFailed": "The text could not be loaded.",
+      "withdrawNote": "You can withdraw at any time with effect for the future, as easily as you gave consent.",
+      "banner": {
+        "title": "Please answer: photos, videos and social media",
+        "text": "The paper application only let you object. Please tell us here whether we may publish photos, videos and posts showing you. Answering is voluntary and does not affect your membership.",
+        "dismiss": "Later"
+      }
     }
   }
 }

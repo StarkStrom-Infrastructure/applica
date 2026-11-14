@@ -1,6 +1,6 @@
 {
-  "id": "b9435595-1b65-4e99-8227-a19f69ac1457",
-  "prevId": "0616ba6d-e86d-4093-bb66-467a194df1ae",
+  "id": "ef0ae91a-3462-484a-bbd0-6a1fbfe395cf",
+  "prevId": "63f04680-2c6c-4e69-a0c0-3da8067ad88f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -636,6 +636,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "country": {
+          "name": "country",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "phone_landline": {
           "name": "phone_landline",
           "type": "varchar(50)",
@@ -784,6 +790,24 @@
         "publication_consent_at": {
           "name": "publication_consent_at",
           "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "publication_consent_version": {
+          "name": "publication_consent_version",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "publication_consent_withdrawn_at": {
+          "name": "publication_consent_withdrawn_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "publication_consent_withdrawn_version": {
+          "name": "publication_consent_withdrawn_version",
+          "type": "varchar(20)",
           "primaryKey": false,
           "notNull": false
         },

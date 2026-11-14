@@ -41,7 +41,10 @@ export const AUDIT_ACTIONS = [
   'MEMBER_DELETED',
   'MEMBER_LDAP_LINKED',
   'MEMBER_LDAP_UNLINKED',
+  'MEMBER_PUBLICATION_CONSENT_CHANGED',
+  'MEMBER_SELF_UPDATED',
   'MEMBER_UPDATED',
+  'MEMBERS_IMPORTED',
   'PASSWORD_CHANGED',
 ] as const
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
@@ -89,6 +92,9 @@ export const useAuditLog = (): {
   logMemberCreated: (memberId: number, membershipNumber: string, operatorUid?: string) => void
   logMemberUpdated: (memberId: number, membershipNumber: string, changedFields: string[], operatorUid?: string) => void
   logMemberDeleted: (memberId: number, membershipNumber: string, operatorUid?: string) => void
+  logMemberSelfUpdated: (memberId: number, changedFields: string[], operatorUid: string) => void
+  logMembersImported: (counts: { total: number; created: number; skippedDuplicates: number; errors: number }, memberIds: number[], operatorUid: string) => void
+  logPublicationConsentChanged: (memberId: number, given: boolean, version: string, operatorUid: string) => void
   logMemberLdapLinked: (memberId: number, ldapUid: string, operatorUid?: string) => void
   logMemberLdapUnlinked: (memberId: number, ldapUid: string, operatorUid?: string) => void
   logLdapUserUpdated: (uid: string, changedFields: string[], operatorUid?: string) => void
@@ -144,6 +150,28 @@ export const useAuditLog = (): {
       timestamp: new Date().toISOString(),
     })
     persist({ action: 'MEMBER_UPDATED', actorUid: operatorUid || 'system', targetType: 'member', targetIds: [memberId], details: { changedFields } })
+  }
+
+  /** CSV import: counts and the new ids only, never a value from the file */
+  const logMembersImported = (
+    counts: { total: number; created: number; skippedDuplicates: number; errors: number },
+    memberIds: number[],
+    operatorUid: string
+  ): void => {
+    logger.info('AUDIT: Members imported from CSV', { action: 'MEMBERS_IMPORTED', ...counts, operator: operatorUid })
+    persist({ action: 'MEMBERS_IMPORTED', actorUid: operatorUid, targetType: 'member', targetIds: memberIds, details: counts })
+  }
+
+  /** A member changed their own record: field names only, never the values */
+  const logMemberSelfUpdated = (memberId: number, changedFields: string[], operatorUid: string): void => {
+    logger.info('AUDIT: Member changed own record', { action: 'MEMBER_SELF_UPDATED', memberId, changedFields, operator: operatorUid })
+    persist({ action: 'MEMBER_SELF_UPDATED', actorUid: operatorUid, targetType: 'member', targetIds: [memberId], details: { changedFields } })
+  }
+
+  /** Photo/video/social media consent given or withdrawn, with the legal-text version shown */
+  const logPublicationConsentChanged = (memberId: number, given: boolean, version: string, operatorUid: string): void => {
+    logger.info('AUDIT: Publication consent changed', { action: 'MEMBER_PUBLICATION_CONSENT_CHANGED', memberId, given, version, operator: operatorUid })
+    persist({ action: 'MEMBER_PUBLICATION_CONSENT_CHANGED', actorUid: operatorUid, targetType: 'member', targetIds: [memberId], details: { given, version } })
   }
 
   /**
@@ -450,6 +478,9 @@ export const useAuditLog = (): {
     logMemberCreated,
     logMemberUpdated,
     logMemberDeleted,
+    logMemberSelfUpdated,
+    logMembersImported,
+    logPublicationConsentChanged,
     logMemberLdapLinked,
     logMemberLdapUnlinked,
     logLdapUserCreated,

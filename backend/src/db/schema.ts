@@ -119,6 +119,12 @@ export const members = pgTable('members', {
 
   // Consent to publish photos/name; NULL = not given or withdrawn
   publicationConsentAt: timestamp('publication_consent_at'),
+  // Legal-text version (common/declarations.ts) shown when the consent was given
+  publicationConsentVersion: varchar('publication_consent_version', { length: 20 }),
+  // Withdrawal: when and under which version; both NULL together with the
+  // consent = no answer stored yet
+  publicationConsentWithdrawnAt: timestamp('publication_consent_withdrawn_at'),
+  publicationConsentWithdrawnVersion: varchar('publication_consent_withdrawn_version', { length: 20 }),
 
   // Verknüpfungen
   ldapUid: varchar('ldap_uid', { length: 255 }), // Optional: LDAP User

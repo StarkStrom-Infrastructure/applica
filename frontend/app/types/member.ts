@@ -48,6 +48,9 @@ export type Member = {
   briefedAboutSecurity: boolean
   /** Consent to publish photos and name; null = not given or withdrawn */
   publicationConsentAt?: string | null
+  publicationConsentVersion?: string | null
+  publicationConsentWithdrawnAt?: string | null
+  publicationConsentWithdrawnVersion?: string | null
   createdAt: string
   updatedAt: string
 }

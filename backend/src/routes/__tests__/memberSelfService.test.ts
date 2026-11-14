@@ -79,6 +79,8 @@ type Row = Record<string, unknown>
 let selectRows: Row[] = []
 const lookups: unknown[] = []
 const sets: unknown[] = []
+const audited: Record<string, unknown>[] = []
+let failUpdate = false
 
 function chain(): unknown {
   const query: Record<string, unknown> = {}
@@ -87,6 +89,10 @@ function chain(): unknown {
   }
   query['set'] = (values: unknown): unknown => {
     sets.push(values)
+    if (failUpdate) {
+      failUpdate = false
+      return { where: (): unknown => ({ returning: () => Promise.reject(new Error('db down')) }) }
+    }
     return query
   }
   query['where'] = (condition: unknown): unknown => {
@@ -99,7 +105,21 @@ function chain(): unknown {
 }
 
 const { overrideDb } = await import('../../db/db')
-const restoreDb = overrideDb({ select: chain, update: chain, insert: chain, query: {} })
+const restoreDb = overrideDb({
+  select: chain,
+  update: chain,
+  insert: () => ({
+    values: (row: Record<string, unknown>): Promise<void> => {
+      audited.push(row)
+      return Promise.resolve()
+    },
+  }),
+  query: {},
+})
+
+const ldapUserService = await import('../../services/ldapUserService')
+const updateLdapUser = spyOn(ldapUserService, 'updateLdapUser').mockResolvedValue({} as never)
+const { flushAuditLog } = await import('../../services/auditLog')
 
 const { fields, courses, auth, ldapUser, members, metadata, membershipApplications, dunning, me } = await import('../index')
 
@@ -120,12 +140,13 @@ afterAll(() => {
   restoreDb()
   bulkLink.mockRestore()
   propose.mockRestore()
+  updateLdapUser.mockRestore()
   for (const key of setForThisFile) delete process.env[key]
   resetConfig()
 })
 
 /** Does the query condition carry this value (as a bound parameter)? */
-function containsValue(node: unknown, value: string, seen = new Set<unknown>()): boolean {
+function containsValue(node: unknown, value: unknown, seen = new Set<unknown>()): boolean {
   if (node === value) return true
   if (!node || typeof node !== 'object' || seen.has(node)) return false
   seen.add(node)
@@ -155,6 +176,9 @@ const portalToken = (uid: string): Promise<string> => signToken({ sub: uid, name
 /** Routes that are meant to answer without a portal login, or to members */
 const OPEN = new Set([
   'GET /api/me',
+  'PATCH /api/me', // own record, allowlisted fields
+  'GET /api/me/consent/publication/text',
+  'PUT /api/me/consent/publication',
   'GET /api/auth/verify', // behind requireAuth({ allowMember }): reports the token's own claims
   'GET /api/auth/methods',
   'POST /api/auth/login', // password login: refuses members itself (portal users only)
@@ -185,6 +209,9 @@ beforeEach(() => {
   selectRows = []
   lookups.length = 0
   sets.length = 0
+  audited.length = 0
+  updateLdapUser.mockClear()
+  failUpdate = false
 })
 
 describe('the route table', () => {
@@ -273,6 +300,13 @@ describe('/api/me', () => {
     expect(((await res.json()) as { message: string }).message).toContain('board')
   })
 
+  test('?optional=true answers 200 null instead of 404 for a missing record', async () => {
+    selectRows = []
+    const res = await call('GET', '/api/me?optional=true', await memberToken('bob'))
+    expect(res.status).toBe(200)
+    expect(await res.json()).toBeNull()
+  })
+
   test('a uid on two records is a 409 without data', async () => {
     selectRows = [record, { ...record, id: 6, firstName: 'Other' }]
     const res = await call('GET', '/api/me', await memberToken('alice'))
@@ -335,6 +369,257 @@ describe('/api/me', () => {
     const res = await call('GET', '/api/members/stats', await portalToken('lead'))
     expect(res.status).not.toBe(401)
     expect(res.status).not.toBe(403)
+  })
+})
+
+async function send(method: string, path: string, token: string, body: unknown): Promise<Response> {
+  address += 1
+  return Promise.resolve(
+    app.request(path, {
+      method,
+      headers: {
+        'x-forwarded-for': `203.0.113.${address % 250}`,
+        'content-type': 'application/json',
+        authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(body),
+    })
+  )
+}
+
+describe('PATCH /api/me (direct changes)', () => {
+  const record = {
+    id: 5, membershipNumber: 'M5', firstName: 'Alice', lastName: 'Example', street: 'Weg', houseNumber: '1',
+    postalCode: '80333', city: 'Stadt', phoneMobile: null, phoneLandline: null, emailPrivate: 'a@example.org',
+    emergencyContactName: null, emergencyContactPhone: null,
+    membershipType: 'regular', membershipStartDate: '2024-01-01', ldapUid: 'alice', ldapEntryUuid: 'uuid-alice',
+    paymentMethod: 'direct_debit', ibanEncrypted: null, bicEncrypted: null,
+    publicationConsentAt: null, publicationConsentWithdrawnAt: null,
+  }
+
+  test('changes allowed fields of the own record, found by the token uid, and audits field names only', async () => {
+    selectRows = [record]
+    const res = await send('PATCH', '/api/me', await memberToken('alice'), { street: 'Neue Strasse', city: 'Ort' })
+    expect(res.status).toBe(200)
+    expect(sets).toContainEqual(expect.objectContaining({ street: 'Neue Strasse', city: 'Ort' }))
+    expect(containsValue(lookups[0], 'alice')).toBe(true)
+    // the update is bound to the uid as well, never to a given id
+    expect(lookups.slice(1).every((l) => containsValue(l, 'alice'))).toBe(true)
+    await flushAuditLog()
+    expect(audited).toEqual([
+      expect.objectContaining({ action: 'MEMBER_SELF_UPDATED', actorUid: 'alice', targetIds: [5], details: { changedFields: ['street', 'city'] } }),
+    ])
+    expect(JSON.stringify(audited)).not.toContain('Neue Strasse')
+  })
+
+  test('a phone number follows into the LDAP account (mobile), the mail is never written', async () => {
+    selectRows = [record]
+    const res = await send('PATCH', '/api/me', await memberToken('alice'), { phoneMobile: '+49 170 1234567' })
+    expect(res.status).toBe(200)
+    expect(updateLdapUser).toHaveBeenCalledTimes(1)
+    expect(updateLdapUser.mock.calls[0][1]).toBe('alice')
+    expect(Object.keys(updateLdapUser.mock.calls[0][2] as object)).toEqual(['mobile'])
+  })
+
+  test.each([
+    ['LDAP mail source', { emailPrivate: 'x@example.org' }],
+    ['university mail', { emailUniversity: 'x@example.org' }],
+    ['name', { firstName: 'Mallory' }],
+    ['membership data', { membershipType: 'honorary' }],
+    ['IBAN', { iban: 'DE89370400440532013000' }],
+    ['account holder', { accountHolder: 'X' }],
+    ['ldap uid', { ldapUid: 'bob' }],
+    ['member id', { id: 6 }],
+    ['allowed plus forbidden', { city: 'Ort', notes: 'x' }],
+    ['nothing', {}],
+  ])('rejects %s with 400 and writes nothing', async (_name, body) => {
+    selectRows = [record]
+    const res = await send('PATCH', '/api/me', await memberToken('alice'), body)
+    expect(res.status).toBe(400)
+    expect(sets).toEqual([])
+    expect(updateLdapUser).not.toHaveBeenCalled()
+  })
+
+  test('a malformed phone number is a 400', async () => {
+    selectRows = [record]
+    expect((await send('PATCH', '/api/me', await memberToken('alice'), { phoneMobile: '12345' })).status).toBe(400)
+  })
+
+  test('an id in the query string or path does not choose the record', async () => {
+    selectRows = [record]
+    const res = await send('PATCH', '/api/me?id=99', await memberToken('alice'), { city: 'Ort' })
+    expect(res.status).toBe(200)
+    expect(containsValue(lookups[0], 'alice')).toBe(true)
+    expect(lookups.some((l) => containsValue(l, 99))).toBe(false)
+    expect([403, 404]).toContain((await send('PATCH', '/api/me/99', await memberToken('alice'), { city: 'Ort' })).status)
+  })
+
+  test('an unlinked account is a 404, a changed link a 409, nothing is written', async () => {
+    selectRows = []
+    expect((await send('PATCH', '/api/me', await memberToken('bob'), { city: 'Ort' })).status).toBe(404)
+    selectRows = [{ ...record, ldapEntryUuid: 'uuid-of-the-former-owner' }]
+    expect((await send('PATCH', '/api/me', await memberToken('alice'), { city: 'Ort' })).status).toBe(409)
+    expect(sets).toEqual([])
+  })
+
+  test('a non-member is refused', async () => {
+    expect((await send('PATCH', '/api/me', await memberToken('mallory'), { city: 'Ort' })).status).toBe(403)
+  })
+})
+
+describe('publication consent (members area)', () => {
+  const record = {
+    id: 5, firstName: 'Alice', lastName: 'Example', membershipType: 'regular', membershipStartDate: '2024-01-01',
+    ldapUid: 'alice', ldapEntryUuid: 'uuid-alice', paymentMethod: 'direct_debit', ibanEncrypted: null, bicEncrypted: null,
+    publicationConsentAt: null, publicationConsentWithdrawnAt: null,
+  }
+
+  test('GET /me reports the state: unanswered, given, withdrawn', async () => {
+    const token = await memberToken('alice')
+    selectRows = [record]
+    expect(((await (await call('GET', '/api/me', token)).json()) as Record<string, unknown>)['publicationConsent']).toBe('unanswered')
+    selectRows = [{ ...record, publicationConsentAt: new Date() }]
+    expect(((await (await call('GET', '/api/me', token)).json()) as Record<string, unknown>)['publicationConsent']).toBe('given')
+    selectRows = [{ ...record, publicationConsentWithdrawnAt: new Date() }]
+    expect(((await (await call('GET', '/api/me', token)).json()) as Record<string, unknown>)['publicationConsent']).toBe('withdrawn')
+  })
+
+  test('the text is the publication declaration of the current legal-text version', async () => {
+    const { currentLegalTexts } = await import('../../common/declarations')
+    const texts = currentLegalTexts()
+    const res = await call('GET', '/api/me/consent/publication/text', await memberToken('alice'))
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({
+      version: texts.version,
+      title: texts.items.publication.title,
+      body: texts.items.publication.body,
+      confirmation: texts.items.publication.confirmation,
+    })
+  })
+
+  test('giving consent stores time and version and clears an earlier withdrawal', async () => {
+    const { currentLegalTexts } = await import('../../common/declarations')
+    selectRows = [{ ...record, publicationConsentWithdrawnAt: new Date() }]
+    const res = await send('PUT', '/api/me/consent/publication', await memberToken('alice'), { given: true })
+    expect(res.status).toBe(200)
+    expect(sets).toContainEqual(
+      expect.objectContaining({
+        publicationConsentAt: expect.any(Date),
+        publicationConsentVersion: currentLegalTexts().version,
+        publicationConsentWithdrawnAt: null,
+        publicationConsentWithdrawnVersion: null,
+      })
+    )
+    await flushAuditLog()
+    expect(audited).toEqual([
+      expect.objectContaining({ action: 'MEMBER_PUBLICATION_CONSENT_CHANGED', actorUid: 'alice', targetIds: [5], details: { given: true, version: currentLegalTexts().version } }),
+    ])
+  })
+
+  test('withdrawing stores time and version of the withdrawal in one step', async () => {
+    const { currentLegalTexts } = await import('../../common/declarations')
+    selectRows = [{ ...record, publicationConsentAt: new Date(), publicationConsentVersion: 'old' }]
+    const res = await send('PUT', '/api/me/consent/publication', await memberToken('alice'), { given: false })
+    expect(res.status).toBe(200)
+    expect(sets).toContainEqual(
+      expect.objectContaining({
+        publicationConsentAt: null,
+        publicationConsentWithdrawnAt: expect.any(Date),
+        publicationConsentWithdrawnVersion: currentLegalTexts().version,
+      })
+    )
+    expect(sets).not.toContainEqual(expect.objectContaining({ publicationConsentVersion: expect.anything() }))
+    await flushAuditLog()
+    expect(audited[0]).toMatchObject({ action: 'MEMBER_PUBLICATION_CONSENT_CHANGED', details: { given: false, version: currentLegalTexts().version } })
+  })
+
+  test('only the own record, only a boolean', async () => {
+    selectRows = [record]
+    const token = await memberToken('alice')
+    expect((await send('PUT', '/api/me/consent/publication', token, { given: 'yes' })).status).toBe(400)
+    expect((await send('PUT', '/api/me/consent/publication', token, { given: true, memberId: 9 })).status).toBe(400)
+    expect(sets).toEqual([])
+    expect((await send('PUT', '/api/me/consent/publication', await memberToken('mallory'), { given: true })).status).toBe(403)
+  })
+})
+
+describe('consent edge cases', () => {
+  const record = {
+    id: 5, firstName: 'Alice', lastName: 'Example', membershipType: 'regular', membershipStartDate: '2024-01-01',
+    ldapUid: 'alice', ldapEntryUuid: 'uuid-alice', paymentMethod: 'direct_debit', ibanEncrypted: null, bicEncrypted: null,
+    phoneMobile: '+49 170 1111111', phoneLandline: null, publicationConsentAt: null, publicationConsentWithdrawnAt: null,
+  }
+
+  test('a version without the publication text: text 409, giving 409, withdrawing allowed', async () => {
+    const declarations = await import('../../common/declarations')
+    const real = declarations.currentLegalTexts()
+    const { publication: _p, ...items } = real.items
+    const spy = spyOn(declarations, 'currentLegalTexts').mockReturnValue({ ...real, items } as never)
+    try {
+      const token = await memberToken('alice')
+      expect((await call('GET', '/api/me/consent/publication/text', token)).status).toBe(409)
+      selectRows = [record]
+      expect((await send('PUT', '/api/me/consent/publication', token, { given: true })).status).toBe(409)
+      expect(sets).toEqual([])
+      selectRows = [{ ...record, publicationConsentAt: new Date() }]
+      expect((await send('PUT', '/api/me/consent/publication', token, { given: false })).status).toBe(200)
+      expect(sets.length).toBe(1)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  test('the same answer again changes nothing and writes no audit row', async () => {
+    const token = await memberToken('alice')
+    selectRows = [{ ...record, publicationConsentAt: new Date(), publicationConsentVersion: 'old' }]
+    expect((await send('PUT', '/api/me/consent/publication', token, { given: true })).status).toBe(200)
+    selectRows = [{ ...record, publicationConsentWithdrawnAt: new Date() }]
+    expect((await send('PUT', '/api/me/consent/publication', token, { given: false })).status).toBe(200)
+    await flushAuditLog()
+    expect(sets).toEqual([])
+    expect(audited).toEqual([])
+  })
+
+  test('a failed database write puts the old phone number back into LDAP', async () => {
+    selectRows = [record]
+    failUpdate = true
+    const res = await send('PATCH', '/api/me', await memberToken('alice'), { phoneMobile: '+49 170 2222222' })
+    expect(res.status).toBe(500)
+    expect(updateLdapUser).toHaveBeenCalledTimes(2)
+    expect(updateLdapUser.mock.calls[0][2]).toEqual({ mobile: '+49 170 2222222' })
+    expect(updateLdapUser.mock.calls[1][2]).toEqual({ mobile: '+49 170 1111111' })
+  })
+
+  test('a newline in the address is a 400', async () => {
+    selectRows = [record]
+    expect((await send('PATCH', '/api/me', await memberToken('alice'), { street: 'Weg\nZusatz' })).status).toBe(400)
+  })
+})
+
+describe('board member list: consent filter', () => {
+  test('rejects an unknown consent state, accepts the three known ones', async () => {
+    const token = await portalToken('lead')
+    selectRows = []
+    expect((await call('GET', '/api/members?publicationConsent=maybe', token)).status).toBe(400)
+    for (const state of ['given', 'withdrawn', 'unanswered']) {
+      lookups.length = 0
+      expect((await call('GET', `/api/members?publicationConsent=${state}`, token)).status).toBe(200)
+      expect(lookups.length).toBe(1)
+    }
+  })
+
+  test('the condition is the consent column per state', async () => {
+    const { PgDialect } = await import('drizzle-orm/pg-core')
+    const token = await portalToken('lead')
+    selectRows = []
+    const sqlOf = async (state: string): Promise<string> => {
+      lookups.length = 0
+      await call('GET', `/api/members?publicationConsent=${state}`, token)
+      return new PgDialect().sqlToQuery(lookups[0] as never).sql
+    }
+    expect(await sqlOf('given')).toBe('"members"."publication_consent_at" is not null')
+    expect(await sqlOf('withdrawn')).toBe('("members"."publication_consent_at" is null and "members"."publication_consent_withdrawn_at" is not null)')
+    expect(await sqlOf('unanswered')).toBe('("members"."publication_consent_at" is null and "members"."publication_consent_withdrawn_at" is null)')
   })
 })
 

@@ -12,8 +12,9 @@ is in both languages at once: German first, the English version below it,
 and the subject in both.
 
 With `MEMBER_SELF_SERVICE` on, ordinary club members can log in through
-single sign-on too and read their own master data under "My data" - nothing
-else, and nothing editable yet. Details in [Configuration](4-configuration.md#member-self-service).
+single sign-on too and read their own master data under "My data". They may change
+address, phone numbers and emergency contact themselves and give or withdraw
+the photo/video/social media consent; everything else stays with the board. Details in [Configuration](4-configuration.md#member-self-service).
 
 ## Members
 
@@ -95,13 +96,48 @@ duplicates, and the confirmed count must match the number of members sent.
 
 ### Import and export
 
-- **CSV import** of new members, with a preview and a list of the rows that
-  would be skipped. At most 2000 rows per import; rows that fail (not a real
-  calendar date, not a single valid email address) are reported by row number
-  and the rest is imported. Imported members are linked automatically only
-  where the LDAP account is unlinked and its mail is exactly the member's
-  address; name-only matches stay proposals.
-  Phone numbers are converted to `+49…` where that is unambiguous:
+- **CSV import** of new members (board only), always in two steps:
+  **Download the template** (UTF-8 with BOM, `;` separated, German headers,
+  one example row to delete), fill it in, upload it. The **dry run** checks
+  every row with the rules of the member form and writes nothing. Each row is
+  *create*, *skip-duplicate* or *error* (with column and reason); an error
+  report can be downloaded as CSV. **Import** then saves exactly the rows
+  that were previewed, in one transaction (all or nothing), and writes one
+  audit entry with counts only (`MEMBERS_IMPORTED`).
+  - Reading: `;` or `,`, UTF-8 or Windows-1252, quoted fields, at most
+    1 MB and 2000 rows. Unknown columns are refused. Header spelling is
+    loose (`Hochschul E-Mail`) and the field names of the former import
+    (`firstName`, `emailPrivate`, ...) still work.
+  - Columns (required: Vorname, Nachname, Startdatum): Mitgliedsnummer,
+    Vorname, Nachname, Geburtsdatum, Fakultät, Matrikelnummer, Straße,
+    Hausnummer, Postleitzahl, Stadt, Land (ISO code, `DE`), Festnetz, Mobil,
+    Hochschul-E-Mail, Private E-Mail, Typ (`regular`/`supporting`/`honorary`,
+    also Regulär/Fördermitglied/Ehrenmitglied), Ehrenmitglied (`ja`/`nein`),
+    Startdatum, Enddatum, Zahlungsweise (`direct_debit`/`transfer`, also
+    Lastschrift/Überweisung; empty = direct debit), SEPA-Mandat
+    unterschrieben am (empty: the start date), Unterschriftsort,
+    Unterschriftsdatum, Kontoinhaber, IBAN, BIC, Notizen. Dates as
+    `DD.MM.YYYY` or `YYYY-MM-DD`. IBAN and BIC are checked; a `transfer`
+    row keeps no bank details.
+  - Duplicates are skipped: same e-mail (private or university, case
+    insensitive) as an existing member or an earlier row, or same first
+    name, last name and birth date (compared case-, whitespace- and
+    umlaut-form-insensitively). A row with neither e-mail nor birth date
+    is imported but flagged, as later duplicates cannot be detected. A membership number already in use is an
+    error; rows without a number continue after the highest one.
+  - The dry run is kept on the server for 15 minutes under a token that only
+    the user who ran it can use, once. A new dry run replaces the old one, a
+    backend restart drops it (upload again). Should a member appear between
+    dry run and import that would make a row a duplicate, the import stops
+    with a conflict and nothing is saved.
+  - Imported members are **database rows only**: no LDAP account is created
+    and no welcome mail is sent (unlike creating a member in the form). An
+    LDAP account that already exists is linked when its mail is exactly the
+    member's address and whose first and last name match; name-only matches stay proposals under *Link LDAP
+    automatically*. Accounts for the others are created from the member list
+    afterwards.
+  Phone numbers are converted to `+49…` where that is unambiguous (a number
+  that is still not valid afterwards is an error in the dry run):
   - spaces, `/`, `-`, `.` and parentheses go (`0151/234 56-78`, `(089) 123456`)
   - a leading `0` becomes `+49`, `00<country>` becomes `+<country>`
   - `(0)` after a country code goes (`+49 (0)89 …` → `+4989…`)
@@ -114,9 +150,6 @@ duplicates, and the confirmed count must match the number of members sent.
 
   Numbers stored by older imports can be converted the same way, once:
   [Cleaning up phone numbers](5-deployment.md#cleaning-up-phone-numbers).
-  The optional column `paymentMethod` takes `direct_debit` or `transfer`
-  (also `Lastschrift`, `Überweisung`); empty means direct debit, anything
-  else skips the row. Bank details of a row with `transfer` are not imported.
 - **Link LDAP automatically** proposes LDAP users for all unlinked members.
 - **CSV export** of all member data (including `paymentMethod`), with the IBAN masked. A second entry in
   the export menu includes the readable bank details; every such export is

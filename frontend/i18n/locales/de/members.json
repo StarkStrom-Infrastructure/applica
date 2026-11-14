@@ -40,7 +40,8 @@
       "publicationConsentGiven": "Einwilligung erteilt am {date}",
       "publicationConsentWithdraw": "Einwilligung zur Veröffentlichung widerrufen",
       "publicationConsentNone": "Keine Einwilligung",
-      "notes": "Notizen"
+      "notes": "Notizen",
+      "publicationConsentWithdrawnOn": "Einwilligung widerrufen am {date}"
     },
     "form": {
       "title": {
@@ -132,40 +133,67 @@
     },
     "importDialog": {
       "title": "Mitglieder aus CSV importieren",
+      "intro": "Die Vorlage herunterladen, ausfüllen und hochladen. Vor dem Import wird alles geprüft (Probelauf), erst „Importieren“ speichert.",
       "uploadPrompt": "CSV-Datei mit Mitgliedsdaten hochladen",
+      "downloadTemplate": "Vorlage herunterladen",
       "selectFile": "CSV-Datei auswählen",
       "expectedFormat": {
-        "title": "Erwartetes CSV-Format:",
-        "required": "Pflichtspalten:",
-        "optional": "Optionale Spalten:"
+        "title": "Format",
+        "columns": "Pflichtspalten: Vorname, Nachname, Startdatum. Alle weiteren Spalten der Vorlage sind optional, unbekannte Spalten werden abgelehnt. Datum als TT.MM.JJJJ oder JJJJ-MM-TT.",
+        "limits": "Trennzeichen ; oder ,  Kodierung UTF-8 oder Windows-1252. Höchstens 1 MB und 2000 Zeilen."
       },
       "preview": {
-        "title": "Vorschau: {count} Mitglieder werden importiert",
-        "skippedRows": "{count} Zeilen werden aufgrund von Validierungsfehlern übersprungen"
+        "title": "Probelauf: {create} Mitglieder werden angelegt",
+        "summary": "{duplicates} Duplikate übersprungen, {errors} fehlerhaft, {total} Zeilen insgesamt. Noch nichts gespeichert.",
+        "noAccounts": "Es werden keine LDAP-Konten angelegt und keine E-Mails versendet.",
+        "warnings": " {count} ohne E-Mail und Geburtsdatum."
       },
       "chooseDifferentFile": "Andere Datei wählen",
-      "warnings": {
-        "title": "Zeilen, die übersprungen werden:",
-        "rowError": "Zeile {row}: {message}"
+      "downloadErrors": "Fehlerbericht (CSV)",
+      "filter": {
+        "all": "Alle"
+      },
+      "status": {
+        "create": "Anlegen",
+        "skip-duplicate": "Duplikat",
+        "error": "Fehler"
+      },
+      "duplicate": {
+        "existingEmail": "Gleiche E-Mail wie ein bestehendes Mitglied",
+        "existingName": "Gleicher Name und Geburtsdatum wie ein bestehendes Mitglied",
+        "fileEmail": "Gleiche E-Mail wie Zeile {row}",
+        "fileName": "Gleicher Name und Geburtsdatum wie Zeile {row}"
       },
       "table": {
-        "columns": {
-          "memberNumber": "Mitgl.-Nr.",
-          "emailUni": "E-Mail Hochschule",
-          "startDate": "Startdatum",
-          "honorary": "Ehrenmitglied"
-        }
+        "row": "Zeile",
+        "status": "Status",
+        "name": "Name",
+        "email": "E-Mail",
+        "startDate": "Startdatum",
+        "problem": "Hinweis"
       },
-      "importButton": "Mitglieder importieren",
-      "importButtonWithSkip": "{count} Mitglieder importieren ({skipCount} Fehler überspringen)",
+      "importButton": "{count} Mitglieder importieren",
       "errors": {
-        "readFailed": "Datei konnte nicht gelesen werden",
-        "emptyFile": "CSV-Datei ist leer oder enthält keine Datenzeilen",
-        "columnMismatch": "Spaltenanzahl stimmt nicht überein (erwartet {expected}, erhalten {got}). Daten: \"{preview}...\"",
-        "missingFirstName": "Vorname fehlt (Nachname: \"{name}\")",
-        "missingLastName": "Nachname fehlt (Vorname: \"{name}\")",
-        "missingStartDate": "Startdatum fehlt (Name: \"{name}\")",
-        "invalidPaymentMethod": "{name}: unbekannte Zahlungsweise „{value}“ (erlaubt: direct_debit, transfer)"
+        "tooLarge": "Die Datei ist größer als 1 MB",
+        "generic": "Der Import ist fehlgeschlagen"
+      },
+      "reason": {
+        "required": "Pflichtfeld",
+        "invalid": "Ungültiger Wert",
+        "invalid_date": "Kein echtes Datum (TT.MM.JJJJ oder JJJJ-MM-TT)",
+        "invalid_email": "Ungültige E-Mail-Adresse",
+        "invalid_phone": "Ungültige Telefonnummer (internationales Format, z. B. +49 …)",
+        "invalid_country": "Ländercode mit zwei Buchstaben erwartet (z. B. DE)",
+        "invalid_iban": "Ungültige IBAN",
+        "invalid_bic": "Ungültige BIC",
+        "unknown_type": "Unbekannter Typ (regular, supporting, honorary)",
+        "unknown_boolean": "„ja“ oder „nein“ erwartet",
+        "unknown_payment_method": "Unbekannte Zahlungsweise (direct_debit, transfer)",
+        "mandate_future": "Das Datum darf nicht in der Zukunft liegen",
+        "mandate_too_old": "Das Datum liegt vor dem Start der SEPA-Lastschrift",
+        "too_long": "Höchstens {max} Zeichen",
+        "number_in_use": "Mitgliedsnummer bereits vergeben",
+        "no_email_no_birth_date": "Weder E-Mail noch Geburtsdatum: spätere Duplikate werden nicht erkannt"
       }
     },
     "sepaExportDialog": {
@@ -277,13 +305,14 @@
         "allTypesPlaceholder": "Alle Typen",
         "publicationAll": "Veröffentlichung: alle",
         "publicationYes": "Veröffentlichung erlaubt",
-        "publicationNo": "Keine Einwilligung",
         "searchPlaceholder": "Suche",
         "activeOptions": {
           "all": "Alle Mitglieder",
           "active": "Aktiv",
           "terminated": "Beendet"
-        }
+        },
+        "publicationWithdrawn": "Einwilligung widerrufen",
+        "publicationUnanswered": "Noch keine Antwort"
       },
       "table": {
         "empty": "Keine Mitglieder gefunden.",
@@ -348,14 +377,7 @@
         "exportFailed": "Mitglieder konnten nicht exportiert werden",
         "importedCount": "{count} Mitglied(er) erfolgreich importiert",
         "importedLinkedFragment": ", {count} automatisch mit LDAP verknüpft",
-        "importedUnmatchedFragment": ". {count} Mitglied(er) benötigen manuelle LDAP-Verknüpfung",
         "importCompleteTitle": "Import abgeschlossen",
-        "emptyResponse": "Leere Antwort vom Server",
-        "noMembersImported": "Es wurden keine Mitglieder importiert",
-        "importRowErrors": "{count} Zeile(n) nicht importiert: {rows}",
-        "importFailed": "Mitglieder konnten nicht importiert werden",
-        "openBulkLinkHint": "\"LDAP automatisch verknüpfen\" öffnen, um verbleibende Mitglieder zu verknüpfen",
-        "ldapLinkingTitle": "LDAP-Verknüpfung",
         "membershipTerminated": "Mitgliedschaft beendet",
         "terminationFailed": "Mitgliedschaft konnte nicht beendet werden",
         "downloadTerminationFailed": "Kündigungsbestätigung konnte nicht heruntergeladen werden",
@@ -368,7 +390,8 @@
         "deleteFailed": "Mitglied konnte nicht gelöscht werden",
         "ldapUserLinked": "LDAP-Benutzer {uid} erfolgreich verknüpft",
         "bulkLinkedSuccess": "Mitglieder erfolgreich mit LDAP verknüpft",
-        "unexpectedError": "Ein unerwarteter Fehler ist aufgetreten"
+        "unexpectedError": "Ein unerwarteter Fehler ist aufgetreten",
+        "importedSkippedFragment": ", {count} Duplikat(e) übersprungen"
       },
       "confirm": {
         "unlinkLdap": {

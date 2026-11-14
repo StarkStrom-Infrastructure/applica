@@ -1,7 +1,7 @@
 {
   "myData": {
     "title": "Meine Daten",
-    "hint": "Das sind die Daten, die der Verein zu deiner Mitgliedschaft gespeichert hat. Änderungen bitte an den Vorstand.",
+    "hint": "Das sind die Daten, die der Verein zu deiner Mitgliedschaft gespeichert hat. Adresse, Telefon und Notfallkontakt kannst du selbst ändern, alles andere (Name, E-Mail, Mitgliedschaft, Bankverbindung) bitte an den Vorstand.",
     "sections": {
       "personal": "Persönliches",
       "address": "Adresse",
@@ -38,6 +38,41 @@
     "ambiguous": {
       "title": "Konto nicht eindeutig",
       "text": "Dein Konto passt zu mehreren Mitgliedsdatensätzen. Bitte an den Vorstand wenden."
+    },
+    "edit": {
+      "button": "Ändern",
+      "cancel": "Abbrechen",
+      "save": "Speichern",
+      "saved": "Gespeichert.",
+      "failed": "Die Änderung konnte nicht gespeichert werden.",
+      "invalid": "Bitte die Eingaben prüfen (Telefonnummern mit Ländervorwahl, z. B. +49 …).",
+      "street": "Straße",
+      "houseNumber": "Hausnummer",
+      "postalCode": "PLZ",
+      "city": "Ort",
+      "emergencyPair": "Notfallkontakt: Name und Telefon zusammen oder beides leer.",
+      "country": "Land (ISO-Code, z. B. DE)"
+    },
+    "consent": {
+      "title": "Fotos, Videos und Social Media",
+      "state": {
+        "given": "Du hast eingewilligt (am {date}, Fassung {version}).",
+        "withdrawn": "Du hast widerrufen (am {date}, Fassung {version}).",
+        "unanswered": "Dazu liegt noch keine Antwort vor."
+      },
+      "give": "Einwilligen",
+      "withdraw": "Widerrufen",
+      "decline": "Ablehnen",
+      "done": "Gespeichert.",
+      "failed": "Die Antwort konnte nicht gespeichert werden.",
+      "versionLine": "Fassung des Textes: {version}",
+      "textFailed": "Der Text konnte nicht geladen werden.",
+      "withdrawNote": "Du kannst jederzeit mit Wirkung für die Zukunft widerrufen, genauso einfach wie einwilligen.",
+      "banner": {
+        "title": "Bitte um deine Antwort: Fotos, Videos und Social Media",
+        "text": "Im Papierantrag konntest du nur widersprechen. Bitte sag uns hier, ob wir Fotos, Videos und Beiträge mit dir veröffentlichen dürfen. Die Antwort ist freiwillig und hat keinen Einfluss auf deine Mitgliedschaft.",
+        "dismiss": "Später"
+      }
     }
   }
 }

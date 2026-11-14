@@ -182,7 +182,7 @@ export function autoLinkTarget(
 ): LdapUser | null {
   const candidates = new Map<string, LdapUser>()
   for (const user of [proposal.proposedUser, ...proposal.alternativeMatches]) {
-    if (user && firstNameMatches(member, user) && emailMatchesExactly(member, user) && !linkedUids.has(user.uid)) {
+    if (user && firstNameMatches(member, user) && normName(member.lastName) !== '' && normName(member.lastName) === normName(user.sn) && emailMatchesExactly(member, user) && !linkedUids.has(user.uid)) {
       candidates.set(user.uid, user)
     }
   }

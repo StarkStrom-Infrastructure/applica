@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import type { OwnMember } from '~/types/auth'
+import type { OwnMember, OwnMemberUpdate, PublicationConsentText } from '~/types/auth'
 
 /** The caller's own member record (read-only, GET /me) */
 export const useMyDataStore = defineStore('myData', () => {
@@ -13,13 +13,15 @@ export const useMyDataStore = defineStore('myData', () => {
   const failed = ref(false)
   const loading = ref(false)
 
-  async function fetch(): Promise<void> {
+  /** optional: a missing record answers 200 null instead of 404 (no console noise for board users) */
+  async function fetch(optional = false): Promise<void> {
     loading.value = true
     failed.value = false
     notLinked.value = false
     ambiguous.value = false
     try {
-      data.value = await useNuxtApp().$api<OwnMember>('/me')
+      data.value = await useNuxtApp().$api<OwnMember | null>('/me', optional ? { query: { optional: 'true' } } : {})
+      if (!data.value) notLinked.value = true
     } catch (err) {
       data.value = null
       if ((err as { statusCode?: number })?.statusCode === 404) {
@@ -35,5 +37,20 @@ export const useMyDataStore = defineStore('myData', () => {
     }
   }
 
-  return { data, notLinked, ambiguous, failed, loading, fetch }
+  /** Changes allowlisted fields of the own record (PATCH /me); throws on a 400 */
+  async function update(changes: OwnMemberUpdate): Promise<void> {
+    data.value = await useNuxtApp().$api<OwnMember>('/me', { method: 'PATCH', body: changes })
+  }
+
+  /** The text of the current legal-text version, as the application form shows it */
+  async function fetchConsentText(): Promise<PublicationConsentText> {
+    return await useNuxtApp().$api<PublicationConsentText>('/me/consent/publication/text')
+  }
+
+  /** Give (true) or withdraw (false) the photo/video/social media consent */
+  async function setConsent(given: boolean): Promise<void> {
+    data.value = await useNuxtApp().$api<OwnMember>('/me/consent/publication', { method: 'PUT', body: { given } })
+  }
+
+  return { data, notLinked, ambiguous, failed, loading, fetch, update, fetchConsentText, setConsent }
 })

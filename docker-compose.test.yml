@@ -55,6 +55,13 @@ services:
       - OIDC_REDIRECT_URI=${OIDC_REDIRECT_URI:-http://localhost:8080/api/auth/oidc/callback}
       # The mock provider only speaks http - never set this against a real one
       - OIDC_ALLOW_INSECURE=true
+      # Off like in production; the self-service pass of the e2e suite turns it on
+      # (e2e/tests/member-self-service.spec.ts). The member
+      # group is cn=members of bootstrap.ldif
+      - MEMBER_SELF_SERVICE=${MEMBER_SELF_SERVICE:-false}
+      - LDAP_MEMBER_GROUP_DN=cn=members,ou=group,dc=example,dc=com
+      # New members (and their LDAP accounts) land in that group, so they can sign in
+      - LDAP_DEFAULT_GROUPS=cn=members,ou=group,dc=example,dc=com
       - SMTP_HOST=${SMTP_HOST:-localhost}
       - SMTP_PORT=${SMTP_PORT:-1025}
       - SMTP_USER=${SMTP_USER:-}

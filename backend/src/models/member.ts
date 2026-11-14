@@ -4,6 +4,9 @@ import { members } from '../db/schema'
 import { isValidPhone, PHONE_FORMAT_MESSAGE } from '../common/phone'
 import { mandateDateProblem, MANDATE_DATE_MESSAGES } from '../services/sepaMandate'
 
+export const PUBLICATION_CONSENT_STATES = ['given', 'withdrawn', 'unanswered'] as const
+export type PublicationConsentState = (typeof PUBLICATION_CONSENT_STATES)[number]
+
 const BaseSchema = createInsertSchema(members)
 
 /**
@@ -94,6 +97,7 @@ const InsertMemberFields = BaseSchema.pick({
   emergencyContactName: true,
   emergencyContactPhone: true,
   publicationConsentAt: true,
+  publicationConsentVersion: true,
 }).extend({
   membershipNumber: z.union([z.string().trim(), z.null()]).optional(),
   firstName: z.string().trim().min(1, 'First name required'),
@@ -130,6 +134,7 @@ const InsertMemberFields = BaseSchema.pick({
   emergencyContactName: trimmedNullableString,
   emergencyContactPhone: phoneValidator,
   publicationConsentAt: z.coerce.date().nullable().optional(),
+  publicationConsentVersion: z.string().trim().max(20).nullable().optional(),
   courseId: z.number().int().positive().optional(),
   degree: z.union([z.string().trim().max(50), z.null()]).optional(),
   semester: z.number().int().optional(),
@@ -240,8 +245,48 @@ export const MemberFilter = z.object({
     z.boolean(),
     z.string().transform(val => val === 'true')
   ]).optional(),
+  // Photo/video/social media consent: given, withdrawn or no answer stored yet
+  publicationConsent: z.enum(PUBLICATION_CONSENT_STATES).optional(),
   limit: z.coerce.number().int().positive().max(5000).default(50).optional(),
 })
+
+/**
+ * What a member may change on their own record (PATCH /me). strict(): every
+ * other key, bank details, names, mail and membership data included, is a 400.
+ * The LDAP mail carries send rights, so no e-mail field is on this list.
+ */
+export const OWN_MEMBER_FIELDS = [
+  'street', 'houseNumber', 'postalCode', 'city', 'country',
+  'phoneLandline', 'phoneMobile',
+  'emergencyContactName', 'emergencyContactPhone',
+] as const
+
+// No control characters (newlines, tabs, NUL...): these fields end up in letters, PDFs and LDAP
+const noControl = (v: string): boolean => !/\p{C}/u.test(v)
+const ownText = (max: number) =>
+  z.union([z.string().trim().max(max).refine(noControl, 'Control characters are not allowed'), z.null()]).optional()
+
+export const UpdateOwnMember = z
+  .strictObject({
+    street: ownText(255),
+    houseNumber: ownText(20),
+    postalCode: ownText(20),
+    city: ownText(100),
+    country: countryCode,
+    phoneLandline: phoneValidator,
+    phoneMobile: phoneValidator,
+    emergencyContactName: ownText(200),
+    emergencyContactPhone: phoneValidator,
+  })
+  .refine((v) => Object.keys(v).length > 0, { message: 'No field given' })
+  .refine(
+    (v) => v.emergencyContactName === undefined || v.emergencyContactPhone === undefined || emergencyPairOk(v),
+    emergencyPairIssue
+  )
+export type UpdateOwnMemberType = z.infer<typeof UpdateOwnMember>
+
+/** PUT /me/consent/publication: give (true) or withdraw (false), nothing else */
+export const OwnPublicationConsent = z.strictObject({ given: z.boolean() })
 
 export const DeleteMember = z.object({
   id: z.coerce.number().int().positive(),

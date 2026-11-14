@@ -32,8 +32,7 @@
     <LazyMemberImportDialog
       v-if="importDialogVisible"
       v-model:visible="importDialogVisible"
-      :loading="store.loading"
-      @import="handleImport"
+      @imported="handleImported"
     />
 
     <LazyMemberLinkLdapDialog
@@ -142,7 +141,7 @@
           <el-button type="primary" :icon="IconPlus" @click="openCreateDialog">
             {{ t('members.page.actions.newMember') }}
           </el-button>
-          <el-button :icon="IconFileImport" @click="importDialogVisible = true">
+          <el-button v-if="userStore.isBoard" :icon="IconFileImport" @click="importDialogVisible = true">
             {{ t('members.page.actions.importCsv') }}
           </el-button>
           <el-button type="info" :icon="IconLink" @click="bulkLinkLdapDialogVisible = true">
@@ -198,8 +197,9 @@
           </el-select>
           <el-select v-model="publicationFilter" class="w-48" :aria-label="t('members.fields.publicationConsent')">
             <el-option value="all" :label="t('members.page.filter.publicationAll')" />
-            <el-option value="yes" :label="t('members.page.filter.publicationYes')" />
-            <el-option value="no" :label="t('members.page.filter.publicationNo')" />
+            <el-option value="given" :label="t('members.page.filter.publicationYes')" />
+            <el-option value="withdrawn" :label="t('members.page.filter.publicationWithdrawn')" />
+            <el-option value="unanswered" :label="t('members.page.filter.publicationUnanswered')" />
           </el-select>
           <el-input v-model="globalSearch" :prefix-icon="IconSearch" :placeholder="t('members.page.filter.searchPlaceholder')" class="w-56" />
         </div>
@@ -268,8 +268,9 @@
         </el-table-column>
         <el-table-column :label="t('members.fields.publicationConsent')" min-width="130">
           <template #default="{ row }">
-            <el-tag v-if="row.publicationConsentAt" type="success">{{ t('common.yes') }}</el-tag>
-            <el-tag v-else type="info">{{ t('common.no') }}</el-tag>
+            <el-tag v-if="publicationConsentOf(row) === 'given'" type="success">{{ t('common.yes') }}</el-tag>
+            <el-tag v-else-if="publicationConsentOf(row) === 'withdrawn'" type="warning">{{ t('members.page.filter.publicationWithdrawn') }}</el-tag>
+            <el-tag v-else type="info">{{ t('members.page.filter.publicationUnanswered') }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column v-if="dunningStore.allowed" :label="t('dunning.memberColumn')" min-width="170">
@@ -342,7 +343,9 @@ import { useMembersStore } from '~/stores/useMembersStore'
 import type { TableInstance } from 'element-plus'
 import type { Member, MemberCreate, MemberFilter, MemberUpdate } from '~/types/member'
 import type { BulkAction } from '~/components/member/MemberBulkActionDialog.vue'
+import type { ImportCommitResult } from '~/utils/memberImport'
 import { hasEnded } from '~/utils/membershipDates'
+import { matchesPublicationFilter, publicationConsentOf, type PublicationConsentFilter } from '~/utils/publicationConsent'
 import { mapServerValidationErrors, type MemberFieldIssue, type MemberFormMode } from '~/utils/memberValidation'
 
 definePageMeta({
@@ -406,7 +409,7 @@ const activeFilterOptions = computed(() => [
 
 const membershipTypeFilter = ref('')
 /** Consent to publish photos and name; filtered in the browser like the type */
-const publicationFilter = ref<'all' | 'yes' | 'no'>('all')
+const publicationFilter = ref<PublicationConsentFilter>('all')
 const globalSearch = ref('')
 const currentPage = ref(1)
 const pageSize = ref(50)
@@ -423,7 +426,7 @@ const filteredMembers = computed(() => {
   }
 
   if (publicationFilter.value !== 'all') {
-    members = members.filter((m) => Boolean(m.publicationConsentAt) === (publicationFilter.value === 'yes'))
+    members = members.filter((m) => matchesPublicationFilter(m, publicationFilter.value))
   }
 
   const term = globalSearch.value.trim().toLowerCase()
@@ -766,66 +769,14 @@ const saveMember = async (data: MemberCreate | MemberUpdate): Promise<void> => {
   }
 }
 
-/** Row numbers and reasons from the server, never the rows themselves */
-const importRowErrorsText = (errors: Array<{ row: number; message: string }>): string =>
-  t('members.page.notify.importRowErrors', {
-    count: errors.length,
-    rows: errors.slice(0, 5).map((e) => `${e.row}: ${e.message}`).join('; '),
-  })
-
-// Backend returns an object; the legacy array shape (`length`) is still tolerated below
-type ImportResponse = {
-  imported?: number
-  length?: number
-  linkedToLdap?: number
-  unmatchedMembers?: number
-  errors?: Array<{ row: number; message: string }>
-}
-
-const handleImport = async (members: MemberCreate[]): Promise<void> => {
-  try {
-    logger.info(`Importing ${members.length} members...`)
-    const response = await $api<ImportResponse | null>('/members/import', {
-      method: 'POST',
-      body: { members, autoLinkLdap: true },
-    })
-    
-    if (!response) {
-      throw new Error(t('members.page.notify.emptyResponse'))
-    }
-
-    const importedCount = response?.imported || response?.length || 0
-
-    if (importedCount === 0) {
-      throw new Error(t('members.page.notify.noMembersImported'))
-    }
-
-    // Build success message with LDAP linking info
-    let successDetail = t('members.page.notify.importedCount', { count: importedCount })
-    if ((response.linkedToLdap ?? 0) > 0) {
-      successDetail += t('members.page.notify.importedLinkedFragment', { count: response.linkedToLdap })
-    }
-    if ((response.unmatchedMembers ?? 0) > 0) {
-      successDetail += t('members.page.notify.importedUnmatchedFragment', { count: response.unmatchedMembers })
-    }
-
-    notify.success(successDetail, { title: t('members.page.notify.importCompleteTitle'), life: 5000 })
-    if (response.errors?.length) notify.warn(importRowErrorsText(response.errors), { life: 15000 })
-    importDialogVisible.value = false
-    await refreshMembers()
-    await store.fetchStats()
-
-    // If there are unmatched members, suggest opening the bulk link dialog
-    if ((response.unmatchedMembers ?? 0) > 0) {
-      setTimeout(() => {
-        notify.info(t('members.page.notify.openBulkLinkHint'), { title: t('members.page.notify.ldapLinkingTitle'), life: 4000 })
-      }, 1000)
-    }
-  } catch (err: any) {
-    logger.error('Import failed', err)
-    const rowErrors = err?.data?.errors
-    notify.error(Array.isArray(rowErrors) && rowErrors.length ? importRowErrorsText(rowErrors) : err?.message || t('members.page.notify.importFailed'))
-  }
+const handleImported = async (response: ImportCommitResult): Promise<void> => {
+  let detail = t('members.page.notify.importedCount', { count: response.imported })
+  if (response.skippedDuplicates > 0) detail += t('members.page.notify.importedSkippedFragment', { count: response.skippedDuplicates })
+  if (response.linkedToLdap > 0) detail += t('members.page.notify.importedLinkedFragment', { count: response.linkedToLdap })
+  notify.success(detail, { title: t('members.page.notify.importCompleteTitle'), life: 5000 })
+  importDialogVisible.value = false
+  await refreshMembers()
+  await store.fetchStats()
 }
 
 const terminationDate = ref<Date | null>(null)

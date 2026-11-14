@@ -435,6 +435,7 @@ export async function acceptApplication(
       emergencyContactPhone: application.emergencyContactPhone,
       // Carried over so the member record shows what the applicant allowed
       publicationConsentAt: application.consentPublicationAt,
+      publicationConsentVersion: application.consentPublicationAt ? application.declarationsVersion : null,
       membershipType: 'regular',
       isHonoraryMember: false,
       membershipStartDate,

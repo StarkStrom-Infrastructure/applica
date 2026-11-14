@@ -50,7 +50,7 @@ onMounted(() => {
     // Only when the backend has self-service switched on
     useNuxtApp()
       .$api<{ memberSelfService?: boolean }>('/auth/methods')
-      .then((methods) => (methods.memberSelfService ? myDataStore.fetch() : undefined))
+      .then((methods) => (methods.memberSelfService ? myDataStore.fetch(true) : undefined))
       .catch(() => undefined)
   }
 })

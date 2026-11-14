@@ -22,6 +22,7 @@ import { z } from 'zod'
 import { isUniqueViolation } from '../db/errors'
 import { HTTPException } from 'hono/http-exception'
 import { logger } from '../common/logger'
+import { app as memberImport } from './memberImport'
 import { validationErrorResponse, validationIssues } from '../common/validation'
 
 export const app = new Hono()
@@ -40,6 +41,9 @@ async function guardLdapUid(uid: string, operatorUid: string, boardOnly = false)
 // Protect all routes - requires authentication and current field-leader
 // group membership (re-checked per request, matching /ldap/users/*)
 app.use('/*', requireFieldLeader())
+
+// CSV import (board only): before the /members/:id routes
+app.route('/members/import', memberImport)
 
 const BANK_FIELDS = ['iban', 'bic', 'accountHolder'] as const
 
@@ -299,7 +303,10 @@ app.post('/members', zValidator('json', InsertMember, memberValidationHook('crea
 })
 
 /**
- * POST /members/import - Bulk import members from CSV
+ * POST /members/import - Bulk import of already parsed rows (JSON).
+ * Superseded by the CSV dry run + commit under /members/import/* (board UI);
+ * kept for the e2e seeding of legacy rows (invalid phone) the new import refuses.
+ * Board-only through the middleware of the sub-app mounted at this path.
  */
 app.post(
   '/members/import',

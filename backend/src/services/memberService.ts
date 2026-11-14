@@ -8,8 +8,11 @@ import type {
   InsertMemberImportType,
   UpdateMemberType,
   MemberFilterType,
+  UpdateOwnMemberType,
+  PublicationConsentState,
 } from '../models/member'
 import { clearBankDetailsForTransfer } from '../models/member'
+import { currentLegalTexts } from '../common/declarations'
 import type { LdapUserUpdate } from '../models/ldapUser'
 import { logger } from '../common/logger'
 import { normalisePhoneNumber } from '../common/phone'
@@ -64,7 +67,7 @@ export type MemberIdentity = Pick<
   'id' | 'firstName' | 'lastName' | 'emailUniversity' | 'emailPrivate' | 'ldapUid' | 'membershipNumber'
 >
 
-function toMaskedMember(member: RawMember): MemberWithMaskedBank {
+export function toMaskedMember(member: RawMember): MemberWithMaskedBank {
   const { ibanEncrypted, bicEncrypted, ...rest } = member
   return {
     ...rest,
@@ -74,7 +77,7 @@ function toMaskedMember(member: RawMember): MemberWithMaskedBank {
 }
 
 /** Splits incoming bank details into the encrypted columns */
-function withEncryptedBankDetails<T extends Record<string, unknown>>(data: T): T {
+export function withEncryptedBankDetails<T extends Record<string, unknown>>(data: T): T {
   const result: Record<string, unknown> = { ...data }
 
   if ('iban' in data) {
@@ -133,14 +136,20 @@ export function pgErrorConstraint(err: any): string | undefined {
 /**
  * Generate next membership number by finding the highest numeric membership number
  */
+export const MEMBERSHIP_NUMBER_LOCK = 7301001
+
 async function generateMembershipNumber(): Promise<string> {
   try {
-    const allMembers = await db.select({ membershipNumber: members.membershipNumber }).from(members)
+    // Waits for a running CSV import (it holds the same lock until it commits)
+    const allMembers = await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(${MEMBERSHIP_NUMBER_LOCK})`)
+      return tx.select({ membershipNumber: members.membershipNumber }).from(members)
+    })
     
     // Extract numeric membership numbers
     const numbers = allMembers
       .map(m => m.membershipNumber)
-      .filter((m): m is string => m !== null && /^\d+$/.test(m))
+      .filter((m): m is string => m !== null && /^\d{1,9}$/.test(m))
       .map(m => parseInt(m, 10))
     
     const maxNumber = numbers.length > 0 ? Math.max(...numbers) : 0
@@ -195,6 +204,14 @@ export async function getMembers(filter?: MemberFilterType): Promise<MemberWithM
       } else {
         conditions.push(sql`${members.membershipEndDate} <= current_date`)
       }
+    }
+
+    if (filter?.publicationConsent === 'given') {
+      conditions.push(isNotNull(members.publicationConsentAt))
+    } else if (filter?.publicationConsent === 'withdrawn') {
+      conditions.push(and(isNull(members.publicationConsentAt), isNotNull(members.publicationConsentWithdrawnAt)))
+    } else if (filter?.publicationConsent === 'unanswered') {
+      conditions.push(and(isNull(members.publicationConsentAt), isNull(members.publicationConsentWithdrawnAt)))
     }
 
     if (conditions.length > 0) {
@@ -266,12 +283,18 @@ export async function getLinkedLdapUids(): Promise<Set<string>> {
 export type OwnMember = Pick<
   MemberWithMaskedBank,
   | 'membershipNumber' | 'firstName' | 'lastName'
-  | 'street' | 'houseNumber' | 'postalCode' | 'city'
+  | 'street' | 'houseNumber' | 'postalCode' | 'city' | 'country'
   | 'phoneLandline' | 'phoneMobile' | 'emailPrivate' | 'emailUniversity'
   | 'emergencyContactName' | 'emergencyContactPhone'
   | 'membershipType' | 'isHonoraryMember' | 'membershipStartDate' | 'membershipEndDate'
   | 'accountHolder' | 'ibanMasked' | 'bic' | 'paymentMethod'
->
+> & { publicationConsent: PublicationConsentState; publicationConsentAt: Date | null; publicationConsentVersion: string | null; publicationConsentWithdrawnAt: Date | null; publicationConsentWithdrawnVersion: string | null }
+
+/** given / withdrawn / unanswered from the consent columns */
+export function publicationConsentState(row: Pick<RawMember, 'publicationConsentAt' | 'publicationConsentWithdrawnAt'>): PublicationConsentState {
+  if (row.publicationConsentAt) return 'given'
+  return row.publicationConsentWithdrawnAt ? 'withdrawn' : 'unanswered'
+}
 
 /**
  * The uid is only a name: the stored entryUUID must be that of the entry
@@ -296,8 +319,16 @@ async function linkStillValid(row: RawMember, ldapUid: string): Promise<boolean>
   return true
 }
 
-/** The member's own record, found only through the LDAP uid of the token */
-export async function getOwnMember(ldapUid: string): Promise<OwnMember | null | 'ambiguous' | 'mismatch'> {
+/** The active legal texts have no photo/video/social media declaration (it is optional) */
+export class PublicationTextMissingError extends Error {
+  constructor() {
+    super('The current legal texts contain no photo/video/social media declaration')
+    this.name = 'PublicationTextMissingError'
+  }
+}
+
+/** The member's own row, found only through the LDAP uid of the token */
+async function findOwnRow(ldapUid: string): Promise<RawMember | null | 'ambiguous' | 'mismatch'> {
   // Two hits are enough to know: several records on one uid (the column has
   // no unique index yet, docs/7-todo.md) must never hand out an arbitrary one
   let rows
@@ -313,8 +344,17 @@ export async function getOwnMember(ldapUid: string): Promise<OwnMember | null | 
     return 'ambiguous'
   }
   if (!(await linkStillValid(rows[0], ldapUid))) return 'mismatch'
-  const m = toMaskedMember(rows[0])
+  return rows[0]
+}
+
+function toOwnMember(row: RawMember): OwnMember {
+  const m = toMaskedMember(row)
   return {
+    publicationConsent: publicationConsentState(row),
+    publicationConsentAt: row.publicationConsentAt,
+    publicationConsentVersion: row.publicationConsentVersion,
+    publicationConsentWithdrawnAt: row.publicationConsentWithdrawnAt,
+    publicationConsentWithdrawnVersion: row.publicationConsentWithdrawnVersion,
     membershipNumber: m.membershipNumber,
     firstName: m.firstName,
     lastName: m.lastName,
@@ -322,6 +362,7 @@ export async function getOwnMember(ldapUid: string): Promise<OwnMember | null | 
     houseNumber: m.houseNumber,
     postalCode: m.postalCode,
     city: m.city,
+    country: m.country,
     phoneLandline: m.phoneLandline,
     phoneMobile: m.phoneMobile,
     emailPrivate: m.emailPrivate,
@@ -339,6 +380,124 @@ export async function getOwnMember(ldapUid: string): Promise<OwnMember | null | 
   }
 }
 
+/** The member's own record, found only through the LDAP uid of the token */
+export async function getOwnMember(ldapUid: string): Promise<OwnMember | null | 'ambiguous' | 'mismatch'> {
+  const row = await findOwnRow(ldapUid)
+  return row && typeof row === 'object' ? toOwnMember(row) : row
+}
+
+/** Best effort: the database write failed after LDAP got the new phone number */
+async function restoreLdapMobile(ldapUid: string, previous: string | null, id: number): Promise<void> {
+  if (previous === null) return
+  try {
+    await withLdap((client) => ldapUserService.updateLdapUser(client, ldapUid, { mobile: previous }))
+  } catch (err) {
+    logger.error('Could not restore the LDAP mobile after a failed own record update', { id, err: String(err) })
+  }
+}
+
+/**
+ * The member changes allowlisted fields of their own record (the route
+ * validates the allowlist; the record comes from the uid, never from input).
+ * Phone numbers follow into the linked LDAP account (attribute mobile); the
+ * LDAP mail is never touched. Returns the names of the fields that changed.
+ */
+export async function updateOwnMember(
+  ldapUid: string,
+  data: UpdateOwnMemberType
+): Promise<{ member: OwnMember; changed: string[]; id: number } | null | 'ambiguous' | 'mismatch'> {
+  const row = await findOwnRow(ldapUid)
+  if (!row || typeof row === 'string') return row
+  const current = row as Record<string, unknown>
+  const changes = Object.fromEntries(
+    Object.entries(data).filter(([key, value]) => value !== undefined && (value ?? null) !== (current[key] ?? null))
+  )
+  const changed = Object.keys(changes)
+  if (changed.length === 0) return { member: toOwnMember(row), changed, id: row.id }
+
+  let ldapRestore: string | null = null
+  if ('phoneMobile' in changes || 'phoneLandline' in changes) {
+    const merged = { ...row, ...changes }
+    const mobile = merged.phoneMobile || merged.phoneLandline || ''
+    ldapRestore = row.phoneMobile || row.phoneLandline || ''
+    try {
+      await withLdap((client) => ldapUserService.updateLdapUser(client, ldapUid, { mobile }))
+    } catch (err) {
+      logger.warn('LDAP sync failed during own record update', { id: row.id, err: String(err) })
+      throw new HTTPException(StatusCodes.BAD_REQUEST, { message: 'LDAP update failed' })
+    }
+  }
+  let result
+  try {
+    result = await db
+      .update(members)
+      .set({ ...changes, updatedAt: new Date() })
+      .where(and(eq(members.id, row.id), eq(members.ldapUid, ldapUid)))
+      .returning()
+  } catch (err) {
+    await restoreLdapMobile(ldapUid, ldapRestore, row.id)
+    throw err
+  }
+  if (result.length === 0) {
+    await restoreLdapMobile(ldapUid, ldapRestore, row.id)
+    throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Member not found' })
+  }
+  return { member: toOwnMember(result[0]), changed, id: row.id }
+}
+
+/**
+ * Give or withdraw the photo/video/social media consent (Art. 7(3) GDPR: both
+ * the same single step). Stores time and legal-text version of each; giving
+ * clears the stored withdrawal, the history stays in the audit log.
+ */
+export async function setOwnPublicationConsent(
+  ldapUid: string,
+  given: boolean
+): Promise<{ member: OwnMember; id: number; version: string; unchanged?: boolean } | null | 'ambiguous' | 'mismatch'> {
+  const row = await findOwnRow(ldapUid)
+  if (!row || typeof row === 'string') return row
+  const texts = currentLegalTexts()
+  const version = texts.version
+  // Same answer again: nothing to overwrite (keeps the original time and version), nothing to audit
+  if (given === Boolean(row.publicationConsentAt) && (given || row.publicationConsentWithdrawnAt)) {
+    return { member: toOwnMember(row), id: row.id, version, unchanged: true }
+  }
+  // Consent only to a text that is shown; withdrawing stays possible
+  if (given && !texts.items.publication) throw new PublicationTextMissingError()
+  const now = new Date()
+  const changes = given
+    ? { publicationConsentAt: now, publicationConsentVersion: version, publicationConsentWithdrawnAt: null, publicationConsentWithdrawnVersion: null }
+    : { publicationConsentAt: null, publicationConsentWithdrawnAt: now, publicationConsentWithdrawnVersion: version }
+  const result = await db
+    .update(members)
+    .set({ ...changes, updatedAt: now })
+    .where(and(eq(members.id, row.id), eq(members.ldapUid, ldapUid)))
+    .returning()
+  if (result.length === 0) throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Member not found' })
+  return { member: toOwnMember(result[0]), id: row.id, version }
+}
+
+/**
+ * What a new member's row holds: the board form, the application and the CSV
+ * import all derive these defaults (no bank details for transfer, mandate
+ * date, country, consent version) in one place.
+ */
+export function memberInsertValues(
+  rest: any,
+  mandate: { signedOn: string | null | undefined; source: MandateDateSource }
+): any {
+  return {
+    ...clearBankDetailsForTransfer(rest, rest.paymentMethod),
+    ...initialMandate(rest.paymentMethod ?? 'direct_debit', rest.membershipStartDate, mandate),
+    // Postal address given, country not: Germany (the application form has no country)
+    country: rest.country ?? (rest.city || rest.postalCode ? 'DE' : null),
+    // A consent always carries the text version it was given for
+    ...(rest.publicationConsentAt
+      ? { publicationConsentVersion: rest.publicationConsentVersion ?? currentLegalTexts().version, publicationConsentWithdrawnAt: null, publicationConsentWithdrawnVersion: null }
+      : {}),
+  }
+}
+
 /**
  * Create a new member
  */
@@ -349,12 +508,7 @@ export async function createMember(
   mandate?: { signedOn: string | null | undefined; source: MandateDateSource }
 ): Promise<MemberWithMaskedBank> {
   const { fields: fieldIds, sepaMandateSignedOn: givenDate, ...rest } = data as any
-  const memberData = {
-    ...clearBankDetailsForTransfer(rest, rest.paymentMethod),
-    ...initialMandate(rest.paymentMethod ?? 'direct_debit', rest.membershipStartDate, mandate ?? { signedOn: givenDate, source: 'board' }),
-    // Postal address given, country not: Germany (the application form has no country)
-    country: rest.country ?? (rest.city || rest.postalCode ? 'DE' : null),
-  }
+  const memberData = memberInsertValues(rest, mandate ?? { signedOn: givenDate, source: 'board' })
   const hasExplicitMembershipNumber = Boolean(memberData.membershipNumber?.trim())
   const maxAttempts = hasExplicitMembershipNumber ? 1 : 3
 
@@ -698,9 +852,17 @@ export async function updateMember(
       ? { ldapEntryUuid: data.ldapUid ? await entryUuidOf(data.ldapUid, client) : null }
       : {}
 
+    // The board withdrawing a consent records the withdrawal like the member would
+    const consentChange = (data as { publicationConsentAt?: Date | null }).publicationConsentAt
+    const withdrawal =
+      consentChange === null && currentMember.publicationConsentAt
+        ? { publicationConsentWithdrawnAt: new Date(), publicationConsentWithdrawnVersion: currentLegalTexts().version }
+        : consentChange instanceof Date
+          ? { publicationConsentVersion: currentLegalTexts().version, publicationConsentWithdrawnAt: null, publicationConsentWithdrawnVersion: null }
+          : {}
     const result = await db
       .update(members)
-      .set({ ...withEncryptedBankDetails(changes), ...entryStamp, updatedAt: new Date() })
+      .set({ ...withEncryptedBankDetails(changes), ...entryStamp, ...withdrawal, updatedAt: new Date() })
       .where(eq(members.id, id))
       .returning()
 

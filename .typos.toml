@@ -18,10 +18,17 @@ extend-exclude = [
 # Umlaut transliteration (ü -> ue) in backend/src/common/util.ts
 ue = "ue"
 Ue = "Ue"
+# German "your" and "before", in the e2e tests
+deine = "deine"
+vor = "vor"
 # German words in code: a schema comment and course names in the seed data
 Adresse = "Adresse"
 Interaktive = "Interaktive"
 Technik = "Technik"
+# German words of the CSV import (backend/src/services/memberCsv.ts, memberImport.ts)
+Feld = "Feld"
+regulaer = "regulaer"
+oder = "oder"
 # Paeth: the PNG row filter, named after Alan W. Paeth (backend/src/common/pngInk.ts)
 paeth = "paeth"
 Paeth = "Paeth"

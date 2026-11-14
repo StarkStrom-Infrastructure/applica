@@ -24,6 +24,7 @@ export type OwnMember = {
   houseNumber: string | null
   postalCode: string | null
   city: string | null
+  country: string | null
   phoneLandline: string | null
   phoneMobile: string | null
   emailPrivate: string | null
@@ -38,4 +39,20 @@ export type OwnMember = {
   ibanMasked: string | null
   bic: string | null
   paymentMethod: 'direct_debit' | 'transfer'
+  publicationConsent: 'given' | 'withdrawn' | 'unanswered'
+  publicationConsentAt: string | null
+  publicationConsentVersion: string | null
+  publicationConsentWithdrawnAt: string | null
+  publicationConsentWithdrawnVersion: string | null
 }
+
+/** What the member may change on their own record (PATCH /me) */
+export type OwnMemberUpdate = Partial<
+  Pick<
+    OwnMember,
+    'street' | 'houseNumber' | 'postalCode' | 'city' | 'country' | 'phoneLandline' | 'phoneMobile' | 'emergencyContactName' | 'emergencyContactPhone'
+  >
+>
+
+/** The photo/video/social media text of the current legal-text version */
+export type PublicationConsentText = { version: string; title: string; body: string; confirmation: string }
