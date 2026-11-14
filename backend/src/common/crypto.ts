@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes, timingSafeEqual, createHash } from 'crypto'
+import { createCipheriv, createDecipheriv, randomBytes, timingSafeEqual, createHash, createHmac, hkdfSync } from 'crypto'
 import { logger } from './logger'
 import { getConfig } from '../config'
 
@@ -46,6 +46,20 @@ function getKey(): Buffer {
  */
 export function assertEncryptionKey(): void {
   getKey()
+}
+
+let cachedFingerprintKey: Buffer | null = null
+
+/**
+ * Keyed fingerprint of a value (an IBAN) to notice that it changed without
+ * storing it: HMAC-SHA256 under a subkey derived from DATA_ENCRYPTION_KEY with
+ * HKDF (info 'applica:iban-fingerprint'), so the data key itself is never used
+ * for two purposes. Rotating the data key changes every fingerprint: open runs
+ * then fail closed at export (cancel and notify again).
+ */
+export function fingerprint(value: string): string {
+  cachedFingerprintKey ??= Buffer.from(hkdfSync('sha256', getKey(), Buffer.alloc(0), 'applica:iban-fingerprint', 32))
+  return createHmac('sha256', cachedFingerprintKey).update(value).digest('hex')
 }
 
 export function encrypt(plaintext: string): string {

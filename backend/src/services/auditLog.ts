@@ -46,6 +46,11 @@ export const AUDIT_ACTIONS = [
   'MEMBER_UPDATED',
   'MEMBERS_IMPORTED',
   'PASSWORD_CHANGED',
+  'SEPA_PRENOTIFICATIONS_SENT',
+  'SEPA_RUN_CANCELLED',
+  'SEPA_RUN_CREATED',
+  'SEPA_RUN_EXPORTED',
+  'SEPA_RUN_UPDATED',
 ] as const
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
 
@@ -111,6 +116,12 @@ export const useAuditLog = (): {
   logMembershipApplicationRejected: (applicationId: number, operatorUid?: string) => void
   logMembershipApplicationConfirmationResent: (applicationId: number, operatorUid?: string) => void
   logMembershipApplicationDeleted: (applicationId: number, operatorUid?: string) => void
+  logSepaRun: (
+    action: Extract<AuditAction, `SEPA_${string}`>,
+    runId: number,
+    details: Record<string, unknown>,
+    operatorUid?: string
+  ) => void
   logBankDetailsExported: (memberIds: number[], operatorUid?: string) => void
   logApplicationBankDetailsRead: (applicationId: number, operatorUid?: string) => void
 } => {
@@ -386,6 +397,17 @@ export const useAuditLog = (): {
     persist({ action: 'MEMBERSHIP_APPLICATION_ACCEPTED', actorUid: operatorUid || 'unknown', targetType: 'application', targetIds: [applicationId], details: { memberId } })
   }
 
+  /** Run state changes; details are ids, counts, the date and amounts - never IBANs or names */
+  const logSepaRun = (
+    action: Extract<AuditAction, `SEPA_${string}`>,
+    runId: number,
+    details: Record<string, unknown>,
+    operatorUid?: string
+  ): void => {
+    logger.info('AUDIT: SEPA run', { action, runId, ...details, operatorUid: operatorUid || 'unknown', timestamp: new Date().toISOString() })
+    persist({ action, actorUid: operatorUid || 'unknown', targetType: 'sepa_run', targetIds: [runId], details })
+  }
+
   const logDunningSent = (caseId: number, memberId: number, stage: number, operatorUid?: string): void => {
     logger.info('AUDIT: Dunning notice sent', {
       action: 'DUNNING_SENT',
@@ -491,6 +513,7 @@ export const useAuditLog = (): {
     logAccessDenied,
     logDunningSent,
     logDunningStatusChanged,
+    logSepaRun,
   }
 }
 

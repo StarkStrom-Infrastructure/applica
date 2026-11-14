@@ -96,6 +96,7 @@ export default defineNuxtConfig({
           'en/application.json',
           'en/myData.json',
           'en/auditLog.json',
+          'en/sepa.json',
         ],
       },
       {
@@ -115,6 +116,7 @@ export default defineNuxtConfig({
           'de/application.json',
           'de/myData.json',
           'de/auditLog.json',
+          'de/sepa.json',
         ],
       },
     ],

@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
 import { prettyJSON } from 'hono/pretty-json';
-import { fields, courses, auth, ldapUser, members, metadata, membershipApplications, dunning, me, auditLog, health, publicSettings } from './routes';
+import { fields, courses, auth, ldapUser, members, metadata, membershipApplications, dunning, me, auditLog, health, publicSettings, sepa } from './routes';
 import { limitBodySize } from './middleware/limitBodySize'
 import { requestIdMiddleware } from './middleware/requestId'
 import { requestLog } from './middleware/requestLog'
@@ -23,6 +23,7 @@ import { startAuthentikRecoveryWorker } from './services/authentikRecovery'
 import { closeDb } from './db/db'
 import { flushAuditLog } from './services/auditLog'
 import { createShutdown } from './shutdown'
+import { resumePrenotifications, stopPrenotifyWorkers } from './services/sepaRuns'
 import { captchaEnabled, captchaProvider, createAltchaChallenge } from './common/captcha'
 
 // The environment was validated by ./checkConfig, the first import
@@ -48,6 +49,8 @@ const retentionTimer = startRetentionJob()
 // Sends the welcome mail of new members once authentik knows them
 // (only when AUTHENTIK_URL and AUTHENTIK_TOKEN are set)
 const recoveryTimer = startAuthentikRecoveryWorker()
+// Mails of a run that a restart interrupted go on (docs/8-sepa.md)
+resumePrenotifications().catch((err: unknown) => appLogger.error('SEPA resume failed', { err: String(err) }))
 
 // Logs an error for stored declarations versions without texts (also in /api/ready)
 void checkLegalTexts().catch((err) => appLogger.warn('Could not check the legal texts against the applications', { err: String(err) }))
@@ -159,6 +162,7 @@ app.use(
 app.route('/', membershipApplications.app);
 // Same reason: the board check must not sit behind the field-leader catch-all
 app.route('/', dunning.app);
+app.route('/', sepa.app);
 // Board only as well, and it must not sit behind the field-leader catch-all
 app.route('/', auditLog.app);
 // Member self-service: same reason, the field-leader catch-all must not see it
@@ -211,6 +215,8 @@ const shutdown = createShutdown({
   server,
   // Audit entries still being written go in first (at most 3 s), then the pools close
   closeDb: async () => {
+    // Running SEPA mail workers stop between two mails (10 s), then hand their run back
+    await stopPrenotifyWorkers(10_000).catch((err: unknown) => appLogger.error('Stopping SEPA workers failed', { err: String(err) }))
     await Promise.race([flushAuditLog(), new Promise((resolve) => setTimeout(resolve, 3_000))])
     await closeDb()
   },

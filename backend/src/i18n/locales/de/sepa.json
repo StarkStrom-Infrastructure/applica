@@ -1,0 +1,7 @@
+{
+  "prenotification": {
+    "subject": "Ankündigung der SEPA-Lastschrift {collectionDate}",
+    "text": "\n    Hallo {firstName},\n\n    wir kündigen dir den Einzug deines Mitgliedsbeitrags per SEPA-Basislastschrift an.\n\n    Betrag: {amount}\n    Fälligkeitsdatum: {collectionDate}\n    Mandatsreferenz: {mandateRef}\n    Gläubiger-Identifikationsnummer: {creditorId}\n    Gläubiger: {creditorName}\n    Dein Konto: {iban}\n    Verwendungszweck: {remittance}\n\n    Du musst nichts tun. Bei Fragen oder wenn sich deine Bankverbindung geändert hat, antworte bitte auf diese E-Mail.\n  ",
+    "html": "<p>Hallo {safeFirstName},</p>\n  <p>wir kündigen dir den Einzug deines Mitgliedsbeitrags per SEPA-Basislastschrift an.</p>\n  <ul>\n    <li>Betrag: {safeAmount}</li>\n    <li>Fälligkeitsdatum: {safeCollectionDate}</li>\n    <li>Mandatsreferenz: {safeMandateRef}</li>\n    <li>Gläubiger-Identifikationsnummer: {safeCreditorId}</li>\n    <li>Gläubiger: {safeCreditorName}</li>\n    <li>Dein Konto: {safeIban}</li>\n    <li>Verwendungszweck: {safeRemittance}</li>\n  </ul>\n  <p>Du musst nichts tun. Bei Fragen oder wenn sich deine Bankverbindung geändert hat, antworte bitte auf diese E-Mail.</p>"
+  }
+}

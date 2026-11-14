@@ -1,0 +1,7 @@
+{
+  "prenotification": {
+    "subject": "Notice of SEPA direct debit {collectionDate}",
+    "text": "\n    Hello {firstName},\n\n    we are announcing the collection of your membership fee by SEPA Core direct debit.\n\n    Amount: {amount}\n    Collection date: {collectionDate}\n    Mandate reference: {mandateRef}\n    Creditor identifier: {creditorId}\n    Creditor: {creditorName}\n    Your account: {iban}\n    Reference: {remittance}\n\n    You do not need to do anything. If you have questions or your bank details have changed, please reply to this email.\n  ",
+    "html": "<p>Hello {safeFirstName},</p>\n  <p>we are announcing the collection of your membership fee by SEPA Core direct debit.</p>\n  <ul>\n    <li>Amount: {safeAmount}</li>\n    <li>Collection date: {safeCollectionDate}</li>\n    <li>Mandate reference: {safeMandateRef}</li>\n    <li>Creditor identifier: {safeCreditorId}</li>\n    <li>Creditor: {safeCreditorName}</li>\n    <li>Your account: {safeIban}</li>\n    <li>Reference: {safeRemittance}</li>\n  </ul>\n  <p>You do not need to do anything. If you have questions or your bank details have changed, please reply to this email.</p>"
+  }
+}

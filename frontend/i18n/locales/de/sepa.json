@@ -1,0 +1,119 @@
+{
+  "sepa": {
+    "title": "SEPA-Lastschriften",
+    "noAccess": "Nur der Vorstand darf Lastschriftläufe verwalten.",
+    "notConfigured": "Gläubiger-ID und IBAN sind nicht konfiguriert (SEPA_CREDITOR_ID, SEPA_CREDITOR_IBAN).",
+    "hint": "Ablauf: Entwurf anlegen, Ankündigungen (Prenotification) per E-Mail senden, danach die XML-Datei für die Bank herunterladen. Das Fälligkeitsdatum muss ein TARGET-Bankarbeitstag und mindestens {days} Tage entfernt sein.",
+    "create": {
+      "title": "Neuer Lauf",
+      "collectionDate": "Fälligkeitsdatum",
+      "amount": "Betrag je Mitglied (EUR)",
+      "remittance": "Verwendungszweck",
+      "submit": "Entwurf anlegen"
+    },
+    "runs": {
+      "title": "Läufe",
+      "empty": "Noch kein Lauf",
+      "columns": {
+        "id": "Nr.",
+        "collectionDate": "Fälligkeit",
+        "status": "Status",
+        "items": "Mitglieder",
+        "total": "Summe",
+        "msgId": "Nachrichten-ID"
+      }
+    },
+    "status": {
+      "draft": "Entwurf",
+      "prenotified": "Angekündigt",
+      "exported": "Exportiert",
+      "cancelled": "Abgebrochen"
+    },
+    "detail": {
+      "title": "Lauf {id}",
+      "save": "Änderungen speichern",
+      "prenotify": "Ankündigungen senden",
+      "prenotifyConfirm": "{count} Ankündigungen per E-Mail senden? Danach lassen sich Betrag und Datum nicht mehr ändern.",
+      "download": "XML herunterladen",
+      "downloadHint": "Die Datei ist festgelegt; ein erneuter Download liefert dieselbe Datei.",
+      "cancel": "Lauf abbrechen",
+      "cancelConfirm": "Lauf {id} abbrechen? Das lässt sich nicht rückgängig machen.",
+      "remove": "Entfernen",
+      "removeConfirm": "{name} aus dem Lauf entfernen?",
+      "locked": "Ankündigungen sind schon unterwegs, der Lauf ist nicht mehr änderbar.",
+      "checksum": "SHA-256 der Datei: {hash}",
+      "exportConfirm": "Die XML-Datei jetzt festlegen? Danach ist der Lauf exportiert und nicht mehr abbrechbar.",
+      "exportBlocked": "Export nicht möglich. Bitte diese Mitglieder entfernen oder den Lauf abbrechen: {list}",
+      "prenotifyRunning": "Ankündigungen werden gesendet ..."
+    },
+    "items": {
+      "title": "Im Lauf",
+      "columns": {
+        "name": "Name",
+        "number": "Mitgliedsnr.",
+        "mandate": "Mandatsreferenz",
+        "mandateDate": "Mandat vom",
+        "amount": "Betrag",
+        "prenotified": "Angekündigt"
+      },
+      "pending": "offen",
+      "failed": "Fehler",
+      "removed": "entfernt",
+      "deleted": "(gelöscht)"
+    },
+    "excluded": {
+      "title": "Nicht im Lauf",
+      "hint": "Diese Mitglieder zahlen per Lastschrift, können aber nicht eingezogen werden. Nach der Korrektur einen neuen Entwurf anlegen.",
+      "columns": {
+        "name": "Name",
+        "number": "Mitgliedsnr.",
+        "reasons": "Grund"
+      }
+    },
+    "reasons": {
+      "no_membership_number": "Keine Mitgliedsnummer",
+      "invalid_mandate_reference": "Mandatsreferenz ungültig",
+      "no_mandate_date": "Mandatsdatum fehlt",
+      "no_iban": "Keine IBAN",
+      "no_email": "Keine E-Mail-Adresse",
+      "invalid_iban": "IBAN ungültig oder nicht SEPA",
+      "invalid_bic": "BIC ungültig",
+      "invalid_name": "Kontoinhaber leer",
+      "missing_bic_or_address": "BIC oder Adresse fehlt (Land außerhalb des EWR)",
+      "invalid_address": "Adresse unvollständig",
+      "in_other_run": "Steht schon in einem anderen Lauf zu diesem Datum"
+    },
+    "notify": {
+      "created": "Entwurf angelegt",
+      "saved": "Gespeichert",
+      "removed": "Entfernt",
+      "prenotified": "{sent} Ankündigungen gesendet",
+      "prenotifiedPartial": "{sent} gesendet, {failed} fehlgeschlagen; bitte erneut senden",
+      "cancelled": "Lauf abgebrochen",
+      "failed": "Aktion fehlgeschlagen",
+      "loadFailed": "Die Läufe konnten nicht geladen werden.",
+      "prenotifyStarted": "Versand gestartet",
+      "prenotifyDone": "Versand beendet: {sent} von {total} angekündigt",
+      "prenotifyDoneFailed": "Versand beendet, {failed} fehlgeschlagen; bitte erneut senden"
+    },
+    "errors": {
+      "invalid": "Ungültiges Datum",
+      "not_target_business_day": "Das Datum ist kein TARGET-Bankarbeitstag (Wochenende oder Feiertag)",
+      "too_early": "Das Datum ist zu früh: Zwischen Ankündigung und Fälligkeit müssen mindestens {days} Tage liegen",
+      "duplicate_run": "Derselbe Lauf wurde gerade eben schon angelegt",
+      "in_progress": "Die Mails dieses Laufs werden gerade versendet",
+      "in_other_run": "Ein Mitglied steht schon in einem anderen Lauf zu diesem Datum"
+    },
+    "problems": {
+      "member_gone": "Mitglied gelöscht",
+      "member_minimised": "Daten des Mitglieds bereinigt",
+      "not_direct_debit": "zahlt nicht mehr per Lastschrift",
+      "membership_ended": "Mitgliedschaft zum Fälligkeitsdatum beendet",
+      "no_iban": "keine IBAN",
+      "iban_changed": "IBAN seit der Ankündigung geändert",
+      "invalid_iban": "IBAN ungültig",
+      "invalid_bic": "BIC ungültig"
+    },
+    "nearby": "Es gibt schon einen offenen Lauf am {date}. Bitte prüfen, dass niemand doppelt eingezogen wird."
+  }
+}

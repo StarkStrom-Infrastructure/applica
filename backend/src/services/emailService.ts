@@ -205,6 +205,10 @@ const apiBaseUrl = (): string =>
  * doesn't go out: which server was tried, how far it got, and what the
  * server said. The password is never part of this.
  */
+/** Mail addresses of recipients must not end up in the logs (SMTP errors quote them) */
+const redactAddresses = (text: string | undefined): string | undefined =>
+    text?.replace(/[^\s<>"',;:()]+@[^\s<>"',;:()]+/g, '[address]');
+
 const describeMailError = (error: unknown): Record<string, unknown> => {
     const err = error as {
         message?: string
@@ -219,8 +223,8 @@ const describeMailError = (error: unknown): Record<string, unknown> => {
     } | null
 
     return {
-        err: String(error),
-        message: err?.message,
+        err: redactAddresses(String(error)),
+        message: redactAddresses(err?.message),
         // ETIMEDOUT/ECONNREFUSED = never reached it, EAUTH = credentials,
         // EENVELOPE = sender or recipient rejected
         code: err?.code,
@@ -229,7 +233,7 @@ const describeMailError = (error: unknown): Record<string, unknown> => {
         // what the SMTP dialogue was doing when it failed (CONN, EHLO, AUTH, ...)
         command: err?.command,
         responseCode: err?.responseCode,
-        serverResponse: err?.response,
+        serverResponse: redactAddresses(err?.response),
         smtp: {
             host: getConfig().smtp.host,
             port: getConfig().smtp.port,

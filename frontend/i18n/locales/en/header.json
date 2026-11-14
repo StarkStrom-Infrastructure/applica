@@ -5,6 +5,7 @@
       "ldap": "LDAP",
       "applications": "Applications",
       "dunning": "Reminders",
+      "sepa": "SEPA",
       "auditLog": "Audit log",
       "myData": "My data"
     },

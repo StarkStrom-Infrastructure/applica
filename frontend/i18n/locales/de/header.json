@@ -5,6 +5,7 @@
       "ldap": "LDAP",
       "applications": "Anträge",
       "dunning": "Mahnungen",
+      "sepa": "SEPA",
       "auditLog": "Protokoll",
       "myData": "Meine Daten"
     },

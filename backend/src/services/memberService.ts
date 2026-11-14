@@ -1,6 +1,6 @@
 import { db } from '../db/index'
 import { isUniqueViolation } from '../db/errors'
-import { members, memberFields, dunningCases, membershipApplications } from '../db/schema'
+import { members, memberFields, dunningCases, membershipApplications, sepaRuns, sepaRunItems } from '../db/schema'
 import { eq, or, ilike, isNull, isNotNull, and, sql, desc, inArray, ne, type SQL } from 'drizzle-orm'
 import type {
   RawMember,
@@ -986,14 +986,31 @@ export async function deleteMember(id: number): Promise<void> {
         await tx.delete(dunningCases).where(and(eq(dunningCases.memberId, id), ne(dunningCases.status, 'open')))
         // The accepted application(s): signature, IBAN and address would otherwise outlive the member
         await tx.delete(membershipApplications).where(eq(membershipApplications.memberId, id))
+        // SEPA runs: items of drafts and cancelled runs go with the member; those of prenotified
+        // and exported runs keep their frozen mandate data (member_id is set to NULL by the FK)
+        const draftRuns = tx.select({ id: sepaRuns.id }).from(sepaRuns).where(inArray(sepaRuns.status, ['draft', 'cancelled']))
+        const removedItems = await tx
+          .delete(sepaRunItems)
+          .where(and(eq(sepaRunItems.memberId, id), inArray(sepaRunItems.runId, draftRuns)))
+          .returning({ runId: sepaRunItems.runId })
+        for (const runId of new Set(removedItems.map((r) => r.runId))) {
+          await tx
+            .update(sepaRuns)
+            .set({
+              itemCount: sql`(select count(*) from sepa_run_items where run_id = ${runId} and removed_at is null)`,
+              totalCents: sql`(select coalesce(sum(amount_cents), 0) from sepa_run_items where run_id = ${runId} and removed_at is null)`,
+            })
+            .where(eq(sepaRuns.id, runId))
+        }
         const result = await tx.delete(members).where(eq(members.id, id)).returning({ id: members.id })
         return result.length
       })
     } catch (err) {
       if (['23001', '23503'].includes(pgErrorCode(err) ?? '')) {
-        // restrict_violation (RESTRICT) or foreign_key_violation (NO ACTION)
+        // restrict_violation (RESTRICT) or foreign_key_violation (NO ACTION): the open
+        // dunning case is checked above, so this is another record that still points here
         throw new HTTPException(StatusCodes.CONFLICT, {
-          message: 'Member has an open dunning case, close it before deleting the member',
+          message: 'Member is still referenced by other records and cannot be deleted',
         })
       }
       throw err

@@ -1,0 +1,119 @@
+{
+  "sepa": {
+    "title": "SEPA direct debits",
+    "noAccess": "Only the board may manage direct debit runs.",
+    "notConfigured": "Creditor ID and IBAN are not configured (SEPA_CREDITOR_ID, SEPA_CREDITOR_IBAN).",
+    "hint": "Workflow: create a draft, send the prenotifications by email, then download the XML file for the bank. The collection date must be a TARGET business day at least {days} days ahead.",
+    "create": {
+      "title": "New run",
+      "collectionDate": "Collection date",
+      "amount": "Amount per member (EUR)",
+      "remittance": "Remittance information",
+      "submit": "Create draft"
+    },
+    "runs": {
+      "title": "Runs",
+      "empty": "No run yet",
+      "columns": {
+        "id": "No.",
+        "collectionDate": "Collection",
+        "status": "Status",
+        "items": "Members",
+        "total": "Total",
+        "msgId": "Message ID"
+      }
+    },
+    "status": {
+      "draft": "Draft",
+      "prenotified": "Prenotified",
+      "exported": "Exported",
+      "cancelled": "Cancelled"
+    },
+    "detail": {
+      "title": "Run {id}",
+      "save": "Save changes",
+      "prenotify": "Send prenotifications",
+      "prenotifyConfirm": "Send {count} prenotifications by email? Amount and date cannot be changed afterwards.",
+      "download": "Download XML",
+      "downloadHint": "The file is fixed; downloading again returns the same file.",
+      "cancel": "Cancel run",
+      "cancelConfirm": "Cancel run {id}? This cannot be undone.",
+      "remove": "Remove",
+      "removeConfirm": "Remove {name} from the run?",
+      "locked": "Prenotifications are already out, the run can no longer be changed.",
+      "checksum": "SHA-256 of the file: {hash}",
+      "exportConfirm": "Fix the XML file now? The run is then exported and can no longer be cancelled.",
+      "exportBlocked": "Export not possible. Please remove these members or cancel the run: {list}",
+      "prenotifyRunning": "Sending prenotifications ..."
+    },
+    "items": {
+      "title": "In the run",
+      "columns": {
+        "name": "Name",
+        "number": "Member no.",
+        "mandate": "Mandate reference",
+        "mandateDate": "Mandate date",
+        "amount": "Amount",
+        "prenotified": "Prenotified"
+      },
+      "pending": "pending",
+      "failed": "failed",
+      "removed": "removed",
+      "deleted": "(deleted)"
+    },
+    "excluded": {
+      "title": "Not in the run",
+      "hint": "These members pay by direct debit but cannot be collected. Create a new draft after fixing the data.",
+      "columns": {
+        "name": "Name",
+        "number": "Member no.",
+        "reasons": "Reason"
+      }
+    },
+    "reasons": {
+      "no_membership_number": "No membership number",
+      "invalid_mandate_reference": "Invalid mandate reference",
+      "no_mandate_date": "Mandate date missing",
+      "no_iban": "No IBAN",
+      "no_email": "No email address",
+      "invalid_iban": "IBAN invalid or not SEPA",
+      "invalid_bic": "BIC invalid",
+      "invalid_name": "Account holder empty",
+      "missing_bic_or_address": "BIC or address missing (country outside the EEA)",
+      "invalid_address": "Address incomplete",
+      "in_other_run": "Already in another run on this date"
+    },
+    "notify": {
+      "created": "Draft created",
+      "saved": "Saved",
+      "removed": "Removed",
+      "prenotified": "{sent} prenotifications sent",
+      "prenotifiedPartial": "{sent} sent, {failed} failed; please send again",
+      "cancelled": "Run cancelled",
+      "failed": "Action failed",
+      "loadFailed": "Could not load the runs.",
+      "prenotifyStarted": "Sending started",
+      "prenotifyDone": "Sending finished: {sent} of {total} announced",
+      "prenotifyDoneFailed": "Sending finished, {failed} failed; please send again"
+    },
+    "errors": {
+      "invalid": "Invalid date",
+      "not_target_business_day": "The date is not a TARGET business day (weekend or holiday)",
+      "too_early": "The date is too early: at least {days} days must lie between prenotification and collection",
+      "duplicate_run": "The same run was just created",
+      "in_progress": "The mails of this run are being sent right now",
+      "in_other_run": "A member is already in another run on this date"
+    },
+    "problems": {
+      "member_gone": "member deleted",
+      "member_minimised": "member data cleared",
+      "not_direct_debit": "no longer pays by direct debit",
+      "membership_ended": "membership ended by the collection date",
+      "no_iban": "no IBAN",
+      "iban_changed": "IBAN changed since the notice",
+      "invalid_iban": "IBAN invalid",
+      "invalid_bic": "BIC invalid"
+    },
+    "nearby": "There is already an open run on {date}. Please make sure nobody is debited twice."
+  }
+}

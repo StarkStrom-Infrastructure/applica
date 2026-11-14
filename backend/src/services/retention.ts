@@ -4,6 +4,7 @@ import { and, eq, isNull, lt, or } from 'drizzle-orm'
 import { logger } from '../common/logger'
 import { deleteExpiredChallenges } from '../common/captchaReplay'
 import { runMemberRetention } from './memberRetention'
+import { runSepaMaintenance } from './sepaRuns'
 import { deleteAuditLogOlderThan } from './auditLog'
 import { getConfig } from '../config'
 import { recordRun, registerJob } from './jobStatus'
@@ -60,6 +61,8 @@ export async function runRetention(): Promise<{ unconfirmed: number; rejected: n
   await deleteExpiredChallenges()
   // Former members, off unless configured (services/memberRetention.ts)
   await runMemberRetention().catch((err) => logger.error('Member retention failed', { err: String(err) }))
+  // SEPA runs: stale mail claims and locks of a crashed process, stored XML after 14 months
+  await runSepaMaintenance().catch((err) => logger.error('SEPA maintenance failed', { err: String(err) }))
   await deleteAuditLogOlderThan(getConfig().retention.auditLogMonths).catch((err) => logger.error('Audit log retention failed', { err: String(err) }))
   return { unconfirmed, rejected }
 }

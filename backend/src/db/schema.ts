@@ -373,3 +373,52 @@ export const auditLog = pgTable('audit_log', {
   byCreatedAt: index('audit_log_created_at').on(t.createdAt),
   byAction: index('audit_log_action').on(t.action),
 }))
+
+// SEPA direct-debit runs (services/sepaRuns.ts): draft -> prenotified -> exported
+// (or cancelled). The exported pain.008 file is stored encrypted (it holds IBANs)
+// so a re-download is byte-identical to what went to the bank.
+export const sepaRunStatus = pgEnum('sepa_run_status', ['draft', 'prenotified', 'exported', 'cancelled'])
+
+export const sepaRuns = pgTable('sepa_runs', {
+  id: serial('id').primaryKey(),
+  createdBy: varchar('created_by', { length: 128 }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  collectionDate: date('collection_date').notNull(),
+  remittanceInfo: varchar('remittance_info', { length: 140 }).notNull(),
+  status: sepaRunStatus('status').notNull().default('draft'),
+  msgId: varchar('msg_id', { length: 35 }).notNull().unique(),
+  // Totals of the items, kept in step on every change (integer cents)
+  itemCount: integer('item_count').notNull().default(0),
+  totalCents: integer('total_cents').notNull().default(0),
+  exportedAt: timestamp('exported_at', { withTimezone: true }),
+  xmlSha256: char('xml_sha256', { length: 64 }),
+  xmlEncrypted: text('xml_encrypted'),
+  // Worker lock of the prenotification mails (one worker per run); stale after a crash
+  prenotifyLockAt: timestamp('prenotify_lock_at', { withTimezone: true }),
+})
+
+export const sepaRunItems = pgTable('sepa_run_items', {
+  id: serial('id').primaryKey(),
+  runId: integer('run_id').notNull().references(() => sepaRuns.id, { onDelete: 'cascade' }),
+  // SET NULL: an item of a prenotified/exported run outlives its member (frozen mandate
+  // reference, amount, end-to-end id); items of drafts and cancelled runs are deleted with the member
+  memberId: integer('member_id').references(() => members.id, { onDelete: 'set null' }),
+  amountCents: integer('amount_cents').notNull(),
+  mandateRef: varchar('mandate_ref', { length: 35 }).notNull(),
+  mandateSignedOn: date('mandate_signed_on').notNull(),
+  endToEndId: varchar('end_to_end_id', { length: 35 }).notNull(),
+  // Claim of the mail (stale after 5 minutes); prenotified_at is set only once the mail was accepted
+  prenotifyClaimedAt: timestamp('prenotify_claimed_at', { withTimezone: true }),
+  prenotifiedAt: timestamp('prenotified_at', { withTimezone: true }),
+  // HMAC of the IBAN the notice named; export refuses a changed one
+  ibanFingerprint: char('iban_fingerprint', { length: 64 }),
+  // Taken out of a run after its notice went out: not exported, kept as record of the notice
+  removedAt: timestamp('removed_at', { withTimezone: true }),
+  // Error class only (never a mail address or an SMTP message with personal data)
+  prenotificationError: varchar('prenotification_error', { length: 64 }),
+  // Filled by the return handling (SEPA PR 4)
+  returnStatus: varchar('return_status', { length: 32 }),
+}, (t) => ({
+  runMember: uniqueIndex('sepa_run_items_run_member').on(t.runId, t.memberId),
+  byMember: index('sepa_run_items_member').on(t.memberId),
+}))

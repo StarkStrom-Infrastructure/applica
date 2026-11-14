@@ -78,3 +78,6 @@ export const addTargetBusinessDays = (input: string | Date, count: number): stri
   }
   return toIsoDate(new Date(current))
 }
+
+/** Calendar days forward (YYYY-MM-DD in and out) */
+export const addDays = (input: string, days: number): string => toIsoDate(new Date(asDate(input).getTime() + days * DAY_MS))

@@ -222,6 +222,7 @@ bilingual; it is rendered in the language of the board member who accepted.
   and every read is written to the audit log (application id, or the member
   ids of an export). IBAN, BIC and account holder can only be set or changed
   by the board (create, import and edit; 403 otherwise).
+- **SEPA runs:** the stored pain.008 file is deleted 14 months after its collection date, the hash and totals stay (docs/8-sepa.md).
 - **Former members** (`RETENTION_MEMBER_MINIMISE_MONTHS`, suggested 14):
   the personal data is cleared, the membership record stays (id, number,
   names, membership dates, fee flags, dunning cases). Both email addresses
