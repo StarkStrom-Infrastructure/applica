@@ -4,7 +4,8 @@
     "actions": {
       "refresh": "Aktualisieren",
       "delete": "Löschen",
-      "export": "Exportieren"
+      "export": "Exportieren",
+      "removeMemberGroup": "Mitglied-Gruppe entziehen"
     },
     "filter": {
       "clubMailPlaceholder": "Vereins-Mail",
@@ -12,8 +13,11 @@
       "options": {
         "all": "Alle Benutzer",
         "clubMail": "Vereins-Mail",
-        "noClubMail": "Keine Vereins-Mail"
-      }
+        "noClubMail": "Keine Vereins-Mail",
+        "exited": "Ausgetreten, noch Mitglied",
+        "orphan": "Mitglied ohne aktive Mitgliedschaft"
+      },
+      "membershipPlaceholder": "Mitgliedschaft"
     },
     "table": {
       "empty": "Keine Benutzer gefunden.",
@@ -23,8 +27,10 @@
         "lastName": "Nachname",
         "email": "E-Mail",
         "phone": "Telefon",
-        "actions": "Aktionen"
-      }
+        "actions": "Aktionen",
+        "membershipEndDate": "Austrittsdatum"
+      },
+      "orphanHint": "Kein Mitglied verknüpft – ggf. Service-/Admin-Konto"
     },
     "notify": {
       "userUpdated": "Benutzer {uid} aktualisiert",
@@ -35,11 +41,17 @@
       "batchDeleteTitle": "Sammellöschung",
       "batchDeleted": "{count} Benutzer gelöscht",
       "batchDeletedWithFailures": "{count} Benutzer gelöscht, {failedCount} fehlgeschlagen",
-      "batchDeleteFailed": "Benutzer konnten nicht gelöscht werden"
+      "batchDeleteFailed": "Benutzer konnten nicht gelöscht werden",
+      "memberGroupRemoved": "{count} Benutzer aus der Mitglied-Gruppe entfernt",
+      "memberGroupRemovedWithFailures": "{count} Benutzer aus der Mitglied-Gruppe entfernt, {failedCount} fehlgeschlagen",
+      "memberGroupTitle": "Mitglied-Gruppe",
+      "memberGroupRemoveFailed": "Benutzer konnten nicht aus der Mitglied-Gruppe entfernt werden"
     },
     "confirm": {
       "deleteTitle": "Bestätigung",
-      "deleteMessage": "Bist du sicher, dass du Benutzer {uid} löschen möchtest?"
+      "deleteMessage": "Bist du sicher, dass du Benutzer {uid} löschen möchtest?",
+      "removeMemberGroupTitle": "Bestätigung",
+      "removeMemberGroupMessage": "{count} Benutzer aus der Gruppe „Mitglied“ entfernen? Die Konten bleiben bestehen."
     },
     "editDialog": {
       "title": "Benutzer bearbeiten",

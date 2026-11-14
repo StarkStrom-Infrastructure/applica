@@ -2,7 +2,7 @@
  * In-memory run record of the background jobs, reported by /api/ready.
  * Lost on restart on purpose: the job runs once at startup anyway.
  */
-export type JobName = 'retention' | 'authentik'
+export type JobName = 'retention' | 'authentik' | 'slack'
 
 export type JobStatus = {
   registeredAt: number

@@ -146,9 +146,9 @@ const newMember = {
 }
 
 describe('GET /members/bank-details', () => {
-  test('is board only', async () => {
-    expect((await call('GET', '/api/members/bank-details', 'lead')).status).toBe(403)
-    expect((await call('GET', '/api/members/bank-details', 'boss')).status).toBe(200)
+  test('is gone: the readable IBANs have no endpoint any more', async () => {
+    // No route any more: the path falls through to /members/:id, whose id check answers 400
+    for (const who of ['boss', 'lead']) expect([400, 404]).toContain((await call('GET', '/api/members/bank-details', who)).status)
   })
 })
 

@@ -18,6 +18,8 @@ export const LdapUserSchema = z.object({
   loginShell: z.string().optional(),
   uidNumber: z.string().optional(),
   gidNumber: z.string().optional(),
+  membership: z.enum(['exited', 'orphan']).optional().describe('Candidate for removal from the member group'),
+  membershipEndDate: z.string().nullable().optional().describe('Linked member end date (YYYY-MM-DD), only with membership=exited'),
 })
 
 export type LdapUser = z.infer<typeof LdapUserSchema>
@@ -43,6 +45,7 @@ export const LdapUserFilterSchema = z.object({
   mail: z.string().email().optional(),
   uid: z.string().optional(),
   limit: z.coerce.number().int().positive().max(10000).default(1000),
+  membership: z.enum(['exited', 'orphan']).optional().describe('Only users still in the member group that are exited or orphaned'),
 })
 
 export type LdapUserFilter = z.infer<typeof LdapUserFilterSchema>
@@ -52,4 +55,11 @@ export type LdapUserFilter = z.infer<typeof LdapUserFilterSchema>
  */
 export const LdapUserBatchDeleteSchema = z.object({
   uids: z.array(z.string()).min(1, 'At least one user must be selected').max(50, 'Maximum 50 users at once'),
+})
+
+/**
+ * Remove users from the member group (LDAP_MEMBER_GROUP_DN)
+ */
+export const LdapUserBatchRemoveMemberGroupSchema = z.object({
+  uids: z.array(z.string().min(1)).min(1, 'At least one user must be selected').max(50, 'Maximum 50 users at once'),
 })

@@ -142,6 +142,8 @@ const ROUTES: [string, string, unknown?][] = [
   ['POST', '/api/sepa/runs/1/prenotifications'],
   ['POST', '/api/sepa/runs/1/export'],
   ['POST', '/api/sepa/runs/1/cancel'],
+  ['POST', '/api/sepa/runs/1/items/2/return', { code: 'MD01', returnedOn: '2030-01-20' }],
+  ['DELETE', '/api/sepa/runs/1/items/2/return'],
 ]
 
 describe('SEPA run routes are board only', () => {
@@ -168,5 +170,10 @@ describe('SEPA run routes are board only', () => {
     expect((await call('POST', '/api/sepa/runs', 'boss', { collectionDate: '2030-01-14', amountCents: 0, remittanceInfo: 'x' })).status).toBe(400)
     expect((await call('POST', '/api/sepa/runs', 'boss', { collectionDate: '2030-01-14', amountCents: 15.5, remittanceInfo: 'x' })).status).toBe(400)
     expect((await call('PATCH', '/api/sepa/runs/1', 'boss', {})).status).toBe(400)
+    const ret = '/api/sepa/runs/1/items/2/return'
+    expect((await call('POST', ret, 'boss', { code: 'XX99', returnedOn: '2030-01-20' })).status).toBe(400)
+    expect((await call('POST', ret, 'boss', { code: 'MD01', returnedOn: 'yesterday' })).status).toBe(400)
+    expect((await call('POST', ret, 'boss', { code: 'MD01', returnedOn: '2030-01-20', feeCents: -1 })).status).toBe(400)
+    expect((await call('POST', ret, 'boss', { code: 'MD01', returnedOn: '2026-02-30' })).status).toBe(400)
   })
 })

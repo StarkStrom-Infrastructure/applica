@@ -185,22 +185,6 @@ describe('GET /audit-log', () => {
 })
 
 describe('what the audit entries hold', () => {
-  test('a bank details export: operator, member ids and a count, no bank data', async () => {
-    selectRows = [member({ ibanEncrypted: encrypt(IBAN) })]
-    inserted.length = 0
-    expect((await call('GET', '/api/members/bank-details', 'boss')).status).toBe(200)
-    await flushAuditLog()
-    expect(inserted).toHaveLength(1)
-    expect(inserted[0]).toMatchObject({
-      action: 'BANK_DETAILS_EXPORTED',
-      actorUid: 'boss',
-      targetType: 'member',
-      targetIds: [5],
-      details: { memberCount: 1 },
-    })
-    noPersonalValues(inserted)
-  })
-
   test('an IBAN change names the fields, not the values', async () => {
     selectRows = [member({ ibanEncrypted: encrypt(IBAN) })]
     inserted.length = 0

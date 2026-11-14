@@ -13,4 +13,6 @@ export type LdapUser = {
   loginShell?: string
   uidNumber?: string
   gidNumber?: string
+  membership?: 'exited' | 'orphan'
+  membershipEndDate?: string | null
 }

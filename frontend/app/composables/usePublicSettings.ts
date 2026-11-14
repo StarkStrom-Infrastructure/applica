@@ -9,6 +9,8 @@ export type PublicSettings = {
   creditorName: string
   mandatePrefix: string
   statutesUrl: string | null
+  /** SLACK_BOT_TOKEN is set: the board's Slack comparison exists */
+  slackEnabled: boolean
   /** Only when the backend has ORG_LOGO_PATH set */
   logoUrl?: string
 }
@@ -24,6 +26,7 @@ export const DEFAULT_PUBLIC_SETTINGS: PublicSettings = {
   creditorName: '',
   mandatePrefix: 'MANDATE',
   statutesUrl: null,
+  slackEnabled: false,
 }
 
 /** Loaded once by plugins/publicSettings.ts (on the server, then handed to the browser) */

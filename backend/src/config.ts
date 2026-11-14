@@ -198,6 +198,7 @@ const schema = z.object({
   LDAP_LEADER_DN: required,
   LDAP_BOARD_DN: optional,
   LDAP_MEMBER_GROUP_DN: optional,
+  LDAP_MEMBER_GROUP_KEEP_UIDS: optional,
   LDAP_PEOPLE_OU: withDefault('ou=people'),
   LDAP_DEFAULT_GROUPS: optional,
   LDAP_OP_TIMEOUT: int(1, 5_000, { zeroIsDefault: true }),
@@ -270,6 +271,8 @@ const schema = z.object({
   AUTHENTIK_URL: optionalTrimmed.transform((v) => v?.replace(/\/+$/, '') || undefined),
   AUTHENTIK_TOKEN: optionalTrimmed,
   AUTHENTIK_DELETE_USERS: flag(false),
+  SLACK_BOT_TOKEN: optionalTrimmed,
+  SLACK_SYNC_INTERVAL_MS: int(60_000, 24 * 60 * 60 * 1000),
   PASSWORD_RECOVERY_URL: optionalTrimmed,
 
   ORG_NAME: optionalTrimmed,
@@ -366,6 +369,7 @@ function build(v: Parsed, isProduction: boolean) {
       fieldLeaderDn: v.LDAP_LEADER_DN,
       boardDn: v.LDAP_BOARD_DN ?? '',
       memberDn: v.LDAP_MEMBER_GROUP_DN ?? '',
+      memberGroupKeepUids: (v.LDAP_MEMBER_GROUP_KEEP_UIDS ?? '').split(';').map((u) => u.trim().toLowerCase()).filter((u) => u.length > 0),
       peopleOu: v.LDAP_PEOPLE_OU,
       defaultGroups: (v.LDAP_DEFAULT_GROUPS ?? '').split(';').map((g) => g.trim()).filter((g) => g.length > 0),
       opTimeout: v.LDAP_OP_TIMEOUT,
@@ -451,6 +455,8 @@ function build(v: Parsed, isProduction: boolean) {
     /** Directory with the club's declaration texts; undefined = built-in samples (common/declarations.ts) */
     legalTextsDir: v.LEGAL_TEXTS_DIR,
     authentik: { connection: authentik, deleteUsers: v.AUTHENTIK_DELETE_USERS && authentik !== null },
+    /** Read-only member list of the Slack workspace (services/slackReport.ts); null = feature off */
+    slack: v.SLACK_BOT_TOKEN ? { token: v.SLACK_BOT_TOKEN, syncIntervalMs: v.SLACK_SYNC_INTERVAL_MS } : null,
   }
 }
 
@@ -533,6 +539,10 @@ function crossChecks(v: Parsed, isProduction: boolean, problems: ConfigProblem[]
   }
   if (v.AUTHENTIK_DELETE_USERS && !(v.AUTHENTIK_URL && v.AUTHENTIK_TOKEN)) {
     problems.push({ name: 'AUTHENTIK_DELETE_USERS', message: 'needs AUTHENTIK_URL and AUTHENTIK_TOKEN' })
+  }
+
+  if (v.SLACK_BOT_TOKEN && !v.SLACK_BOT_TOKEN.startsWith('xoxb-')) {
+    problems.push({ name: 'SLACK_BOT_TOKEN', message: 'must be a bot token (xoxb-...)' })
   }
 
   if (v.CAPTCHA_PROVIDER === 'altcha' && !v.CAPTCHA_HMAC_KEY && !v.DATA_ENCRYPTION_KEY) {

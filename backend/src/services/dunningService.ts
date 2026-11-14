@@ -4,12 +4,12 @@ import { sql } from 'drizzle-orm'
 import { HTTPException } from 'hono/http-exception'
 import { StatusCodes } from 'http-status-codes'
 import { db } from '../db/index'
-import { dunningCases, members } from '../db/schema'
+import { dunningCases, members, sepaRunItems, sepaRuns } from '../db/schema'
 import { logger } from '../common/logger'
 import { getConfig } from '../config'
 import { semesterPeriod, type DunningClaim, type DunningNoticeOptions, type DunningSkipReason } from '../models/dunning'
 import { useAuditLog } from './auditLog'
-import { composeDunningEmail, generateDunningPdf, letterFromSnapshot, snapshotOf, type DunningLetter } from './dunningLetter'
+import { composeDunningEmail, generateDunningPdf, letterFromSnapshot, snapshotOf, type DunningLetter, type ReturnLine } from './dunningLetter'
 import { sendMail, type MailContent } from './emailService'
 
 /** Arbitrary constant: the lock namespace for "one claim per member at a time" */
@@ -94,10 +94,12 @@ const secondNoticeLetter = (
   member: Member,
   row: DunningCase,
   options: DunningNoticeOptions,
-  signer: Signer
+  signer: Signer,
+  returnItems?: ReturnLine[]
 ): DunningLetter =>
   letterFor(member, {
     stage: 2,
+    ...(returnItems ? { returnItems } : {}),
     semesters: row.semesters,
     semesterFeeCents: row.semesterFeeCents,
     chargebackFeeCents: row.chargebackFeeCents,
@@ -134,7 +136,7 @@ async function sendNotice(to: string, letter: DunningLetter, caseId: number): Pr
     text,
     html,
     { kind: 'dunning', caseId, stage: letter.stage },
-    [{ filename: 'Mahnung.pdf', content: Buffer.from(pdf), contentType: 'application/pdf' }],
+    [{ filename: letter.returnItems ? 'Ruecklastschrift.pdf' : 'Mahnung.pdf', content: Buffer.from(pdf), contentType: 'application/pdf' }],
     {
       // Optional, as the mail server has to allow the app's login to send from it
       fromEmail: getConfig().dunning.fromEmail,
@@ -257,6 +259,7 @@ async function sendFirstNoticeTo(memberId: number, claim: DunningClaim, signer: 
         signerPhone: letter.signerPhone,
         freeText: letter.freeText,
         letterSnapshot: snapshotOf(letter),
+        firstSentAt: new Date(),
         firstSentBy: signer.uid,
       })
       .returning({ id: dunningCases.id })
@@ -303,6 +306,10 @@ function assertSecondNoticeAllowed(row: DunningCase): void {
   if (row.status !== 'open' || row.stage !== 1) {
     throw new HTTPException(StatusCodes.CONFLICT, { message: 'Second notice not possible for this case' })
   }
+  if (row.origin === 'sepa_return' && !row.letterSnapshot) {
+    // The Rücklastschrift-Info is the first notice; without it there is nothing to follow up
+    throw new HTTPException(StatusCodes.CONFLICT, { message: 'The return-debit notice was not sent yet' })
+  }
   if (row.dueDate >= today()) {
     throw new HTTPException(StatusCodes.CONFLICT, { message: 'The due date has not passed yet' })
   }
@@ -316,7 +323,90 @@ export async function previewSecondNotice(
   const row = await caseOrThrow(id)
   assertSecondNoticeAllowed(row)
   const member = await memberOrThrow(row.memberId)
-  return { letter: secondNoticeLetter(member, row, options, signer), recipient: recipientOf(member) }
+  const returnItems = row.origin === 'sepa_return' ? await returnItemsOf(db, row.id) : undefined
+  return { letter: secondNoticeLetter(member, row, options, signer, returnItems), recipient: recipientOf(member) }
+}
+
+/** The returned direct debits a return-debit case consists of (its amount is their sum) */
+export async function returnItemsOf(exec: Pick<typeof db, 'select'>, caseId: number): Promise<ReturnLine[]> {
+  const rows = await exec
+    .select({
+      amountCents: sepaRunItems.amountCents,
+      feeCents: sepaRunItems.returnFeeCents,
+      mandateRef: sepaRunItems.mandateRef,
+      collectionDate: sepaRuns.collectionDate,
+    })
+    .from(sepaRunItems)
+    .innerJoin(sepaRuns, eq(sepaRuns.id, sepaRunItems.runId))
+    .where(eq(sepaRunItems.dunningCaseId, caseId))
+    .orderBy(sepaRuns.collectionDate, sepaRunItems.id)
+  return rows.map((r) => ({ ...r, feeCents: r.feeCents ?? 0 }))
+}
+
+function assertReturnNoticeAllowed(row: DunningCase): void {
+  if (row.origin !== 'sepa_return' || row.status !== 'open' || row.stage !== 1 || row.letterSnapshot) {
+    throw new HTTPException(StatusCodes.CONFLICT, { message: 'No return-debit notice possible for this case' })
+  }
+}
+
+const returnNoticeLetter = (member: Member, row: DunningCase, options: DunningNoticeOptions, signer: Signer, returnItems: ReturnLine[]): DunningLetter =>
+  letterFor(member, {
+    stage: 1,
+    returnItems,
+    semesters: [],
+    semesterFeeCents: 0,
+    chargebackFeeCents: row.chargebackFeeCents,
+    amountCents: row.amountCents,
+    dueDate: options.dueDate,
+    firstSentAt: null,
+    previousDueDate: null,
+    signerName: signer.name,
+    signerPhone: options.signerPhone || null,
+    freeText: options.freeText || null,
+  })
+
+export async function previewReturnNotice(
+  id: number,
+  options: DunningNoticeOptions,
+  signer: Signer
+): Promise<{ letter: DunningLetter; recipient: string | null }> {
+  const row = await caseOrThrow(id)
+  assertReturnNoticeAllowed(row)
+  const member = await memberOrThrow(row.memberId)
+  return { letter: returnNoticeLetter(member, row, options, signer, await returnItemsOf(db, id)), recipient: recipientOf(member) }
+}
+
+/** The Rücklastschrift-Info: first notice of a return case, only by a click of the board */
+export async function sendReturnNotice(id: number, options: DunningNoticeOptions, signer: Signer): Promise<void> {
+  assertFutureDueDate(options.dueDate)
+  dunningConfig()
+  await db.transaction(async (tx) => {
+    const [row] = await tx.select().from(dunningCases).where(eq(dunningCases.id, id)).for('update')
+    if (!row) throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Dunning case not found' })
+    assertReturnNoticeAllowed(row)
+    const [member] = await tx.select().from(members).where(eq(members.id, row.memberId))
+    if (!member) throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Member not found' })
+    const to = recipientOf(member)
+    if (!to) throw new HTTPException(StatusCodes.CONFLICT, { message: 'Member has no email address' })
+    const letter = returnNoticeLetter(member, row, options, signer, await returnItemsOf(tx, id))
+    await tx
+      .update(dunningCases)
+      .set({
+        dueDate: options.dueDate,
+        firstDueDate: options.dueDate,
+        recipientEmail: to,
+        signerName: signer.name,
+        signerPhone: letter.signerPhone,
+        freeText: letter.freeText,
+        letterSnapshot: snapshotOf(letter),
+        firstSentAt: new Date(),
+        firstSentBy: signer.uid,
+        updatedAt: new Date(),
+      })
+      .where(eq(dunningCases.id, id))
+    await sendNotice(to, letter, id)
+    useAuditLog().logDunningSent(id, row.memberId, 1, signer.uid)
+  })
 }
 
 /** Always a deliberate click by the board: nothing sends a second notice on its own */
@@ -336,7 +426,8 @@ export async function sendSecondNotice(
     if (!member) throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Member not found' })
     const to = recipientOf(member)
     if (!to) throw new HTTPException(StatusCodes.CONFLICT, { message: 'Member has no email address' })
-    const letter = secondNoticeLetter(member, row, options, signer)
+    const returnItems = row.origin === 'sepa_return' ? await returnItemsOf(tx, id) : undefined
+    const letter = secondNoticeLetter(member, row, options, signer, returnItems)
     await tx
       .update(dunningCases)
       .set({
@@ -370,6 +461,8 @@ export async function listCases(status?: DunningCase['status']): Promise<unknown
       amountCents: dunningCases.amountCents,
       chargebackFeeCents: dunningCases.chargebackFeeCents,
       stage: dunningCases.stage,
+      origin: dunningCases.origin,
+      noticeSent: sql<boolean>`${dunningCases.letterSnapshot} is not null`,
       dueDate: dunningCases.dueDate,
       status: dunningCases.status,
       recipientEmail: dunningCases.recipientEmail,
@@ -383,7 +476,7 @@ export async function listCases(status?: DunningCase['status']): Promise<unknown
     .from(dunningCases)
     .innerJoin(members, eq(dunningCases.memberId, members.id))
     .where(status ? eq(dunningCases.status, status) : undefined)
-    .orderBy(desc(dunningCases.firstSentAt))
+    .orderBy(desc(sql`coalesce(${dunningCases.firstSentAt}, ${dunningCases.createdAt})`))
 }
 
 /** open can be closed as paid or cancelled; a closed case only goes back to open, with a reason */
@@ -426,6 +519,9 @@ export async function setStatus(
  */
 export async function casePdf(id: number): Promise<{ pdf: Uint8Array<ArrayBuffer>; rebuilt: boolean }> {
   const row = await caseOrThrow(id)
+  if (row.origin === 'sepa_return' && !row.letterSnapshot) {
+    throw new HTTPException(StatusCodes.CONFLICT, { message: 'The return-debit notice was not sent yet' })
+  }
   const stored = letterFromSnapshot(row.letterSnapshot)
   if (stored) return { pdf: await generateDunningPdf(stored), rebuilt: false }
   logger.warn('Dunning case without letter snapshot, PDF rebuilt from current data', { caseId: id })
@@ -446,7 +542,7 @@ export async function casePdf(id: number): Promise<{ pdf: Uint8Array<ArrayBuffer
       signerPhone: row.signerPhone,
       freeText: row.freeText,
     },
-    second && row.secondSentAt ? row.secondSentAt : row.firstSentAt
+    second && row.secondSentAt ? row.secondSentAt : (row.firstSentAt ?? row.createdAt)
   )
   return { pdf: await generateDunningPdf(letter), rebuilt: true }
 }

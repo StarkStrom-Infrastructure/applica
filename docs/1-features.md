@@ -60,7 +60,7 @@ default; a new member needs account holder, IBAN and BIC) or by **bank
 transfer**. For a member paying by transfer the bank fields are hidden and
 no bank details are stored: switching an existing member to transfer deletes
 the stored ones on save, the backend clears them as well, whatever a client
-sends. Members paying by transfer are left out of the SEPA export. Existing
+sends. Members paying by transfer are left out of SEPA runs. Existing
 members are direct debit after the update. The method is independent of
 *Payment active*, which still exempts a member from paying at all.
 
@@ -151,14 +151,8 @@ duplicates, and the confirmed count must match the number of members sent.
   Numbers stored by older imports can be converted the same way, once:
   [Cleaning up phone numbers](5-deployment.md#cleaning-up-phone-numbers).
 - **Link LDAP automatically** proposes LDAP users for all unlinked members.
-- **CSV export** of all member data (including `paymentMethod`), with the IBAN masked. A second entry in
-  the export menu includes the readable bank details; every such export is
-  written to the audit log.
-- **SEPA export**: the direct debit files for the membership fee, split into
-  first (Erstlastschrift) and recurring (Folgelastschrift) debits. Honorary
-  members exempt from paying, members paying by transfer (listed in the
-  dialog before the export), members without IBAN/BIC and members terminated
-  before a chosen date are left out.
+- **CSV export** of all member data (including `paymentMethod`), with the IBAN masked. There is no
+  export with readable IBANs; direct debits go through [SEPA runs](8-sepa.md).
 
 ## Dunning
 
@@ -189,6 +183,7 @@ member list and choose **Dunning notice**. Nothing is sent automatically.
   and downloaded from that. Cases from before this have no stored letter; their
   PDF is rebuilt from current data (response header `X-Letter-Rebuilt`).
 - **Signature:** the signer's name is the LDAP `cn` of the sending board member.
+- **Returned direct debits** (from the SEPA run view, [8-sepa.md](8-sepa.md#return-debits)) open a case with origin `sepa_return` (or add to the member's return case that has no notice yet). The board sends the Rücklastschrift-Info from this page (never automatically); after it the normal second notice applies.
 
 ## LDAP users
 

@@ -33,13 +33,19 @@
             </template>
           </el-table-column>
           <el-table-column :label="t('dunning.page.columns.semesters')" min-width="130">
-            <template #default="{ row }">{{ row.semesters.join(', ') }}</template>
+            <template #default="{ row }">
+              {{ row.semesters.join(', ') }}
+              <el-tag v-if="row.origin === 'sepa_return'" size="small" type="warning">{{ t('dunning.page.sepaReturn') }}</el-tag>
+            </template>
           </el-table-column>
           <el-table-column :label="t('dunning.page.columns.amount')" width="100" align="right">
             <template #default="{ row }">{{ money(row.amountCents) }}</template>
           </el-table-column>
           <el-table-column :label="t('dunning.page.columns.first')" min-width="130">
-            <template #default="{ row }">{{ sentLabel(row.firstSentAt, row.firstSentBy) }}</template>
+            <template #default="{ row }">
+              <span v-if="awaitsReturnNotice(row as DunningCase)" class="text-text-secondary">{{ t('dunning.page.returnNoticePending') }}</span>
+              <template v-else>{{ sentLabel(row.firstSentAt, row.firstSentBy) }}</template>
+            </template>
           </el-table-column>
           <el-table-column :label="t('dunning.page.columns.second')" min-width="130">
             <template #default="{ row }">{{ sentLabel(row.secondSentAt, row.secondSentBy) }}</template>
@@ -60,10 +66,15 @@
                 <el-button :icon="IconMenu" :aria-label="t('dunning.page.columns.actions')" text />
                 <template #dropdown>
                   <el-dropdown-menu>
-                    <el-dropdown-item command="pdf">{{ t('dunning.actions.pdf') }}</el-dropdown-item>
-                    <el-dropdown-item command="second" :disabled="!canSendSecond(row as DunningCase)">
-                      {{ t('dunning.actions.second') }}
+                    <el-dropdown-item v-if="awaitsReturnNotice(row as DunningCase)" command="returnNotice" :disabled="row.status !== 'open'">
+                      {{ t('dunning.actions.returnNotice') }}
                     </el-dropdown-item>
+                    <template v-else>
+                      <el-dropdown-item command="pdf">{{ t('dunning.actions.pdf') }}</el-dropdown-item>
+                      <el-dropdown-item command="second" :disabled="!canSendSecond(row as DunningCase)">
+                        {{ t('dunning.actions.second') }}
+                      </el-dropdown-item>
+                    </template>
                     <el-dropdown-item v-if="row.status === 'open'" command="paid" divided>
                       {{ t('dunning.actions.paid') }}
                     </el-dropdown-item>
@@ -89,7 +100,7 @@ import type { DunningCase, DunningStatus } from '~/types/dunning'
 
 definePageMeta({ middleware: 'authorized' })
 
-type CaseAction = 'pdf' | 'second' | DunningStatus
+type CaseAction = 'pdf' | 'second' | 'returnNotice' | DunningStatus
 
 const STATUSES: DunningStatus[] = ['open', 'paid', 'cancelled']
 const STATUS_TAG: Record<DunningStatus, 'warning' | 'success' | 'info'> = {
@@ -114,6 +125,8 @@ const money = (cents: number): string =>
   new Intl.NumberFormat(locale.value, { style: 'currency', currency: 'EUR' }).format(cents / 100)
 const sentLabel = (at: string | null, by: string | null): string => (at ? `${day(at)} (${by})` : '-')
 const isOverdue = (row: DunningCase): boolean => row.status === 'open' && row.dueDate < todayIso()
+// A return case has no PDF and no second notice until the Rücklastschrift-Info went out (the backend refuses too)
+const awaitsReturnNotice = (row: DunningCase): boolean => row.origin === 'sepa_return' && !row.noticeSent
 const canSendSecond = (row: DunningCase): boolean => row.stage === 1 && isOverdue(row)
 
 async function load(): Promise<void> {
@@ -128,7 +141,7 @@ async function onAction(action: CaseAction, row: DunningCase): Promise<void> {
   try {
     if (action === 'pdf') {
       openBlob(await store.casePdf(row.id))
-    } else if (action === 'second') {
+    } else if (action === 'second' || action === 'returnNotice') {
       selected.value = row
       secondVisible.value = true
     } else {

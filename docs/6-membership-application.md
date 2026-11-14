@@ -56,11 +56,10 @@ IBAN and BIC are encrypted at rest, in the applications table and in
   `<iv>:<ciphertext>:<tag>`, base64 each.
 - **Back up the key** together with the database. Without it the stored
   IBANs are lost.
-- **Where it is decrypted:** the application detail view, and
-  `GET /members/bank-details` - the one way to the readable IBANs of members,
-  used by the SEPA export and by the CSV export that deliberately includes
-  them. Every call is written to the audit log. Everything else (member list,
-  member detail, normal CSV export) only ever shows `DE89 **** 3000`.
+- **Where it is decrypted:** the application detail view, and inside the SEPA run service (prenotification
+  mail check and the pain.008 file; never logged). There is no endpoint that
+  lists readable member IBANs. Everything else (member list, member detail,
+  CSV export) only ever shows `DE89 **** 3000`.
 - **Editing a member:** the form never receives the real IBAN, so an empty
   field means "keep what is stored"; a checkbox removes a stored account.
 - **Encryption key:** without `DATA_ENCRYPTION_KEY` the backend refuses to
@@ -218,9 +217,8 @@ bilingual; it is rendered in the language of the board member who accepted.
 
 - **Readable bank data is for the board.** Field leaders see the masked IBAN
   and a shortened BIC; the readable IBAN, BIC and signature (application
-  detail and PDF, SEPA/CSV export with bank details) need the board group,
-  and every read is written to the audit log (application id, or the member
-  ids of an export). IBAN, BIC and account holder can only be set or changed
+  detail and PDF) need the board group,
+  and every read is written to the audit log (application id). IBAN, BIC and account holder can only be set or changed
   by the board (create, import and edit; 403 otherwise).
 - **SEPA runs:** the stored pain.008 file is deleted 14 months after its collection date, the hash and totals stay (docs/8-sepa.md).
 - **Former members** (`RETENTION_MEMBER_MINIMISE_MONTHS`, suggested 14):

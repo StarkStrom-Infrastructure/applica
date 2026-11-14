@@ -1,0 +1,40 @@
+{
+  "slack": {
+    "title": "Slack comparison",
+    "hint": "Compares the members of the Slack workspace with the active memberships (by email address). Deactivating accounts and sending invitations is done by hand in Slack's admin UI.",
+    "noAccess": "Only the board may see the Slack comparison.",
+    "disabled": "The Slack comparison is not set up (SLACK_BOT_TOKEN is missing).",
+    "notFetched": "Slack has not been fetched yet.",
+    "failed": "Slack could not be read.",
+    "running": "Fetching Slack ...",
+    "lastError": "The last fetch ({time}) failed. See the backend log for details; it is retried automatically.",
+    "emailsMissing": "Slack sends no email addresses. Is the scope users:read.email missing on the bot? Without addresses no comparison is possible.",
+    "refresh": "Fetch now",
+    "fetchedAt": "As of {time}",
+    "empty": "No entries",
+    "noMember": "not a member",
+    "counts": {
+      "slackAccounts": "{n} Slack accounts",
+      "activeMembers": "{n} active members",
+      "slackWithoutMembership": "{n} in Slack without membership",
+      "membersWithoutSlack": "{n} members without Slack"
+    },
+    "withoutMembership": {
+      "title": "In Slack, but no active membership",
+      "hint": "To deactivate in Slack's admin UI. Former members show their end date."
+    },
+    "withoutSlack": {
+      "title": "Active members without a Slack account",
+      "hint": "To invite in Slack's admin UI."
+    },
+    "guests": {
+      "title": "Guests without membership",
+      "hint": "Restricted accounts (guests) that match a member are not listed."
+    },
+    "columns": {
+      "name": "Name",
+      "email": "Email",
+      "endDate": "Left"
+    }
+  }
+}

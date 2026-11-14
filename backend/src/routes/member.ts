@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { StatusCodes } from 'http-status-codes'
-import { requireFieldLeader, requireBoard, getOperatorUid, isBoardMember } from '../middleware/auth'
+import { requireFieldLeader, getOperatorUid, isBoardMember } from '../middleware/auth'
 import { assertLdapTargetAllowed, isLdapTargetAllowed } from '../services/ldapGuard'
 import { useAuditLog } from '../services/auditLog'
 import * as memberService from '../services/memberService'
@@ -181,21 +181,6 @@ app.get('/members', zValidator('query', MemberFilter), async (c) => {
   const filter = c.req.valid('query')
   const members = await memberService.getMembers(filter)
   return c.json(await forOperator(getOperatorUid(c), members), StatusCodes.OK)
-})
-
-/**
- * GET /members/bank-details - readable bank details of all members.
- *
- * The only way to the decrypted IBANs (SEPA export, CSV export including
- * bank details): board only, and every call is written to the audit log.
- */
-app.get('/members/bank-details', requireBoard(), async (c) => {
-  const details = await memberService.getBankDetails()
-
-  const { logBankDetailsExported } = useAuditLog()
-  logBankDetailsExported(details.map((d) => d.id), getOperatorUid(c))
-
-  return c.json(details, StatusCodes.OK)
 })
 
 /**

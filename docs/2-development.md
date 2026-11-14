@@ -68,7 +68,6 @@ What is covered so far is the code where a mistake is expensive and quiet:
 | `common/clientIp` | that `X-Forwarded-For` is ignored unless `TRUST_PROXY` says otherwise (the hole from #84) |
 | `common/util` | LDAP filter escaping - the only defence against filter injection |
 | `common/pngInk` | the signature stays the shape it was, in black (#85) |
-| `utils/sepaExport` | who lands in which debit file, and who is left out (#80), members paying by transfer included |
 | `models/member` (payment method) | direct debit by default, transfer needs no bank details, the backend clears them for transfer |
 | `utils/paymentMethod` | the CSV column: empty is direct debit, the German words are read, anything else refuses the row |
 | `routes/membershipApplication` | the confirmation link: `HEAD` and `GET` never confirm, only the button does; a second confirmation is a success, unknown and expired tokens are errors; mail scanners' `HEAD` doesn't use up the rate limit |
@@ -109,7 +108,7 @@ bun run report            # the report of the last run
 | `accessibility` | contrast on login, application form, members and applications |
 | `member-edit` | saving an imported member with a phone number without country code: the field is marked, the summary names it, the suggested number fixes it |
 | `member-create` | the new-member dialog lists courses and fields and suggests the next membership number (it is mounted open, so loading on "opened" never fired) |
-| `payment-method` | switching a member to transfer: the bank fields go, the stored bank details are deleted, the SEPA dialog names the member as left out |
+| `payment-method` | switching a member to transfer: the bank fields go, the stored bank details are deleted, the SEPA run lists the member as left out |
 
 The suite signs in once and reuses the session, and the API helpers reuse
 one token - the login route allows ten attempts a minute, and a suite that

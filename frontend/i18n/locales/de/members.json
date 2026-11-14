@@ -196,36 +196,6 @@
         "no_email_no_birth_date": "Weder E-Mail noch Geburtsdatum: spätere Duplikate werden nicht erkannt"
       }
     },
-    "sepaExportDialog": {
-      "title": "SEPA Lastschrift Export",
-      "vwZweckLabel": "Verwendungszweck *",
-      "vwZweckPlaceholder": "z.B. Mitgliedsbeitrag WiSe2025-26",
-      "vwZweckHint": "Erforderlich. Erscheint auf dem SEPA-Mandat.",
-      "betragLabel": "Betrag (in €) *",
-      "betragHint": "Standard: 15,00 €",
-      "cutoffLabel": "Folgelastschrift-Stichtag *",
-      "cutoffHint": "Mitglieder mit membershipStartDate <= diesem Datum gehen in die Folgelastschrift-CSV. Neuere Mitglieder gehen in die Erstlastschrift-CSV.",
-      "terminatedLabel": "Beendete Mitgliedschaften ausschließen vor *",
-      "terminatedHint": "Beendete Mitgliedschaften mit membershipEndDate <= diesem Datum ausschließen. Beispiel: 20.07.2025 setzen, um Mitglieder auszuschließen, die an oder vor diesem Datum gekündigt haben.",
-      "exportInfo": {
-        "title": "Export-Info",
-        "item1": "Ehrenmitglieder mit payment=false werden ausgeschlossen",
-        "item2": "Mitglieder ohne IBAN/BIC werden ausgeschlossen",
-        "item3": "Zwei CSVs werden erstellt: Erstlastschrift & Folgelastschrift",
-        "item4": "Mand-ID-Format: {prefix} + Mitgliedsnummer",
-        "item5": "Mitglieder mit Zahlungsweise Überweisung werden ausgeschlossen"
-      },
-      "exportButton": "SEPA exportieren",
-      "errors": {
-        "vwZweckRequired": "Verwendungszweck ist erforderlich",
-        "betragInvalid": "Betrag muss größer als 0 sein",
-        "cutoffRequired": "Folgelastschrift-Stichtag ist erforderlich",
-        "cutoffInvalid": "Ungültiges Datum für den Folgelastschrift-Stichtag (Format TT.MM.JJJJ)",
-        "terminatedInvalid": "Ungültiges Datum für den Kündigungs-Stichtag (Format TT.MM.JJJJ)"
-      },
-      "invalidIbans": "Nicht exportiert: 1 Mitglied mit unbrauchbarer IBAN | Nicht exportiert: {count} Mitglieder mit unbrauchbarer IBAN",
-      "byTransfer": "Ein Mitglied zahlt per Überweisung und ist nicht im Export | {count} Mitglieder zahlen per Überweisung und sind nicht im Export"
-    },
     "linkLdapDialog": {
       "title": "LDAP-Benutzer verknüpfen",
       "description": "LDAP-Benutzer mit Mitglied verknüpfen: {name}",
@@ -296,10 +266,7 @@
         "importCsv": "CSV importieren",
         "autoLinkLdap": "LDAP automatisch verknüpfen",
         "refresh": "Aktualisieren",
-        "sepaExport": "SEPA-Export",
-        "export": "Exportieren",
-        "exportPlain": "Ohne Bankdaten",
-        "exportWithBankDetails": "Mit Bankdaten (protokolliert)"
+        "export": "Exportieren"
       },
       "filter": {
         "allTypesPlaceholder": "Alle Typen",

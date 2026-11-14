@@ -2,6 +2,7 @@ import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { StatusCodes } from 'http-status-codes'
+import { ldapConfig } from '../ldap'
 import { withLdap } from '../withLdap'
 import { logger } from '../common/logger'
 import { useAuditLog } from '../services/auditLog'
@@ -12,6 +13,7 @@ import {
   LdapUserFilterSchema,
   LdapUserUpdateSchema,
   LdapUserBatchDeleteSchema,
+  LdapUserBatchRemoveMemberGroupSchema,
 } from '../models/ldapUser'
 import {
   searchLdapUsers,
@@ -19,6 +21,10 @@ import {
   updateLdapUser,
   deleteLdapUser,
   deleteLdapUsersBatch,
+  getMembershipCandidates,
+  getMembershipStatus,
+  getMemberGroupUids,
+  removeUidFromGroup,
 } from '../services/ldapUserService'
 
 export const app = new Hono().basePath('/ldap/users')
@@ -27,6 +33,7 @@ app.use('*', requireFieldLeader())
 
 // Rate limit modifications: 30 per min for PUT, 20 per min for DELETE
 app.use('/batch/delete', rateLimit({ windowMs: 60_000, max: 20, methods: ['POST'] }))
+app.use('/batch/remove-member-group', rateLimit({ windowMs: 60_000, max: 20, methods: ['POST'] }))
 app.use(':uid', rateLimit({ windowMs: 60_000, max: 30, methods: ['PUT'] }))
 app.use(':uid', rateLimit({ windowMs: 60_000, max: 20, methods: ['DELETE'] }))
 
@@ -39,7 +46,22 @@ app.get('/', zValidator('query', LdapUserFilterSchema), async (c) => {
     return await withLdap(async (ldapClient) => {
       const filter = c.req.valid('query')
 
-      const users = await searchLdapUsers(ldapClient, filter)
+      const { membership, ...searchFilter } = filter
+      const memberDn = ldapConfig.memberDn
+
+      // The candidates need the whole directory: apply the filter before the limit
+      let users = await searchLdapUsers(ldapClient, membership ? { ...searchFilter, limit: 10000 } : searchFilter)
+
+      // Candidates only on request: group reads + one members query
+      if (membership) {
+        const candidates = memberDn ? await getMembershipCandidates(ldapClient, memberDn) : new Map()
+        users = users.flatMap((user) => {
+          const candidate = candidates.get(user.uid.toLowerCase())
+          return candidate?.status === membership
+            ? [{ ...user, membership: candidate.status, membershipEndDate: candidate.endDate }]
+            : []
+        })
+      }
 
       return c.json({
         users,
@@ -240,6 +262,100 @@ app.post('/batch/delete', zValidator('json', LdapUserBatchDeleteSchema), async (
     })
     throw new HTTPException(StatusCodes.INTERNAL_SERVER_ERROR, {
       message: 'Failed to delete users',
+    })
+  }
+})
+
+/**
+ * POST /ldap/users/batch/remove-member-group
+ * Remove uids from the member group (LDAP_MEMBER_GROUP_DN, nothing else).
+ * Board only; each uid must still be exited or orphaned, otherwise it is refused.
+ */
+app.post('/batch/remove-member-group', zValidator('json', LdapUserBatchRemoveMemberGroupSchema), async (c) => {
+  try {
+    return await withLdap(async (ldapClient) => {
+      const { uids } = c.req.valid('json')
+      const operatorUid = getOperatorUid(c)
+
+      await assertOperatorIsBoard(operatorUid)
+
+      const memberDn = ldapConfig.memberDn
+      if (!memberDn) {
+        throw new HTTPException(StatusCodes.CONFLICT, { message: 'LDAP_MEMBER_GROUP_DN is not configured' })
+      }
+
+      // Re-check on the server: the list in the browser may be stale
+      const inGroup = await getMemberGroupUids(ldapClient, memberDn)
+      const byLower = new Map([...inGroup].map((u) => [u.toLowerCase(), u]))
+      const candidates = await getMembershipCandidates(ldapClient, memberDn, new Date(), inGroup)
+
+      const successful: string[] = []
+      const alreadyRemoved: string[] = []
+      const failed: Array<{ uid: string; error: string }> = []
+      const { logLdapUserMemberGroupRemoved } = useAuditLog()
+
+      const seen = new Set<string>()
+      for (const uid of uids) {
+        const key = uid.toLowerCase()
+        if (seen.has(key)) continue
+        seen.add(key)
+
+        const stored = byLower.get(key)
+        if (!stored) {
+          // Not in the group (any more): nothing to do, not counted as removed
+          alreadyRemoved.push(uid)
+          continue
+        }
+        const candidate = candidates.get(key)
+        if (!candidate) {
+          failed.push({ uid, error: 'Not a candidate: active member, board, field leader or kept account' })
+          continue
+        }
+        try {
+          // An orphan has to be a person in the people tree
+          if (candidate.status === 'orphan') {
+            await assertLdapTargetAllowed(ldapClient, stored, operatorUid, { boardOnly: true })
+          }
+          // Member row just before the write (race with a member update)
+          if (!(await getMembershipStatus(ldapClient, stored))) {
+            failed.push({ uid, error: 'Not a candidate: membership changed meanwhile' })
+            continue
+          }
+          await removeUidFromGroup(ldapClient, memberDn, stored)
+          successful.push(uid)
+          logLdapUserMemberGroupRemoved(stored, operatorUid)
+        } catch (err) {
+          const error = err instanceof Error ? err.message : String(err)
+          logger.warn('Failed to remove uid from member group', { uid, err: error })
+          failed.push({ uid, error })
+        }
+      }
+
+      logger.info('LDAP member group removal completed', {
+        total: uids.length,
+        successful: successful.length,
+        failed: failed.length,
+      })
+
+      return c.json(
+        {
+          message: `${successful.length}/${uids.length} users removed from the member group`,
+          removedCount: successful.length,
+          successful,
+          alreadyRemoved,
+          failed,
+        },
+        (failed.length > 0 ? 207 : 200) as any
+      )
+    })
+  } catch (err) {
+    if (err instanceof HTTPException) throw err
+
+    logger.error('Failed to remove users from member group', {
+      err: err instanceof Error ? err.message : String(err),
+    })
+    throw new HTTPException(StatusCodes.INTERNAL_SERVER_ERROR, {
+      message: 'Failed to remove users from member group',
     })
   }
 })

@@ -130,6 +130,28 @@ app.post('/dunning/:id/second', IdParam, zValidator('json', DunningSecondNotice)
   return c.json({ ok: true })
 })
 
+app.post('/dunning/:id/return-notice/preview', IdParam, zValidator('json', DunningSecondNotice), async (c) =>
+  c.json(
+    previewBody(
+      await dunningService.previewReturnNotice(c.req.valid('param').id, c.req.valid('json'), await signerOf(c))
+    )
+  )
+)
+
+app.post('/dunning/:id/return-notice/preview/pdf', IdParam, zValidator('json', DunningSecondNotice), async (c) => {
+  const { letter } = await dunningService.previewReturnNotice(
+    c.req.valid('param').id,
+    c.req.valid('json'),
+    await signerOf(c)
+  )
+  return pdfResponse(c, await generateDunningPdf(letter), 'ruecklastschrift-vorschau.pdf')
+})
+
+app.post('/dunning/:id/return-notice', IdParam, zValidator('json', DunningSecondNotice), async (c) => {
+  await dunningService.sendReturnNotice(c.req.valid('param').id, c.req.valid('json'), await signerOf(c))
+  return c.json({ ok: true })
+})
+
 app.patch('/dunning/:id', IdParam, zValidator('json', DunningStatusUpdate), async (c) => {
   const { status, reason } = c.req.valid('json')
   await dunningService.setStatus(c.req.valid('param').id, status, getOperatorUid(c), reason)

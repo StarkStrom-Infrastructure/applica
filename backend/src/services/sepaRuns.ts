@@ -26,7 +26,7 @@ import { decrypt, decryptSafe, encrypt, fingerprint, maskIban } from '../common/
 import { logger } from '../common/logger'
 import { getConfig } from '../config'
 import { db } from '../db/db'
-import { members, sepaRunItems, sepaRuns } from '../db/schema'
+import { members, sepaMemberFlags, sepaRunItems, sepaRuns } from '../db/schema'
 import { useAuditLog } from './auditLog'
 import { sendMail } from './emailService'
 import { sepaCreditorFromConfig } from './sepa/creditor'
@@ -40,7 +40,7 @@ import { composePrenotification } from './sepaPrenotification'
 export type RunStatus = 'draft' | 'prenotified' | 'exported' | 'cancelled'
 type Run = typeof sepaRuns.$inferSelect
 
-const fail = (status: number, message: string, extra?: Record<string, unknown>): HTTPException =>
+export const fail = (status: number, message: string, extra?: Record<string, unknown>): HTTPException =>
   new HTTPException(status as 400, extra ? { res: Response.json({ error: message, ...extra }, { status }) } : { message })
 
 const today = (): string => berlinDay(new Date())
@@ -123,7 +123,14 @@ async function membersInOtherRuns(collectionDate: string, exceptRunId: number, e
 async function plan(collectionDate: string, amountCents: number, remittance: string, endToEnd: (m: MemberForRun) => string, exceptRunId = 0) {
   const inOtherRun = await membersInOtherRuns(collectionDate, exceptRunId)
   const rows = await db.select().from(members).where(eq(members.paymentMethod, 'direct_debit'))
-  const result = planRun(rows.map(toRunMember), {
+  const flags = new Map((await db.select().from(sepaMemberFlags)).map((f) => [f.memberId, f]))
+  const withFlags = (m: MemberRow): MemberForRun => ({
+    ...toRunMember(m),
+    invalidMandateSignedOn: flags.get(m.id)?.invalidMandateSignedOn ?? null,
+    invalidIbanFingerprint: flags.get(m.id)?.invalidIbanFingerprint ?? null,
+  })
+  const result = planRun(rows.map(withFlags), {
+    fingerprintOf: fingerprint,
     today: today(),
     collectionDate,
     amountCents,
@@ -183,6 +190,11 @@ async function itemsOf(runId: number) {
       prenotificationError: sepaRunItems.prenotificationError,
       removedAt: sepaRunItems.removedAt,
       returnStatus: sepaRunItems.returnStatus,
+      returnCode: sepaRunItems.returnCode,
+      returnedOn: sepaRunItems.returnedOn,
+      returnFeeCents: sepaRunItems.returnFeeCents,
+      returnedAt: sepaRunItems.returnedAt,
+      dunningCaseId: sepaRunItems.dunningCaseId,
     })
     .from(sepaRunItems)
     .leftJoin(members, eq(members.id, sepaRunItems.memberId))
@@ -206,7 +218,22 @@ export async function getRun(id: number) {
     const p = await plan(run.collectionDate, first?.amountCents ?? 1, run.remittanceInfo, (m) => `X${m.id}`, id)
     excluded = await withNames(p.excluded.filter((e) => !inRun.has(e.memberId)))
   }
-  return { run, items, excluded }
+  return { run, items, excluded, summary: returnSummary(items) }
+}
+
+/** Collected = debited minus returned; bank fees are not part of it (they go into the dunning case) */
+function returnSummary(items: { amountCents: number; removedAt: Date | null; returnStatus: string | null; returnFeeCents: number | null }[]) {
+  const live = items.filter((i) => !i.removedAt)
+  const returned = live.filter((i) => i.returnStatus === 'returned')
+  const debitedCents = live.reduce((sum, i) => sum + i.amountCents, 0)
+  const returnedCents = returned.reduce((sum, i) => sum + i.amountCents, 0)
+  return {
+    debitedCents,
+    returnedCount: returned.length,
+    returnedCents,
+    returnFeeCents: returned.reduce((sum, i) => sum + (i.returnFeeCents ?? 0), 0),
+    collectedCents: debitedCents - returnedCents,
+  }
 }
 
 const recount = async (runId: number, exec: Pick<typeof db, 'update'> = db): Promise<void> => {
@@ -281,10 +308,10 @@ export async function createRun(input: CreateRun, operatorUid: string) {
   return getRun(runId)
 }
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
 /** The run row, locked for the rest of the transaction: edits, removals and claims queue up here */
-async function lockRun(tx: Tx, id: number): Promise<Run> {
+export async function lockRun(tx: Tx, id: number): Promise<Run> {
   const [run] = await tx.select().from(sepaRuns).where(eq(sepaRuns.id, id)).for('update')
   if (!run) throw fail(StatusCodes.NOT_FOUND, 'SEPA run not found')
   return run
@@ -536,11 +563,24 @@ export async function exportRun(id: number, operatorUid: string): Promise<Export
       throw fail(StatusCodes.CONFLICT, 'A prenotification was sent too late for this collection date')
     }
 
+    const flags = new Map((await tx.select().from(sepaMemberFlags)).map((f) => [f.memberId, f]))
     const recheck = rows
       .map(({ item, member }) => ({
         itemId: item.id,
         memberId: item.memberId,
-        code: exportRecheck(member ? { ...toRunMember(member), minimisedAt: member.minimisedAt } : null, item, run.collectionDate, fingerprint),
+        code: exportRecheck(
+          member
+            ? {
+                ...toRunMember(member),
+                minimisedAt: member.minimisedAt,
+                invalidMandateSignedOn: flags.get(member.id)?.invalidMandateSignedOn ?? null,
+                invalidIbanFingerprint: flags.get(member.id)?.invalidIbanFingerprint ?? null,
+              }
+            : null,
+          item,
+          run.collectionDate,
+          fingerprint
+        ),
       }))
       .filter((r) => r.code !== null)
     if (recheck.length > 0) throw fail(StatusCodes.CONFLICT, 'Members changed since the prenotification', { code: 'members_changed', problems: recheck })

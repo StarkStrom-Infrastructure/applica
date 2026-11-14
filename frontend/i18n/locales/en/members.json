@@ -196,36 +196,6 @@
         "no_email_no_birth_date": "Neither e-mail nor birth date: later duplicates will not be detected"
       }
     },
-    "sepaExportDialog": {
-      "title": "SEPA Lastschrift Export",
-      "vwZweckLabel": "Verwendungszweck (Usage Purpose) *",
-      "vwZweckPlaceholder": "e.g., Mitgliedsbeitrag WiSe2025-26",
-      "vwZweckHint": "Required. Will appear on SEPA mandate.",
-      "betragLabel": "Betrag (Amount in €) *",
-      "betragHint": "Default: 15.00 €",
-      "cutoffLabel": "Folgelastschrift Cutoff Date *",
-      "cutoffHint": "Members with membershipStartDate <= this date go to Folgelastschrift CSV. Newer members go to Erstlastschrift CSV.",
-      "terminatedLabel": "Exclude Terminated Members Before *",
-      "terminatedHint": "Exclude terminated members with membershipEndDate <= this date. Example: set 20/07/2025 to exclude members who terminated on or before that date.",
-      "exportInfo": {
-        "title": "Export Info",
-        "item1": "Honorary members with payment=false are excluded",
-        "item2": "Members without IBAN/BIC are excluded",
-        "item3": "Two CSVs generated: Erstlastschrift & Folgelastschrift",
-        "item4": "Mand-ID format: {prefix} + membership number",
-        "item5": "Members paying by bank transfer are excluded"
-      },
-      "exportButton": "Export SEPA",
-      "errors": {
-        "vwZweckRequired": "Verwendungszweck is required",
-        "betragInvalid": "Betrag must be greater than 0",
-        "cutoffRequired": "Folgelastschrift Cutoff Date is required",
-        "cutoffInvalid": "Invalid date for the recurring-debit cutoff (format DD.MM.YYYY)",
-        "terminatedInvalid": "Invalid date for the termination cutoff (format DD.MM.YYYY)"
-      },
-      "invalidIbans": "Left out: 1 member with an unusable IBAN | Left out: {count} members with an unusable IBAN",
-      "byTransfer": "One member pays by bank transfer and is not in the export | {count} members pay by bank transfer and are not in the export"
-    },
     "linkLdapDialog": {
       "title": "Link LDAP User",
       "description": "Link an LDAP user to member: {name}",
@@ -296,10 +266,7 @@
         "importCsv": "Import CSV",
         "autoLinkLdap": "Auto-Link LDAP",
         "refresh": "Refresh",
-        "sepaExport": "SEPA Export",
-        "export": "Export",
-        "exportPlain": "Without bank details",
-        "exportWithBankDetails": "With bank details (audited)"
+        "export": "Export"
       },
       "filter": {
         "allTypesPlaceholder": "All Types",

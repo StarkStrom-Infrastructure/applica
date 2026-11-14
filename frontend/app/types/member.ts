@@ -29,7 +29,7 @@ export type Member = {
   applicationSignaturePlace: string | null
   applicationSignatureDate: string | null
   accountHolder: string | null
-  /** Only masked: the real IBAN is only handed out by /members/bank-details */
+  /** Only masked: the backend never hands out the real IBAN */
   ibanMasked: string | null
   bic: string | null
   ldapUid: string | null

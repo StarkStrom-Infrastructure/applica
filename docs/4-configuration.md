@@ -38,10 +38,15 @@ mode is on.
 | `LDAP_LEADER_DN` | required | Group (`posixGroup` with `memberUid`) whose members may log in |
 | `LDAP_BOARD_DN` | empty | Group (`posixGroup` with `memberUid`) that may use dunning. Its members may log in even outside `LDAP_LEADER_DN`. Empty turns the feature off |
 | `LDAP_MEMBER_GROUP_DN` | empty | Group (`posixGroup` with `memberUid`) of all club members, e.g. `cn=Mitglied,ou=group,...`. Only used with `MEMBER_SELF_SERVICE` |
+| `LDAP_MEMBER_GROUP_KEEP_UIDS` | empty | Semicolon-separated uids (case-insensitive) that are never offered as `orphan` for removal from the member group, e.g. service accounts |
 | `LDAP_PEOPLE_OU` | `ou=people` | Where new user accounts are created, relative to the base DN |
 | `LDAP_DEFAULT_GROUPS` | empty | Semicolon-separated group DNs new users are added to |
 | `LDAP_START_TLS` | `false` | Upgrade an `ldap://` connection with STARTTLS. In production either this or an `ldaps://` URL is required, otherwise the backend logs an error at startup. |
 | `LDAP_OP_TIMEOUT` | `5000` | Timeout of LDAP operations in ms |
+
+#### Member group clean-up
+
+The LDAP users page lists accounts that are still in the member group (`LDAP_MEMBER_GROUP_DN`) although the membership has ended (`exited`, end date before today in Europe/Berlin) or no member is linked (`orphan`). Uids are compared case-insensitively. Board and field leader group members and `LDAP_MEMBER_GROUP_KEEP_UIDS` are never orphans; an orphan must be a person in the people OU. The board can remove the selected uids from that group (`POST /ldap/users/batch/remove-member-group`); the server re-checks every uid, only `memberUid` of this one group is deleted, and the member row is read again right before each removal, uids no longer in the group are reported as `alreadyRemoved`, and each removal is written to the audit log. Needs `LDAP_MEMBER_GROUP_DN` and an LDAP ACL that lets the bind account (`LDAP_ADMIN_DN`) delete `memberUid` on that group.
 
 ### Membership applications
 
@@ -226,6 +231,34 @@ welcome mail is sent at once.
 | `AUTHENTIK_URL` | Base URL of Authentik, e.g. `https://idp.example.org` |
 | `AUTHENTIK_TOKEN` | API token of a service account. Keep it in a secret. Needs to view users (`authentik_core.view_user`); with `AUTHENTIK_DELETE_USERS` also to delete them (`authentik_core.delete_user`). |
 | `AUTHENTIK_DELETE_USERS` | `true`: deleting a member also deletes its Authentik user (looked up by the LDAP uid). Best effort: without the permission the backend logs `authentik user not deleted: token lacks delete_user` and deletes the member anyway. Default off |
+
+### Slack comparison
+
+Optional, for the board. Shows who is in the Slack workspace without an active
+membership (to deactivate by hand, which also keeps a free or nonprofit
+workspace under its member limit) and which active members are not in Slack
+(to invite). Applica only reads; deactivating and inviting happen in Slack's
+admin UI. Accounts are matched by email address (trimmed and lower case, no plus-address or Gmail-dot normalisation; a guest account with a member's address counts as being in Slack) against both
+member addresses (private and university). Ended memberships count from the day
+after the end date. Bots, Slackbot and deactivated accounts are ignored; guests
+are listed separately. Only the Slack user id, name, email and flags are kept,
+in memory (lost on restart, fetched again at startup).
+
+Set up in Slack:
+
+1. Open <https://api.slack.com/apps> and create an app from scratch in the workspace.
+2. Under *OAuth & Permissions* add the bot token scopes `users:read` and `users:read.email`.
+3. *Install to Workspace* (a workspace admin approves) and copy the *Bot User OAuth Token* (`xoxb-...`).
+4. Set it as `SLACK_BOT_TOKEN`, as a secret.
+
+Unset: the feature is off (the endpoints answer 409, the page is hidden). The
+backend fetches the list at startup and then every `SLACK_SYNC_INTERVAL_MS`;
+the board can also fetch it at once on the page (audit action `SLACK_REFRESHED`). A failed fetch is retried after 10 minutes. If Slack sends no addresses (scope `users:read.email` missing) the page says so and lists nothing.
+
+| Variable | Description |
+| --- | --- |
+| `SLACK_BOT_TOKEN` | Bot token (`xoxb-...`) with `users:read` and `users:read.email`. Keep it in a secret. |
+| `SLACK_SYNC_INTERVAL_MS` | Interval of the background fetch in ms, at least `60000`. Default `86400000` (24 h) |
 
 ### Club identity
 

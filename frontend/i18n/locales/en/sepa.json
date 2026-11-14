@@ -81,7 +81,9 @@
       "invalid_name": "Account holder empty",
       "missing_bic_or_address": "BIC or address missing (country outside the EEA)",
       "invalid_address": "Address incomplete",
-      "in_other_run": "Already in another run on this date"
+      "in_other_run": "Already in another run on this date",
+      "mandate_invalid": "Mandate void after a return (record a new mandate date)",
+      "iban_invalid": "IBAN invalid after a return (change the IBAN)"
     },
     "notify": {
       "created": "Draft created",
@@ -102,7 +104,17 @@
       "too_early": "The date is too early: at least {days} days must lie between prenotification and collection",
       "duplicate_run": "The same run was just created",
       "in_progress": "The mails of this run are being sent right now",
-      "in_other_run": "A member is already in another run on this date"
+      "in_other_run": "A member is already in another run on this date",
+      "already_returned": "Already marked as returned",
+      "item_removed": "The item was not collected",
+      "member_gone": "The member no longer exists",
+      "not_exported": "Only exported runs have returns",
+      "not_returned": "Not marked as returned",
+      "undo_window_closed": "Undo is only possible within 7 days of entering",
+      "case_closed": "The dunning case is already closed",
+      "case_noticed": "A notice was already sent for the dunning case",
+      "return_date_future": "The return date is in the future",
+      "return_date_before_collection": "The return date is before the collection date"
     },
     "problems": {
       "member_gone": "member deleted",
@@ -114,6 +126,41 @@
       "invalid_iban": "IBAN invalid",
       "invalid_bic": "BIC invalid"
     },
-    "nearby": "There is already an open run on {date}. Please make sure nobody is debited twice."
+    "nearby": "There is already an open run on {date}. Please make sure nobody is debited twice.",
+    "returns": {
+      "column": "Return debit",
+      "summary": "Collected: {collected}. Returned: {returned} ({count} members), bank fees {fees}.",
+      "mark": "Enter return",
+      "undo": "Undo",
+      "undoConfirm": "Undo the return of {name}? The amount is taken out of the dunning case again.",
+      "undone": "Undone",
+      "marked": "Recorded; dunning case opened or extended",
+      "title": "Enter return debit",
+      "code": "Return reason (R-code)",
+      "date": "Date the bank returned it",
+      "fee": "Bank fee (EUR)",
+      "feeHint": "added to the amount in the dunning case",
+      "submit": "Save",
+      "close": "Cancel",
+      "effect": {
+        "mandate": "The mandate counts as void: the member stays out of new runs until a new mandate date is recorded.",
+        "iban": "The IBAN counts as invalid: the member stays out of new runs until the IBAN changes."
+      },
+      "codes": {
+        "AC01": "Account number incorrect",
+        "AC04": "Account closed",
+        "AC06": "Account blocked",
+        "AG01": "Direct debit not allowed on this account",
+        "AM04": "Insufficient funds",
+        "AM05": "Duplicate collection",
+        "BE05": "Creditor ID incorrect",
+        "MD01": "No mandate",
+        "MD06": "Refund request by the debtor",
+        "MS02": "Refused (not specified)",
+        "MS03": "Reason not specified",
+        "RC01": "Bank identifier incorrect",
+        "SL01": "Bank-specific service"
+      }
+    }
   }
 }

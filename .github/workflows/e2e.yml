@@ -6,11 +6,32 @@ on:
   push:
     branches:
       - master
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "e2e/**"
+      - "docker-compose*.yml"
+      - ".env.test"
+      - ".bun-version"
+      - ".github/workflows/e2e.yml"
   pull_request:
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "e2e/**"
+      - "docker-compose*.yml"
+      - ".env.test"
+      - ".bun-version"
+      - ".github/workflows/e2e.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# a new push to a pull request cancels its still-running older run
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   e2e:
@@ -46,6 +67,14 @@ jobs:
 
       - name: Seed reference data
         run: docker compose -f docker-compose.test.yml --env-file .env.test exec -T backend bun run db:seed
+
+      - name: Cache Bun packages and Chromium
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.bun/install/cache
+            ~/.cache/ms-playwright
+          key: e2e-${{ runner.os }}-${{ hashFiles('e2e/bun.lock', '.bun-version') }}
 
       - name: Install test dependencies
         working-directory: ./e2e

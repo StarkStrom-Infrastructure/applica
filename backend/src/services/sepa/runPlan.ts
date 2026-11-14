@@ -40,6 +40,10 @@ export type MemberForRun = {
   payment: boolean | null
   sepaMandateSignedOn: string | null
   membershipEndDate: string | null
+  /** Set by a return debit (MD01/MD06): the mandate signed on this day is void; a different date clears it */
+  invalidMandateSignedOn?: string | null
+  /** Set by a return debit (AC01/AC04/AC06): fingerprint of the IBAN that failed; a different IBAN clears it */
+  invalidIbanFingerprint?: string | null
 }
 
 export type ExclusionReason =
@@ -54,6 +58,8 @@ export type ExclusionReason =
   | 'missing_bic_or_address'
   | 'invalid_address'
   | 'in_other_run'
+  | 'mandate_invalid'
+  | 'iban_invalid'
 
 export type RunCandidate = { member: MemberForRun; mandateRef: string; transaction: SepaTransaction }
 export type Excluded = { memberId: number; reasons: ExclusionReason[] }
@@ -93,6 +99,8 @@ export type RunContext = {
   msgId?: string
   /** Members who are already in another open run with this collection date */
   inOtherRun?: ReadonlySet<number>
+  /** Keyed IBAN fingerprint; needed to apply `invalidIbanFingerprint` */
+  fingerprintOf?: (iban: string) => string
   endToEndId: (member: MemberForRun) => string
 }
 
@@ -122,7 +130,9 @@ export const planRun = (
       }
     }
     if (!member.sepaMandateSignedOn) reasons.push('no_mandate_date')
+    else if (member.invalidMandateSignedOn && member.invalidMandateSignedOn === member.sepaMandateSignedOn) reasons.push('mandate_invalid')
     if (!member.iban) reasons.push('no_iban')
+    else if (member.invalidIbanFingerprint && ctx.fingerprintOf?.(member.iban) === member.invalidIbanFingerprint) reasons.push('iban_invalid')
     if (!member.email) reasons.push('no_email')
     if (ctx.inOtherRun?.has(member.id)) reasons.push('in_other_run')
     if (reasons.length > 0) {
@@ -199,7 +209,7 @@ export type ExportProblem = { memberId: number | null; code: string }
  */
 export const exportRecheck = (
   member: (MemberForRun & { minimisedAt: Date | null }) | null,
-  item: { ibanFingerprint: string | null },
+  item: { ibanFingerprint: string | null; mandateSignedOn?: string },
   collectionDate: string,
   fingerprintOf: (iban: string) => string
 ): string | null => {
@@ -209,5 +219,9 @@ export const exportRecheck = (
   if (!isActiveOn(member, collectionDate)) return 'membership_ended'
   if (!member.iban) return 'no_iban'
   if (!item.ibanFingerprint || fingerprintOf(member.iban) !== item.ibanFingerprint) return 'iban_changed'
+  // A return debit (in another run) voided the mandate or the IBAN after this item was noticed
+  const voidMandate = member.invalidMandateSignedOn
+  if (voidMandate && (voidMandate === member.sepaMandateSignedOn || voidMandate === item.mandateSignedOn)) return 'mandate_invalid'
+  if (member.invalidIbanFingerprint && fingerprintOf(member.iban) === member.invalidIbanFingerprint) return 'iban_invalid'
   return null
 }

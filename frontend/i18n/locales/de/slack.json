@@ -1,0 +1,40 @@
+{
+  "slack": {
+    "title": "Slack-Abgleich",
+    "hint": "Vergleicht die Mitglieder des Slack-Workspaces mit den aktiven Mitgliedschaften (per E-Mail-Adresse). Konten deaktivieren und Einladungen verschicken erfolgt von Hand in der Slack-Administration.",
+    "noAccess": "Nur der Vorstand darf den Slack-Abgleich sehen.",
+    "disabled": "Der Slack-Abgleich ist nicht eingerichtet (SLACK_BOT_TOKEN fehlt).",
+    "notFetched": "Slack wurde noch nicht abgefragt.",
+    "failed": "Slack konnte nicht abgefragt werden.",
+    "running": "Slack wird abgefragt ...",
+    "lastError": "Die letzte Abfrage ({time}) ist fehlgeschlagen. Details im Backend-Log; es wird automatisch erneut versucht.",
+    "emailsMissing": "Slack liefert keine E-Mail-Adressen. Fehlt dem Bot der Scope users:read.email? Ohne Adressen ist kein Abgleich möglich.",
+    "refresh": "Jetzt abfragen",
+    "fetchedAt": "Stand: {time}",
+    "empty": "Keine Einträge",
+    "noMember": "kein Mitglied",
+    "counts": {
+      "slackAccounts": "{n} Slack-Konten",
+      "activeMembers": "{n} aktive Mitglieder",
+      "slackWithoutMembership": "{n} in Slack ohne Mitgliedschaft",
+      "membersWithoutSlack": "{n} Mitglieder ohne Slack"
+    },
+    "withoutMembership": {
+      "title": "In Slack, aber ohne aktive Mitgliedschaft",
+      "hint": "Zum Deaktivieren in der Slack-Administration. Ehemalige Mitglieder zeigen ihr Austrittsdatum."
+    },
+    "withoutSlack": {
+      "title": "Aktive Mitglieder ohne Slack-Konto",
+      "hint": "Zum Einladen in der Slack-Administration."
+    },
+    "guests": {
+      "title": "Gäste ohne Mitgliedschaft",
+      "hint": "Eingeschränkte Konten (Gäste) werden nicht mitgezählt, wenn sie zu einem Mitglied passen."
+    },
+    "columns": {
+      "name": "Name",
+      "email": "E-Mail",
+      "endDate": "Austritt"
+    }
+  }
+}

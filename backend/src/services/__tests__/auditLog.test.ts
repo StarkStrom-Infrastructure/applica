@@ -47,7 +47,7 @@ describe('a failing database', () => {
     console.error = (...a: unknown[]): void => void lines.push(a.join(' '))
     console.log = (...a: unknown[]): void => void lines.push(a.join(' '))
     try {
-      expect(() => useAuditLog().logBankDetailsExported([1, 2, 3], 'boss')).not.toThrow()
+      expect(() => useAuditLog().logMemberDeleted(123, 'M-0123', 'boss')).not.toThrow()
       await flushAuditLog()
     } finally {
       console.error = realError
@@ -56,8 +56,8 @@ describe('a failing database', () => {
     }
     const failure = lines.find((l) => l.includes('could not be stored'))
     expect(failure).toBeDefined()
-    expect(failure).toContain('BANK_DETAILS_EXPORTED')
-    expect(failure).not.toContain('[1,2,3]')
+    expect(failure).toContain('MEMBER_DELETED')
+    expect(failure).not.toContain('M-0123')
   })
 
   test('a synchronously throwing database is caught as well', async () => {
@@ -122,7 +122,7 @@ describe.skipIf(!TEST_DB)('audit_log in PostgreSQL (TEST_DATABASE_URL)', () => {
 
   test('events are stored with actor, action, target and metadata only', async () => {
     const audit = useAuditLog()
-    audit.logBankDetailsExported([4, 7], 'boss')
+    audit.logApplicationBankDetailsRead(4, 'boss')
     audit.logMemberUpdated(4, 'M-0004', ['iban', 'bic'], 'boss')
     audit.logAuthenticationAttempt('mistyped-password', false, 'Invalid credentials', '203.0.113.9')
     await flushAuditLog()
@@ -130,12 +130,7 @@ describe.skipIf(!TEST_DB)('audit_log in PostgreSQL (TEST_DATABASE_URL)', () => {
     const rows = await db.select().from(schema.auditLog)
     expect(rows).toHaveLength(3)
     const byAction = Object.fromEntries(rows.map((r) => [r.action, r]))
-    expect(byAction['BANK_DETAILS_EXPORTED']).toMatchObject({
-      actorUid: 'boss',
-      targetType: 'member',
-      targetIds: [4, 7],
-      details: { memberCount: 2 },
-    })
+    expect(byAction['APPLICATION_BANK_DETAILS_READ']).toMatchObject({ actorUid: 'boss', targetType: 'application', targetIds: [4] })
     expect(byAction['MEMBER_UPDATED']).toMatchObject({ actorUid: 'boss', targetIds: [4], details: { changedFields: ['iban', 'bic'] } })
     expect(byAction['AUTH_FAILED']).toMatchObject({ actorUid: 'anonymous' })
     const text = JSON.stringify(rows)

@@ -8,6 +8,11 @@ on:
     tags:
       - "v*.*.*"
   pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+      - "mkdocs.yml"
+      - "requirements-docs.txt"
 
 env:
   REGISTRY: ghcr.io
@@ -15,6 +20,11 @@ env:
 
 permissions:
   contents: read
+
+# a new push to a pull request cancels its still-running older run
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   quality:
@@ -97,8 +107,11 @@ jobs:
         working-directory: ./frontend
         run: bun run licenses:generate && jq -e '(.frontend | length > 0) and (.backend | length > 0)' public/licenses.json >/dev/null
 
+  # Pull requests skip this job: the e2e workflow builds the same Dockerfiles
+  # from the same checkout. Only master and tags build, cache and publish.
   build:
     needs: quality
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -106,9 +119,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -189,7 +199,7 @@ jobs:
           file: ./backend/Dockerfile
           platforms: linux/amd64
           push: ${{ steps.push.outputs.value == 'true' }}
-          load: ${{ steps.push.outputs.value != 'true' }}
+          load: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
           # The release stage runs apt-get upgrade. From the cache, that layer
@@ -231,7 +241,7 @@ jobs:
           file: ./frontend/Dockerfile
           platforms: linux/amd64
           push: ${{ steps.push.outputs.value == 'true' }}
-          load: ${{ steps.push.outputs.value != 'true' }}
+          load: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
           no-cache-filters: release

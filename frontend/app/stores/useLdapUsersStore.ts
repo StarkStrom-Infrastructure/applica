@@ -17,6 +17,7 @@ export type LdapUserFilter = {
   mail?: string
   uid?: string
   limit?: number
+  membership?: 'exited' | 'orphan'
 }
 
 // High enough to fetch the whole LDAP user list in one request (no pagination UI yet)
@@ -137,6 +138,28 @@ export const useLdapUsersStore = defineStore('ldapUsers', () => {
     }
   }
 
+  // Remove users from the member group (board only; the server re-checks every uid)
+  const removeMemberGroupBatch = async (uids: string[]): Promise<{ successful: string[]; failed: Array<{ uid: string; error: string }> }> => {
+    try {
+      const result = await useNuxtApp().$api<{ successful: string[]; failed: Array<{ uid: string; error: string }> }>('/ldap/users/batch/remove-member-group', {
+        method: 'POST',
+        body: { uids },
+      })
+
+      // Removed users are no longer candidates
+      users.value = users.value.map((u) =>
+        result.successful.includes(u.uid) ? { ...u, membership: undefined, membershipEndDate: undefined } : u
+      )
+
+      return result
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to remove users from the member group'
+      error.value = message
+      logger.error('Failed to remove users from the member group', err)
+      throw err
+    }
+  }
+
   // Selection management
   const toggleUserSelection = (uid: string): void => {
     if (selectedUserIds.value.has(uid)) {
@@ -198,6 +221,7 @@ export const useLdapUsersStore = defineStore('ldapUsers', () => {
     updateUser,
     deleteUser,
     deleteUsersBatch,
+    removeMemberGroupBatch,
     toggleUserSelection,
     selectAllUsers,
     deselectAllUsers,

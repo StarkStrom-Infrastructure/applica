@@ -81,7 +81,9 @@
       "invalid_name": "Kontoinhaber leer",
       "missing_bic_or_address": "BIC oder Adresse fehlt (Land außerhalb des EWR)",
       "invalid_address": "Adresse unvollständig",
-      "in_other_run": "Steht schon in einem anderen Lauf zu diesem Datum"
+      "in_other_run": "Steht schon in einem anderen Lauf zu diesem Datum",
+      "mandate_invalid": "Mandat nach Rücklastschrift ungültig (neues Mandatsdatum eintragen)",
+      "iban_invalid": "IBAN nach Rücklastschrift ungültig (IBAN ändern)"
     },
     "notify": {
       "created": "Entwurf angelegt",
@@ -102,7 +104,17 @@
       "too_early": "Das Datum ist zu früh: Zwischen Ankündigung und Fälligkeit müssen mindestens {days} Tage liegen",
       "duplicate_run": "Derselbe Lauf wurde gerade eben schon angelegt",
       "in_progress": "Die Mails dieses Laufs werden gerade versendet",
-      "in_other_run": "Ein Mitglied steht schon in einem anderen Lauf zu diesem Datum"
+      "in_other_run": "Ein Mitglied steht schon in einem anderen Lauf zu diesem Datum",
+      "already_returned": "Schon als Rücklastschrift erfasst",
+      "item_removed": "Die Position wurde nicht eingezogen",
+      "member_gone": "Das Mitglied existiert nicht mehr",
+      "not_exported": "Nur exportierte Läufe haben Rücklastschriften",
+      "not_returned": "Nicht als Rücklastschrift erfasst",
+      "undo_window_closed": "Zurücknehmen geht nur bis 7 Tage nach der Erfassung",
+      "case_closed": "Der Mahnfall ist schon geschlossen",
+      "case_noticed": "Zum Mahnfall wurde schon eine Mahnung versendet",
+      "return_date_future": "Das Rückgabedatum liegt in der Zukunft",
+      "return_date_before_collection": "Das Rückgabedatum liegt vor dem Einzug"
     },
     "problems": {
       "member_gone": "Mitglied gelöscht",
@@ -114,6 +126,41 @@
       "invalid_iban": "IBAN ungültig",
       "invalid_bic": "BIC ungültig"
     },
-    "nearby": "Es gibt schon einen offenen Lauf am {date}. Bitte prüfen, dass niemand doppelt eingezogen wird."
+    "nearby": "Es gibt schon einen offenen Lauf am {date}. Bitte prüfen, dass niemand doppelt eingezogen wird.",
+    "returns": {
+      "column": "Rücklastschrift",
+      "summary": "Eingezogen: {collected}. Zurückgebucht: {returned} ({count} Mitglieder), Bankgebühren {fees}.",
+      "mark": "Rücklastschrift erfassen",
+      "undo": "Zurücknehmen",
+      "undoConfirm": "Rücklastschrift von {name} zurücknehmen? Der Betrag wird wieder aus dem Mahnfall genommen.",
+      "undone": "Zurückgenommen",
+      "marked": "Erfasst, Mahnfall angelegt oder erweitert",
+      "title": "Rücklastschrift erfassen",
+      "code": "Rückgabegrund (R-Code)",
+      "date": "Rückgabedatum der Bank",
+      "fee": "Bankgebühr (EUR)",
+      "feeHint": "wird zum Betrag im Mahnfall addiert",
+      "submit": "Erfassen",
+      "close": "Abbrechen",
+      "effect": {
+        "mandate": "Das Mandat gilt als ungültig: das Mitglied bleibt aus neuen Läufen, bis ein neues Mandatsdatum eingetragen ist.",
+        "iban": "Die IBAN gilt als ungültig: das Mitglied bleibt aus neuen Läufen, bis die IBAN geändert wird."
+      },
+      "codes": {
+        "AC01": "Kontonummer falsch",
+        "AC04": "Konto aufgelöst",
+        "AC06": "Konto gesperrt",
+        "AG01": "Lastschrift auf dem Konto nicht zugelassen",
+        "AM04": "Deckung fehlt",
+        "AM05": "Doppelte Einziehung",
+        "BE05": "Gläubiger-ID falsch",
+        "MD01": "Kein Mandat",
+        "MD06": "Erstattung durch den Zahlungspflichtigen",
+        "MS02": "Verweigert (ohne Angabe)",
+        "MS03": "Grund nicht genannt",
+        "RC01": "Bankkennung falsch",
+        "SL01": "Bankspezifischer Dienst"
+      }
+    }
   }
 }

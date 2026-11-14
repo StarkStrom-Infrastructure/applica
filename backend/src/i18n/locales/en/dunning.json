@@ -37,5 +37,23 @@
     "total": "Total",
     "due": "Due date: {dueDate}"
   },
-  "dateLocale": "en-GB"
+  "dateLocale": "en-GB",
+  "returned": {
+    "subject": {
+      "first": "Returned direct debit",
+      "second": "Second reminder: returned direct debit"
+    },
+    "pdfHeading": {
+      "first": "Returned direct debit",
+      "second": "Second reminder: returned direct debit"
+    },
+    "pdfLine": "Returned direct debit of {date}",
+    "pdfFee": "Bank fee for the return",
+    "intro": "a direct debit for your membership fee was returned by your bank. Please pay the amount by bank transfer instead.",
+    "secondIntro": "we found no payment by the due date {previousDue} after our information of {firstSent}. This is therefore our second reminder for the returned direct debit.",
+    "line": "Direct debit of {date} for {amount} (mandate reference {mandate})",
+    "fee": "A bank fee of {fee} for the return is added.",
+    "payment": "Please transfer {amount} to us by {dueDate}. The letter is also attached as a PDF.",
+    "referenceValue": "Returned debit {name}"
+  }
 }

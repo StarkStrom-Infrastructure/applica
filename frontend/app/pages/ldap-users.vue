@@ -21,6 +21,17 @@
           <el-button type="danger" plain :icon="IconTrash" :disabled="!selectedUsers.length" @click="confirmBatchDeleteDialog">
             {{ t('ldapUsers.actions.delete') }}
           </el-button>
+          <el-button
+            v-if="membershipFilter && userStore.isBoard"
+            type="warning"
+            plain
+            :icon="IconTrash"
+            :disabled="!selectedUsers.length"
+            :loading="removeGroupLoading"
+            @click="confirmRemoveMemberGroup"
+          >
+            {{ t('ldapUsers.actions.removeMemberGroup') }}
+          </el-button>
         </div>
         <div class="hidden md:block">
           <el-button :icon="IconUpload" @click="exportCsv">
@@ -50,6 +61,19 @@
               :value="option.value"
             />
           </el-select>
+          <el-select
+            v-model="membershipFilter"
+            :placeholder="t('ldapUsers.filter.membershipPlaceholder')"
+            class="w-72"
+            clearable
+          >
+            <el-option
+              v-for="option in membershipFilterOptions"
+              :key="option.value"
+              :label="option.label"
+              :value="option.value"
+            />
+          </el-select>
           <el-input
             v-model="globalSearch"
             :prefix-icon="IconSearch"
@@ -74,6 +98,13 @@
             <span class="font-mono text-sm">{{ row.uid }}</span>
           </template>
         </el-table-column>
+        <el-table-column v-if="membershipFilter === 'orphan'" width="56" align="center">
+          <template #default>
+            <el-tooltip :content="t('ldapUsers.table.orphanHint')">
+              <i class="i-mdi-information-outline" />
+            </el-tooltip>
+          </template>
+        </el-table-column>
         <el-table-column prop="givenName" :label="t('ldapUsers.table.columns.firstName')" sortable="custom" min-width="120" />
         <el-table-column prop="sn" :label="t('ldapUsers.table.columns.lastName')" sortable="custom" min-width="120" />
         <el-table-column prop="mail" :label="t('ldapUsers.table.columns.email')" sortable="custom" min-width="220" />
@@ -82,6 +113,12 @@
             {{ row.mobile || '-' }}
           </template>
         </el-table-column>
+        <el-table-column
+          v-if="membershipFilter === 'exited'"
+          prop="membershipEndDate"
+          :label="t('ldapUsers.table.columns.membershipEndDate')"
+          min-width="140"
+        />
         <el-table-column width="72" fixed="right" align="center">
           <template #default="{ row }">
             <el-dropdown trigger="click" @command="(cmd: 'edit' | 'delete') => (cmd === 'edit' ? editUser(row as LdapUser) : confirmDelete(row as LdapUser))">
@@ -127,6 +164,7 @@ definePageMeta({
 const { t } = useI18n()
 const { settings } = usePublicSettings()
 const store = useLdapUsersStore()
+const userStore = useUserStore()
 const notify = useNotification()
 const { confirm } = useConfirm()
 
@@ -152,8 +190,19 @@ const clubMailFilterOptions = computed(() => [
   { label: t('ldapUsers.filter.options.noClubMail'), value: 'no-club-mail' },
 ])
 
+const membershipFilter = ref<'' | 'exited' | 'orphan'>('')
+const membershipFilterOptions = computed(() => [
+  { label: t('ldapUsers.filter.options.exited'), value: 'exited' },
+  { label: t('ldapUsers.filter.options.orphan'), value: 'orphan' },
+])
+const removeGroupLoading = ref(false)
+
 const filteredUsers = computed(() => {
   let users = store.users
+
+  if (membershipFilter.value) {
+    users = users.filter((u) => u.membership === membershipFilter.value)
+  }
 
   const domain = settings.value.orgMailDomain?.toLowerCase()
   const hasClubMail = (user: LdapUser): boolean =>
@@ -196,8 +245,14 @@ function onSortChange({ prop, order }: { prop: string | null; order: 'ascending'
   sortState.value = { prop: prop ?? '', order }
 }
 
-watch([globalSearch, clubMailFilter], () => {
+watch([globalSearch, clubMailFilter, membershipFilter], () => {
   currentPage.value = 1
+})
+
+// The candidates are only computed on request; a changed filter drops the selection
+watch(membershipFilter, async (value) => {
+  selectedUsers.value = []
+  await store.fetchUsers(value ? { limit: 10000, membership: value } : { limit: 1000 })
 })
 
 function exportCsv(): void {
@@ -267,6 +322,36 @@ const confirmDelete = (user: LdapUser): void => {
       notify.success(t('ldapUsers.notify.userDeleted', { uid: user.uid }), { title: t('ldapUsers.notify.deletedTitle') })
     } catch {
       notify.error(t('ldapUsers.notify.deleteFailed'))
+    }
+  }).catch(() => {})
+}
+
+const confirmRemoveMemberGroup = (): void => {
+  const uids = selectedUsers.value.map((u) => u.uid)
+  confirm(
+    t('ldapUsers.confirm.removeMemberGroupMessage', { count: uids.length }),
+    t('ldapUsers.confirm.removeMemberGroupTitle'),
+    { type: 'warning', confirmButtonText: t('ldapUsers.actions.removeMemberGroup') }
+  ).then(async () => {
+    removeGroupLoading.value = true
+    try {
+      const result = await store.removeMemberGroupBatch(uids)
+      if (result.failed.length > 0) {
+        notify.warn(
+          t('ldapUsers.notify.memberGroupRemovedWithFailures', { count: result.successful.length, failedCount: result.failed.length }),
+          { title: t('ldapUsers.notify.memberGroupTitle') }
+        )
+      } else {
+        notify.success(
+          t('ldapUsers.notify.memberGroupRemoved', { count: result.successful.length }),
+          { title: t('ldapUsers.notify.memberGroupTitle') }
+        )
+      }
+      selectedUsers.value = []
+    } catch {
+      notify.error(t('ldapUsers.notify.memberGroupRemoveFailed'))
+    } finally {
+      removeGroupLoading.value = false
     }
   }).catch(() => {})
 }

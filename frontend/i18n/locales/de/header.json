@@ -6,6 +6,7 @@
       "applications": "Anträge",
       "dunning": "Mahnungen",
       "sepa": "SEPA",
+      "slack": "Slack",
       "auditLog": "Protokoll",
       "myData": "Meine Daten"
     },

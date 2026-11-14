@@ -36,6 +36,7 @@ const navItems = computed(() =>
         { path: '/ldap-users', label: t('header.nav.ldap') },
         ...(dunningStore.allowed ? [{ path: '/dunning', label: t('header.nav.dunning') }] : []),
         ...(userStore.isBoard ? [{ path: '/sepa', label: t('header.nav.sepa') }] : []),
+        ...(userStore.isBoard && settings.value.slackEnabled ? [{ path: '/slack', label: t('header.nav.slack') }] : []),
         ...(userStore.isBoard ? [{ path: '/audit-log', label: t('header.nav.auditLog') }] : []),
         // Portal users who are members too: only with a linked record
         ...(myDataStore.data ? [{ path: MY_DATA_PATH, label: t('header.nav.myData') }] : []),

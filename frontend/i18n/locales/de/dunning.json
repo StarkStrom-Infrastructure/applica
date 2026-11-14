@@ -1,7 +1,14 @@
 {
   "dunning": {
-    "semester": { "WS": "Wintersemester {period}", "SS": "Sommersemester {period}" },
-    "status": { "open": "Offen", "paid": "Bezahlt", "cancelled": "Storniert" },
+    "semester": {
+      "WS": "Wintersemester {period}",
+      "SS": "Sommersemester {period}"
+    },
+    "status": {
+      "open": "Offen",
+      "paid": "Bezahlt",
+      "cancelled": "Storniert"
+    },
     "memberTag": "{stage}. Mahnung, Ziel {date}",
     "memberColumn": "Mahnung",
     "bulkAction": "Mahnung senden",
@@ -10,7 +17,8 @@
       "second": "2. Mahnung senden",
       "paid": "Als bezahlt markieren",
       "cancel": "Stornieren",
-      "reopen": "Wieder öffnen"
+      "reopen": "Wieder öffnen",
+      "returnNotice": "Rücklastschrift-Info senden"
     },
     "dialog": {
       "firstTitle": "Mahnung senden",
@@ -30,7 +38,8 @@
       "pdf": "PDF ansehen",
       "confirmSend": "{count} Mahnung(en) werden gesendet, {skipped} Mitglied(er) ausgelassen. Jetzt senden?",
       "sendOne": "Jetzt senden",
-      "send": "Nichts senden | An 1 Mitglied senden | An {count} Mitglieder senden"
+      "send": "Nichts senden | An 1 Mitglied senden | An {count} Mitglieder senden",
+      "returnTitle": "Rücklastschrift-Info senden"
     },
     "notify": {
       "sent": "Keine Mahnung versendet | 1 Mahnung versendet | {count} Mahnungen versendet",
@@ -64,7 +73,9 @@
         "due": "Zahlungsziel",
         "status": "Status",
         "actions": "Aktionen"
-      }
+      },
+      "sepaReturn": "Rücklastschrift",
+      "returnNoticePending": "Info offen"
     }
   }
 }

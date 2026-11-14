@@ -37,5 +37,23 @@
     "total": "Gesamtbetrag",
     "due": "Zahlungsziel: {dueDate}"
   },
-  "dateLocale": "de-DE"
+  "dateLocale": "de-DE",
+  "returned": {
+    "subject": {
+      "first": "Rücklastschrift Mitgliedsbeitrag",
+      "second": "2. Mahnung Rücklastschrift Mitgliedsbeitrag"
+    },
+    "pdfHeading": {
+      "first": "Rücklastschrift",
+      "second": "2. Mahnung Rücklastschrift"
+    },
+    "pdfLine": "Rückgebuchte Lastschrift vom {date}",
+    "pdfFee": "Gebühren für die Rückbuchung",
+    "intro": "leider wurde eine Lastschrift für Deinen Mitgliedsbeitrag von Deiner Bank zurückgegeben. Bitte überweise den Betrag stattdessen.",
+    "secondIntro": "auf unsere Information vom {firstSent} konnten wir bis zum Zahlungsziel {previousDue} keinen Zahlungseingang feststellen. Deshalb erinnern wir Dich hiermit zum zweiten Mal an die offene Zahlung der zurückgegebenen Lastschrift.",
+    "line": "Lastschrift vom {date} über {amount} (Mandatsreferenz {mandate})",
+    "fee": "Hinzu kommen {fee} Gebühren für die Rückbuchung.",
+    "payment": "Bitte überweise uns {amount} bis zum {dueDate}. Das Schreiben findest Du auch als PDF im Anhang.",
+    "referenceValue": "Rücklastschrift {name}"
+  }
 }

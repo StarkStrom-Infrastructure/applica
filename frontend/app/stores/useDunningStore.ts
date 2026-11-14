@@ -54,16 +54,18 @@ export const useDunningStore = defineStore('dunning', () => {
     openCases.value = await useNuxtApp().$api<DunningCase[]>('/dunning', { query: { status: 'open' } })
   }
 
-  const previewPath = (caseId?: number): string =>
-    caseId ? `/dunning/${caseId}/second/preview` : '/dunning/preview'
+  /** 'return': the Rücklastschrift-Info, the first notice of a return-debit case */
+  type NoticeKind = 'second' | 'return'
+  const previewPath = (caseId?: number, kind: NoticeKind = 'second'): string =>
+    caseId ? `/dunning/${caseId}/${kind === 'return' ? 'return-notice' : 'second'}/preview` : '/dunning/preview'
 
   /** body has memberId for a first notice; a second notice comes from its case */
-  async function preview(body: DunningNoticeBody & { memberId?: number }, caseId?: number): Promise<DunningPreview> {
-    return await useNuxtApp().$api<DunningPreview>(previewPath(caseId), { method: 'POST', body })
+  async function preview(body: DunningNoticeBody & { memberId?: number }, caseId?: number, kind?: NoticeKind): Promise<DunningPreview> {
+    return await useNuxtApp().$api<DunningPreview>(previewPath(caseId, kind), { method: 'POST', body })
   }
 
-  async function previewPdf(body: DunningNoticeBody & { memberId?: number }, caseId?: number): Promise<Blob> {
-    return await useNuxtApp().$api<Blob>(`${previewPath(caseId)}/pdf`, {
+  async function previewPdf(body: DunningNoticeBody & { memberId?: number }, caseId?: number, kind?: NoticeKind): Promise<Blob> {
+    return await useNuxtApp().$api<Blob>(`${previewPath(caseId, kind)}/pdf`, {
       method: 'POST',
       body,
       responseType: 'blob',
@@ -90,8 +92,8 @@ export const useDunningStore = defineStore('dunning', () => {
     return results
   }
 
-  async function sendSecond(caseId: number, body: DunningNoticeBody): Promise<void> {
-    await useNuxtApp().$api(`/dunning/${caseId}/second`, { method: 'POST', body })
+  async function sendSecond(caseId: number, body: DunningNoticeBody, kind: NoticeKind = 'second'): Promise<void> {
+    await useNuxtApp().$api(`/dunning/${caseId}/${kind === 'return' ? 'return-notice' : 'second'}`, { method: 'POST', body })
   }
 
   async function setStatus(caseId: number, status: DunningStatus): Promise<void> {

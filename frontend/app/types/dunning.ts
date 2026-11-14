@@ -15,11 +15,15 @@ export type DunningCase = {
   amountCents: number
   chargebackFeeCents: number
   stage: number
+  /** 'sepa_return': opened by a returned direct debit, no notice sent yet */
+  origin?: 'notice' | 'sepa_return'
+  /** false for a return case until the Rücklastschrift-Info went out */
+  noticeSent?: boolean
   dueDate: string
   status: DunningStatus
   recipientEmail: string
-  firstSentAt: string
-  firstSentBy: string
+  firstSentAt: string | null
+  firstSentBy: string | null
   secondSentAt: string | null
   secondSentBy: string | null
   closedAt: string | null

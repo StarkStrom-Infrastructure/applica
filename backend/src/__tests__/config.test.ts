@@ -184,6 +184,18 @@ describe('loadConfig', () => {
     })
   })
 
+  describe('slack', () => {
+    test('off without a token; on with a bot token and the daily default', () => {
+      expect(loadConfig({ ...base }).slack).toBeNull()
+      expect(loadConfig({ ...base, SLACK_BOT_TOKEN: ' xoxb-1 ' }).slack).toEqual({ token: 'xoxb-1', syncIntervalMs: 86_400_000 })
+      expect(loadConfig({ ...base, SLACK_BOT_TOKEN: 'xoxb-1', SLACK_SYNC_INTERVAL_MS: '3600000' }).slack?.syncIntervalMs).toBe(3_600_000)
+    })
+
+    test('refuses a token that is no bot token', () => {
+      expect(refused({ ...base, SLACK_BOT_TOKEN: 'xoxp-1' })).toEqual(['SLACK_BOT_TOKEN'])
+    })
+  })
+
   describe('authentik', () => {
     test('URL and token come as a pair and are trimmed', () => {
       expect(loadConfig({ ...base, AUTHENTIK_URL: ' https://idp.example.org/ ', AUTHENTIK_TOKEN: ' t ' }).authentik.connection).toEqual({ baseUrl: 'https://idp.example.org', token: 't' })

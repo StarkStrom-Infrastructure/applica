@@ -4,7 +4,8 @@
     "actions": {
       "refresh": "Refresh",
       "delete": "Delete",
-      "export": "Export"
+      "export": "Export",
+      "removeMemberGroup": "Remove from member group"
     },
     "filter": {
       "clubMailPlaceholder": "Club mail",
@@ -12,8 +13,11 @@
       "options": {
         "all": "All Users",
         "clubMail": "Club mail",
-        "noClubMail": "No club mail"
-      }
+        "noClubMail": "No club mail",
+        "exited": "Left, still member",
+        "orphan": "Member without active membership"
+      },
+      "membershipPlaceholder": "Membership"
     },
     "table": {
       "empty": "No users found.",
@@ -23,8 +27,10 @@
         "lastName": "Last Name",
         "email": "Email",
         "phone": "Phone",
-        "actions": "Actions"
-      }
+        "actions": "Actions",
+        "membershipEndDate": "Membership end"
+      },
+      "orphanHint": "No member linked – possibly a service/admin account"
     },
     "notify": {
       "userUpdated": "User {uid} updated",
@@ -35,11 +41,17 @@
       "batchDeleteTitle": "Batch Delete",
       "batchDeleted": "{count} user(s) deleted",
       "batchDeletedWithFailures": "{count} user(s) deleted, {failedCount} failed",
-      "batchDeleteFailed": "Failed to delete users"
+      "batchDeleteFailed": "Failed to delete users",
+      "memberGroupRemoved": "{count} users removed from the member group",
+      "memberGroupRemovedWithFailures": "{count} users removed from the member group, {failedCount} failed",
+      "memberGroupTitle": "Member group",
+      "memberGroupRemoveFailed": "Users could not be removed from the member group"
     },
     "confirm": {
       "deleteTitle": "Confirmation",
-      "deleteMessage": "Are you sure you want to delete user {uid}?"
+      "deleteMessage": "Are you sure you want to delete user {uid}?",
+      "removeMemberGroupTitle": "Confirmation",
+      "removeMemberGroupMessage": "Remove {count} users from the member group? The accounts are kept."
     },
     "editDialog": {
       "title": "Edit User",

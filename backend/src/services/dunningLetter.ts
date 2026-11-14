@@ -13,8 +13,13 @@ import { bilingual, escapeHtml, type MailContent } from './emailService'
 type Locale = 'de' | 'en'
 const COPY: Record<Locale, typeof deDunning> = { de: deDunning, en: enDunning }
 
+/** One returned direct debit of a return-debit case (Rücklastschrift-Info) */
+export type ReturnLine = { amountCents: number; feeCents: number; mandateRef: string; collectionDate: string }
+
 export type DunningLetter = {
   stage: 1 | 2
+  /** Set for the notice of a returned direct debit: its text replaces the semester fee text */
+  returnItems?: ReturnLine[]
   firstName: string
   lastName: string
   membershipNumber: string | null
@@ -93,7 +98,54 @@ const paymentReference = (letter: DunningLetter, locale: Locale): string =>
   })
 
 /** The paragraphs between salutation and closing */
+const buildReturnParagraphs = (letter: DunningLetter, locale: Locale): string[] => {
+  const copy = COPY[locale].returned
+  const lines = letter.returnItems as ReturnLine[]
+  const paragraphs: string[] = []
+  if (letter.stage === 2 && letter.firstSentAt && letter.previousDueDate) {
+    paragraphs.push(
+      interpolate(copy.secondIntro, {
+        firstSent: formatDate(letter.firstSentAt, locale),
+        previousDue: formatDate(letter.previousDueDate, locale),
+      })
+    )
+  } else {
+    paragraphs.push(copy.intro)
+  }
+  paragraphs.push(
+    lines
+      .map((l) =>
+        interpolate(copy.line, {
+          date: formatDate(l.collectionDate, locale),
+          amount: formatMoney(l.amountCents, locale),
+          mandate: l.mandateRef,
+        })
+      )
+      .join('\n')
+  )
+  if (letter.chargebackFeeCents > 0) {
+    paragraphs.push(interpolate(copy.fee, { fee: formatMoney(letter.chargebackFeeCents, locale) }))
+  }
+  if (letter.freeText) paragraphs.push(letter.freeText)
+  paragraphs.push(
+    interpolate(copy.payment, {
+      amount: formatMoney(letter.amountCents, locale),
+      dueDate: formatDate(letter.dueDate, locale),
+    })
+  )
+  paragraphs.push(
+    [
+      COPY[locale].bank,
+      letter.bankDetails,
+      interpolate(COPY[locale].reference, { reference: interpolate(copy.referenceValue, { name: letter.membershipNumber || `${letter.firstName} ${letter.lastName}` }) }),
+    ].join('\n')
+  )
+  paragraphs.push(COPY[locale].thanks)
+  return paragraphs
+}
+
 export const buildParagraphs = (letter: DunningLetter, locale: Locale): string[] => {
+  if (letter.returnItems) return buildReturnParagraphs(letter, locale)
   const copy = COPY[locale]
   const number = letter.semesters.length === 1 ? 'one' : 'many'
   const semesters = joinSemesters(letter.semesters, locale)
@@ -165,7 +217,9 @@ const mailInLocale = (letter: DunningLetter, locale: Locale): MailContent => {
   const signature = signatureLines(letter, locale).join('\n')
   const blocks = [copy.salutation, ...paragraphs, copy.closing, signature]
   return {
-    subject: letter.stage === 2 ? copy.subject.second : copy.subject.first,
+    subject: letter.returnItems
+      ? letter.stage === 2 ? copy.returned.subject.second : copy.returned.subject.first
+      : letter.stage === 2 ? copy.subject.second : copy.subject.first,
     text: blocks.join('\n\n'),
     html: blocks.map((block) => `<p>${htmlLines(block)}</p>`).join('\n'),
   }
@@ -201,7 +255,11 @@ export const generateDunningPdf = (letter: DunningLetter): Promise<Uint8Array<Ar
     doc.text(address.join('\n'))
     doc.moveDown(2)
     doc.font('Helvetica-Bold').fontSize(13)
-    doc.text(letter.stage === 2 ? copy.pdf.heading.second : copy.pdf.heading.first)
+    doc.text(
+      letter.returnItems
+        ? letter.stage === 2 ? copy.returned.pdfHeading.second : copy.returned.pdfHeading.first
+        : letter.stage === 2 ? copy.pdf.heading.second : copy.pdf.heading.first
+    )
     doc.font('Helvetica').fontSize(11)
     if (letter.membershipNumber) {
       doc.text(interpolate(copy.pdf.membershipNumber, { number: letter.membershipNumber }))
@@ -211,13 +269,19 @@ export const generateDunningPdf = (letter: DunningLetter): Promise<Uint8Array<Ar
     const line = (label: string, cents: number): void => {
       doc.text(`${label}: ${formatMoney(cents, 'de')}`)
     }
-    for (const semester of letter.semesters) {
+    for (const item of letter.returnItems ?? []) {
+      line(
+        interpolate(copy.returned.pdfLine, { date: formatDate(item.collectionDate, 'de') }),
+        item.amountCents
+      )
+    }
+    for (const semester of letter.returnItems ? [] : letter.semesters) {
       line(
         interpolate(copy.pdf.feeLine, { semester: semesterLabel(semester, 'de') }),
         letter.semesterFeeCents
       )
     }
-    if (letter.chargebackFeeCents > 0) line(copy.pdf.chargebackLine, letter.chargebackFeeCents)
+    if (letter.chargebackFeeCents > 0) line(letter.returnItems ? copy.returned.pdfFee : copy.pdf.chargebackLine, letter.chargebackFeeCents)
     doc.font('Helvetica-Bold')
     line(copy.pdf.total, letter.amountCents)
     doc.text(interpolate(copy.pdf.due, { dueDate: formatDate(letter.dueDate, 'de') }))

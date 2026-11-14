@@ -13,6 +13,11 @@ on:
 permissions:
   contents: read
 
+# a new push to a pull request cancels its still-running older run
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   gitleaks:
     name: Secrets (gitleaks)

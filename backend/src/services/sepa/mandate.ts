@@ -1,9 +1,8 @@
 import { MAX_ID, isValidSepaIdentifier } from './charset'
 
 /**
- * Mandate reference, identical to the member export in the frontend
- * (SepaExportDialog.vue builds `EXAMPLECLUB${membershipNumber}`): the
- * prefix directly followed by the membership number. The reference is never
+ * Mandate reference: the prefix directly followed by the membership number
+ * (`EXAMPLECLUB3001` for the club's existing mandates). The reference is never
  * rewritten, it must already be valid, because it has to match the mandate
  * the member signed.
  */

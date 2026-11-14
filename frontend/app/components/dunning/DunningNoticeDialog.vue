@@ -144,8 +144,16 @@ function semesterLabel(semester: string): string {
   return t(`dunning.semester.${kind}`, { period })
 }
 
+// A return-debit case without a notice gets the Rücklastschrift-Info first
+const noticeKind = computed<'second' | 'return'>(() =>
+  props.caseItem?.origin === 'sepa_return' && !props.caseItem.noticeSent ? 'return' : 'second'
+)
 const dialogTitle = computed(() =>
-  props.caseItem ? t('dunning.dialog.secondTitle') : t('dunning.dialog.firstTitle')
+  noticeKind.value === 'return' && props.caseItem
+    ? t('dunning.dialog.returnTitle')
+    : props.caseItem
+      ? t('dunning.dialog.secondTitle')
+      : t('dunning.dialog.firstTitle')
 )
 const recipientsLabel = computed(() =>
   props.caseItem
@@ -194,19 +202,19 @@ const loadPreview = (): Promise<void> =>
   run(async () => {
     // A field changed while this was on its way: the answer no longer fits the form
     const asked = JSON.stringify(body.value)
-    const answer = await store.preview(previewBody(), props.caseItem?.id)
+    const answer = await store.preview(previewBody(), props.caseItem?.id, noticeKind.value)
     if (JSON.stringify(body.value) === asked) previewData.value = answer
   })
 
 const openPdf = (): Promise<void> =>
   run(async () => {
-    openBlob(await store.previewPdf(previewBody(), props.caseItem?.id))
+    openBlob(await store.previewPdf(previewBody(), props.caseItem?.id, noticeKind.value))
   })
 
 const send = (): Promise<void> =>
   run(async () => {
     if (props.caseItem) {
-      await store.sendSecond(props.caseItem.id, body.value)
+      await store.sendSecond(props.caseItem.id, body.value, noticeKind.value)
       notify.success(t('dunning.notify.sent', 1))
     } else {
       const ids = props.members.map((m) => m.id)

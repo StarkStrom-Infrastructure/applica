@@ -5,6 +5,10 @@ import { logger } from '../common/logger'
 import type { LdapUser, LdapUserUpdate, LdapUserFilter } from '../models/ldapUser'
 import { deleteUserFromDatabase, deleteUsersFromDatabase } from '../db/userCleanup'
 import { escapeLdapFilter } from '../common/util'
+import { db } from '../db/db'
+import { members } from '../db/schema'
+import { isNotNull, sql } from 'drizzle-orm'
+import { berlinDay } from './sepaMandate'
 
 const PEOPLE_OU = `${ldapConfig.peopleOu},${ldapConfig.baseDn}`
 
@@ -358,4 +362,104 @@ export async function deleteLdapUsersBatch(
   })
 
   return { successful, failed }
+}
+
+/** Current memberUid values of the member group (one read) */
+export async function getMemberGroupUids(client: Client, groupDn: string): Promise<Set<string>> {
+  const { searchEntries } = await client.search(groupDn, {
+    scope: 'base',
+    filter: '(objectClass=*)',
+    attributes: ['memberUid'],
+  })
+  const raw = searchEntries[0]?.['memberUid']
+  const values = Array.isArray(raw) ? raw : raw ? [raw] : []
+  return new Set(values.map(String))
+}
+
+export type MembershipStatus = {
+  /** memberUid as stored in the group (used for the delete) */
+  uid: string
+  status: 'exited' | 'orphan'
+  endDate: string | null
+}
+
+/**
+ * Status of one group uid from its members row (null = no row), or null when
+ * it must stay: active member, board / field leader, or on the keep list.
+ * End date today still counts as active.
+ */
+function classify(uid: string, found: boolean, endDate: string | null, today: string, keep: Set<string>): MembershipStatus | null {
+  if (found) return endDate && endDate < today ? { uid, status: 'exited', endDate } : null
+  return keep.has(uid.toLowerCase()) ? null : { uid, status: 'orphan', endDate: null }
+}
+
+/** Uids that never count as orphan: board, field leaders (own groups) and LDAP_MEMBER_GROUP_KEEP_UIDS, lowercased */
+async function getKeepUids(client: Client): Promise<Set<string>> {
+  const keep = new Set<string>(ldapConfig.memberGroupKeepUids)
+  for (const dn of [ldapConfig.boardDn, ldapConfig.fieldLeaderDn]) {
+    if (!dn) continue
+    for (const uid of await getMemberGroupUids(client, dn)) keep.add(uid.toLowerCase())
+  }
+  return keep
+}
+
+/**
+ * Candidates for removal from the member group, keyed by lowercased uid
+ * (members.ldap_uid and memberUid are compared case-insensitively). Few
+ * queries in all: group reads and one members query, no per-user lookups.
+ * exited = linked member whose membership_end_date lies before today (Europe/Berlin);
+ * orphan = in the group without any linked member row (not board / leader / kept).
+ */
+export async function getMembershipCandidates(
+  client: Client,
+  groupDn: string,
+  now = new Date(),
+  knownGroupUids?: Set<string>
+): Promise<Map<string, MembershipStatus>> {
+  const [groupUids, rows, keep] = await Promise.all([
+    knownGroupUids ?? getMemberGroupUids(client, groupDn),
+    db
+      .select({ ldapUid: members.ldapUid, endDate: members.membershipEndDate })
+      .from(members)
+      .where(isNotNull(members.ldapUid)),
+    getKeepUids(client),
+  ])
+  const today = berlinDay(now)
+  const byUid = new Map(rows.map((r) => [(r.ldapUid as string).toLowerCase(), r.endDate]))
+  const result = new Map<string, MembershipStatus>()
+  for (const uid of groupUids) {
+    const key = uid.toLowerCase()
+    const status = classify(uid, byUid.has(key), byUid.get(key) ?? null, today, keep)
+    if (status) result.set(key, status)
+  }
+  return result
+}
+
+/** Fresh status of one uid right before its removal (closes the race with a member update) */
+export async function getMembershipStatus(
+  client: Client,
+  uid: string,
+  now = new Date()
+): Promise<MembershipStatus | null> {
+  const rows = await db
+    .select({ ldapUid: members.ldapUid, endDate: members.membershipEndDate })
+    .from(members)
+    .where(sql`lower(${members.ldapUid}) = ${uid.toLowerCase()}`)
+  return classify(uid, rows.length > 0, rows[0]?.endDate ?? null, berlinDay(now), await getKeepUids(client))
+}
+/**
+ * Remove memberUid from the member group (only that group). Already removed
+ * counts as success (the server answers noSuchAttribute / noSuchObject for the value).
+ */
+export async function removeUidFromGroup(client: Client, groupDn: string, uid: string): Promise<void> {
+  try {
+    await client.modify(
+      groupDn,
+      new Change({ operation: 'delete', modification: new Attribute({ type: 'memberUid', values: [uid] }) })
+    )
+  } catch (err) {
+    const message = err instanceof Error ? `${err.name} ${err.message}` : String(err)
+    if (/NoSuchAttribute|noSuchAttribute|no such attribute/i.test(message)) return
+    throw err
+  }
 }

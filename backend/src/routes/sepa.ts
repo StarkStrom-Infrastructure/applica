@@ -3,14 +3,15 @@ import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { StatusCodes } from 'http-status-codes'
 import { getOperatorUid, requireBoard } from '../middleware/auth'
-import { SepaRunCreate, SepaRunUpdate } from '../models/sepa'
+import { SepaItemReturn, SepaRunCreate, SepaRunUpdate } from '../models/sepa'
 import * as sepaRuns from '../services/sepaRuns'
+import * as sepaReturns from '../services/sepaReturns'
 
 export const app = new Hono()
 
 const Ids = zValidator('param', z.object({ id: z.coerce.number().int().positive(), itemId: z.coerce.number().int().positive().optional() }))
 
-// The treasurer's tool: board only, like the old bank-details export
+// The treasurer's tool: board only
 app.use('/sepa/*', requireBoard())
 
 /** GET /sepa/settings - what the page needs to prefill the create form */
@@ -53,3 +54,17 @@ app.post('/sepa/runs/:id/export', Ids, async (c) => {
 })
 
 app.post('/sepa/runs/:id/cancel', Ids, async (c) => c.json(await sepaRuns.cancelRun(c.req.valid('param').id, getOperatorUid(c))))
+
+/** Return debit of an exported run's item; the dunning case and the member flags follow (services/sepaReturns.ts) */
+app.post('/sepa/runs/:id/items/:itemId/return', Ids, zValidator('json', SepaItemReturn), async (c) => {
+  const { id, itemId } = c.req.valid('param')
+  await sepaReturns.markReturned(id, itemId as number, c.req.valid('json'), getOperatorUid(c))
+  return c.json(await sepaRuns.getRun(id))
+})
+
+/** Undo, within 7 Berlin days after it was entered (UNDO_DAYS) */
+app.delete('/sepa/runs/:id/items/:itemId/return', Ids, async (c) => {
+  const { id, itemId } = c.req.valid('param')
+  await sepaReturns.undoReturn(id, itemId as number, getOperatorUid(c))
+  return c.json(await sepaRuns.getRun(id))
+})

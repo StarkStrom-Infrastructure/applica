@@ -83,6 +83,10 @@
             {{ t('sepa.detail.downloadHint') }} {{ t('sepa.detail.checksum', { hash: detail.run.xmlSha256 }) }}
           </p>
 
+          <p v-if="detail.run.status === 'exported'" class="text-sm">
+            {{ t('sepa.returns.summary', { collected: money(detail.summary.collectedCents), returned: money(detail.summary.returnedCents), count: detail.summary.returnedCount, fees: money(detail.summary.returnFeeCents) }) }}
+          </p>
+
           <h3 class="font-semibold">{{ t('sepa.items.title') }} ({{ liveItems.length }})</h3>
           <el-table :data="detail.items" stripe size="small" :row-class-name="itemRowClass">
             <el-table-column :label="t('sepa.items.columns.name')" min-width="180">
@@ -102,6 +106,16 @@
                 <span v-if="row.prenotifiedAt">{{ d(new Date(row.prenotifiedAt), 'long') }}</span>
                 <el-tag v-else-if="row.prenotificationError" type="danger" size="small">{{ t('sepa.items.failed') }}</el-tag>
                 <span v-else class="text-text-secondary">{{ t('sepa.items.pending') }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column v-if="detail.run.status === 'exported'" :label="t('sepa.returns.column')" min-width="220">
+              <template #default="{ row }">
+                <template v-if="row.returnStatus === 'returned'">
+                  <el-tag type="danger" size="small">{{ row.returnCode }}</el-tag>
+                  <span class="ml-1 text-sm">{{ row.returnedOn }}<template v-if="row.returnFeeCents"> + {{ money(row.returnFeeCents) }}</template></span>
+                  <el-button v-if="canUndo(row as SepaRunItem)" link type="warning" class="ml-2" @click="undoReturn(row as SepaRunItem)">{{ t('sepa.returns.undo') }}</el-button>
+                </template>
+                <el-button v-else-if="!row.removedAt && row.memberId !== null" link type="danger" @click="openReturn(row as SepaRunItem)">{{ t('sepa.returns.mark') }}</el-button>
               </template>
             </el-table-column>
             <el-table-column v-if="canRemove" width="120">
@@ -125,13 +139,36 @@
         </template>
       </template>
     </el-card>
+
+    <el-dialog v-model="returnDialog" :title="t('sepa.returns.title')" width="460px" append-to-body>
+      <p class="text-sm mt-0">{{ returnItem?.name }} - {{ returnItem ? money(returnItem.amountCents) : '' }}</p>
+      <el-form label-position="top" @submit.prevent="submitReturn">
+        <el-form-item :label="t('sepa.returns.code')">
+          <el-select v-model="returnForm.code" class="w-full">
+            <el-option v-for="c in SEPA_RETURN_CODES" :key="c" :value="c" :label="`${c} - ${t(`sepa.returns.codes.${c}`)}`" />
+          </el-select>
+          <small v-if="returnEffect" class="text-text-secondary">{{ t(`sepa.returns.effect.${returnEffect}`) }}</small>
+        </el-form-item>
+        <el-form-item :label="t('sepa.returns.date')">
+          <el-date-picker v-model="returnForm.returnedOn" type="date" value-format="YYYY-MM-DD" :disabled-date="disabledReturnDate" />
+        </el-form-item>
+        <el-form-item :label="t('sepa.returns.fee')">
+          <el-input-number v-model="returnForm.feeEuro" :min="0" :max="1000" :step="0.5" :precision="2" />
+          <small class="text-text-secondary ml-2">{{ t('sepa.returns.feeHint') }}</small>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="returnDialog = false">{{ t('sepa.returns.close') }}</el-button>
+        <el-button type="primary" :loading="busy" :disabled="!returnForm.code || !returnForm.returnedOn" @click="submitReturn">{{ t('sepa.returns.submit') }}</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 /** The board's direct debit runs: draft, prenotify by email, download the pain.008 file. */
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import type { SepaExcluded, SepaRun, SepaRunDetail, SepaRunItem, SepaRunStatus, SepaSettings } from '~/types/sepa'
+import { SEPA_RETURN_CODES, type SepaExcluded, type SepaRun, type SepaRunDetail, type SepaRunItem, type SepaRunStatus, type SepaSettings } from '~/types/sepa'
 
 definePageMeta({ middleware: 'authorized' })
 
@@ -190,6 +227,8 @@ const nearbyRuns = computed(() => {
   return runs.value.filter((r) => r.status !== 'cancelled' && Math.abs(Date.parse(r.collectionDate) - chosen) <= 30 * day)
 })
 
+const RETURN_ERRORS = ['already_returned', 'item_removed', 'member_gone', 'not_exported', 'not_returned', 'undo_window_closed', 'case_noticed', 'return_date_future', 'return_date_before_collection']
+
 type ApiError = { data?: { code?: string; error?: string; problems?: { itemId: number; memberId: number | null; code: string }[] } }
 function fail(err: unknown): void {
   const data = (err as ApiError).data
@@ -202,7 +241,7 @@ function fail(err: unknown): void {
     notify.error(t('sepa.detail.exportBlocked', { list }), { data: err })
     return
   }
-  const known = ['invalid', 'not_target_business_day', 'too_early', 'duplicate_run', 'in_progress', 'in_other_run'].includes(code ?? '')
+  const known = ['invalid', 'not_target_business_day', 'too_early', 'duplicate_run', 'in_progress', 'in_other_run', ...RETURN_ERRORS].includes(code ?? '')
   notify.error(known ? t(`sepa.errors.${code}`, { days: settings.value?.prenotificationDays ?? 14 }) : t('sepa.notify.failed'), { data: err })
 }
 
@@ -331,6 +370,47 @@ const cancel = (): Promise<void> =>
     await confirm(t('sepa.detail.cancelConfirm', { id: detail.value.run.id }), t('sepa.detail.cancel'), { type: 'warning' })
     show(await api<SepaRunDetail>(`/sepa/runs/${detail.value.run.id}/cancel`, { method: 'POST' }))
     notify.success(t('sepa.notify.cancelled'))
+  })
+
+// Return debits: the board enters what the bank reported; the backend opens the dunning case
+const returnDialog = ref(false)
+const returnItem = ref<SepaRunItem | null>(null)
+const returnForm = reactive({ code: '', returnedOn: '', feeEuro: 0 })
+const MANDATE_CODES = ['MD01', 'MD06']
+const IBAN_CODES = ['AC01', 'AC04', 'AC06']
+const returnEffect = computed(() => (MANDATE_CODES.includes(returnForm.code) ? 'mandate' : IBAN_CODES.includes(returnForm.code) ? 'iban' : ''))
+const dayOf = (date: Date): string => date.toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' })
+const disabledReturnDate = (date: Date): boolean => dayOf(date) > dayOf(new Date()) || dayOf(date) < (detail.value?.run.collectionDate ?? '')
+/** Undo is possible for 7 days after entering (the backend also checks that no notice went out) */
+const UNDO_DAYS = 7
+const canUndo = (item: SepaRunItem): boolean =>
+  !!item.returnedAt && dayOf(new Date(item.returnedAt)) >= dayOf(new Date(Date.now() - UNDO_DAYS * 86_400_000))
+
+function openReturn(item: SepaRunItem): void {
+  returnItem.value = item
+  Object.assign(returnForm, { code: '', returnedOn: dayOf(new Date()), feeEuro: 0 })
+  returnDialog.value = true
+}
+
+const submitReturn = (): Promise<void> =>
+  guarded(async () => {
+    if (!detail.value || !returnItem.value) return
+    show(
+      await api<SepaRunDetail>(`/sepa/runs/${detail.value.run.id}/items/${returnItem.value.id}/return`, {
+        method: 'POST',
+        body: { code: returnForm.code, returnedOn: returnForm.returnedOn, feeCents: Math.round(returnForm.feeEuro * 100) },
+      })
+    )
+    returnDialog.value = false
+    notify.success(t('sepa.returns.marked'))
+  })
+
+const undoReturn = (item: SepaRunItem): Promise<void> =>
+  guarded(async () => {
+    if (!detail.value) return
+    await confirm(t('sepa.returns.undoConfirm', { name: item.name }), t('sepa.returns.undo'), { type: 'warning' })
+    show(await api<SepaRunDetail>(`/sepa/runs/${detail.value.run.id}/items/${item.id}/return`, { method: 'DELETE' }))
+    notify.success(t('sepa.returns.undone'))
   })
 
 onBeforeUnmount(stopPolling)

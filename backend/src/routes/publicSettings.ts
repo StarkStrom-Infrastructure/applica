@@ -10,7 +10,7 @@ export const app = new Hono()
  * but what the application form and the PDFs show anyway.
  */
 export const publicSettings = () => {
-  const { org, sepa, http } = getConfig()
+  const { org, sepa, http, slack } = getConfig()
   return {
     appName: org.appName,
     orgName: org.name,
@@ -21,6 +21,8 @@ export const publicSettings = () => {
     creditorName: sepa.creditorName,
     mandatePrefix: sepa.mandatePrefix,
     statutesUrl: org.statutesUrl ?? null,
+    // Only whether the board's Slack page exists; nothing of the configuration
+    slackEnabled: slack !== null,
     ...(org.logo ? { logoUrl: `${http.publicApiBaseUrl}/public/logo` } : {}),
   }
 }

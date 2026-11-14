@@ -21,7 +21,7 @@ export type ReadyReport = {
     db: { ok: boolean }
     migrations: { ok: boolean }
     ldap: { ok: boolean }
-    jobs: { ok: boolean; retention?: JobReport; authentik?: JobReport }
+    jobs: { ok: boolean; retention?: JobReport; authentik?: JobReport; slack?: JobReport }
     legalTexts: { ok: boolean }
   }
 }
@@ -89,6 +89,7 @@ export async function computeReady(): Promise<ReadyReport> {
 
   const retention = jobReport('retention')
   const authentik = jobReport('authentik')
+  const slack = jobReport('slack')
   const jobsOk = !isStale('retention')
   if (!jobsOk) logger.warn('Retention job has not succeeded within twice its interval')
 
@@ -100,7 +101,7 @@ export async function computeReady(): Promise<ReadyReport> {
       migrations: { ok: migrationsOk },
       ldap: { ok: ldapOk },
       legalTexts: { ok: legalTextsOk || !dbOk },
-      jobs: { ok: jobsOk, ...(retention && { retention }), ...(authentik && { authentik }) },
+      jobs: { ok: jobsOk, ...(retention && { retention }), ...(authentik && { authentik }), ...(slack && { slack }) },
     },
   }
 }

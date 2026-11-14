@@ -86,12 +86,6 @@
       @linked="handleBulkLdapLinked"
     />
 
-    <LazyMemberSepaExportDialog
-      v-if="sepaExportDialogVisible"
-      v-model:visible="sepaExportDialogVisible"
-      :members="sepaMembers"
-    />
-
     <LazyDunningNoticeDialog
       v-if="dunningDialogVisible"
       v-model:visible="dunningDialogVisible"
@@ -152,22 +146,9 @@
           </el-button>
         </div>
         <div class="hidden md:flex gap-2">
-          <el-button v-if="userStore.isBoard" type="warning" :icon="IconDownload" @click="openSepaExport">
-            {{ t('members.page.actions.sepaExport') }}
+          <el-button :icon="IconUpload" @click="exportMembersCsv">
+            {{ t('members.page.actions.export') }}
           </el-button>
-          <el-dropdown trigger="click" @command="(cmd: 'plain' | 'bank') => exportMembersCsv(cmd === 'bank')">
-            <el-button :icon="IconUpload">
-              {{ t('members.page.actions.export') }}
-            </el-button>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item command="plain">{{ t('members.page.actions.exportPlain') }}</el-dropdown-item>
-                <el-dropdown-item v-if="userStore.isBoard" command="bank" :icon="IconExclamationTriangle" divided>
-                  {{ t('members.page.actions.exportWithBankDetails') }}
-                </el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
         </div>
       </div>
 
@@ -376,18 +357,6 @@ const editDialogVisible = ref(false)
 const importDialogVisible = ref(false)
 const linkLdapDialogVisible = ref(false)
 const bulkLinkLdapDialogVisible = ref(false)
-const sepaExportDialogVisible = ref(false)
-// Own, unfiltered set: the table filters must not decide who is debited
-const sepaMembers = ref<Member[]>([])
-const openSepaExport = async (): Promise<void> => {
-  try {
-    sepaMembers.value = await $api<Member[]>('/members', { query: { limit: String(FETCH_ALL_MEMBERS_LIMIT) } })
-    sepaExportDialogVisible.value = true
-  } catch (err) {
-    logger.error('Failed to load members for the SEPA export', err)
-    notify.error(t('members.page.notify.exportFailed'))
-  }
-}
 const selectedMember = ref<Member | null>(null)
 // The member form stays open while saving; what the backend refuses goes
 // back onto its fields
@@ -518,7 +487,7 @@ const refreshMembers = async (): Promise<void> => {
   await store.fetchMembers(filter)
 }
 
-const exportMembersCsv = async (withBankDetails = false): Promise<void> => {
+const exportMembersCsv = async (): Promise<void> => {
   const headers = [
     { key: 'id', label: t('members.page.csv.id') },
     { key: 'membershipNumber', label: t('members.fields.membershipNumber') },
@@ -568,16 +537,8 @@ const exportMembersCsv = async (withBankDetails = false): Promise<void> => {
   }
 
   try {
-    let allMembers: Member[] = await $api('/members', { query: { limit: String(FETCH_ALL_MEMBERS_LIMIT) } })
+    const allMembers: Member[] = await $api('/members', { query: { limit: String(FETCH_ALL_MEMBERS_LIMIT) } })
 
-    if (withBankDetails) {
-      // The readable IBANs only come from this endpoint, and only
-      // deliberately - the backend writes every call to the audit log
-      type BankDetails = { id: number; iban: string | null; bic: string | null }
-      const details = await $api<BankDetails[]>('/members/bank-details')
-      const byId = new Map(details.map((d) => [d.id, d]))
-      allMembers = allMembers.map((m) => ({ ...m, ibanMasked: byId.get(m.id)?.iban ?? null, bic: byId.get(m.id)?.bic ?? null }))
-    }
     const rows = allMembers.map((member) =>
       headers
         .map((h) => {
@@ -593,8 +554,7 @@ const exportMembersCsv = async (withBankDetails = false): Promise<void> => {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    const suffix = withBankDetails ? '-mit-bankdaten' : ''
-    link.setAttribute('download', `members-${new Date().toISOString().slice(0, 10)}${suffix}.csv`)
+    link.setAttribute('download', `members-${new Date().toISOString().slice(0, 10)}.csv`)
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)

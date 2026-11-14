@@ -166,13 +166,16 @@ export const dunningCases = pgTable('dunning_cases', {
   stage: integer('stage').notNull().default(1),
   dueDate: date('due_date').notNull(),
   status: dunningStatus('status').notNull().default('open'),
+  // 'notice': claimed by the board's first notice; 'sepa_return': opened by a returned direct debit (no notice sent yet)
+  origin: varchar('origin', { length: 16 }).notNull().default('notice'),
   recipientEmail: varchar('recipient_email', { length: 255 }).notNull(),
   // The signer and free text of the notice sent last, so its PDF can be downloaded again
   signerName: varchar('signer_name', { length: 200 }).notNull(),
   signerPhone: varchar('signer_phone', { length: 50 }),
   freeText: varchar('free_text', { length: 2000 }),
-  firstSentAt: timestamp('first_sent_at').notNull().defaultNow(),
-  firstSentBy: varchar('first_sent_by', { length: 255 }).notNull(),
+  // Null on a return case until its Rücklastschrift-Info is sent
+  firstSentAt: timestamp('first_sent_at'),
+  firstSentBy: varchar('first_sent_by', { length: 255 }),
   firstDueDate: date('first_due_date').notNull(),
   // Every input of the notice sent last (address, bank details, amounts), so its PDF stays as sent; null on cases from before
   letterSnapshot: jsonb('letter_snapshot'),
@@ -416,9 +419,26 @@ export const sepaRunItems = pgTable('sepa_run_items', {
   removedAt: timestamp('removed_at', { withTimezone: true }),
   // Error class only (never a mail address or an SMTP message with personal data)
   prenotificationError: varchar('prenotification_error', { length: 64 }),
-  // Filled by the return handling (SEPA PR 4)
+  // Return debit (Rücklastschrift): return_status is 'returned' or NULL; the rest is filled with it
   returnStatus: varchar('return_status', { length: 32 }),
+  returnCode: varchar('return_code', { length: 4 }),
+  returnedOn: date('returned_on'),
+  returnFeeCents: integer('return_fee_cents'),
+  returnedAt: timestamp('returned_at', { withTimezone: true }),
+  returnedBy: varchar('returned_by', { length: 128 }),
+  // The dunning case this return opened or extended; undo takes the amount back out
+  dunningCaseId: integer('dunning_case_id').references(() => dunningCases.id, { onDelete: 'set null' }),
 }, (t) => ({
   runMember: uniqueIndex('sepa_run_items_run_member').on(t.runId, t.memberId),
   byMember: index('sepa_run_items_member').on(t.memberId),
 }))
+
+// Direct debits that failed for a reason tied to the member's data (SEPA returns):
+// the mandate (date it was signed) or the IBAN (keyed fingerprint, never the IBAN)
+// stays out of runs until the board records a new mandate date or the IBAN changes.
+export const sepaMemberFlags = pgTable('sepa_member_flags', {
+  memberId: integer('member_id').primaryKey().references(() => members.id, { onDelete: 'cascade' }),
+  invalidMandateSignedOn: date('invalid_mandate_signed_on'),
+  invalidIbanFingerprint: char('invalid_iban_fingerprint', { length: 64 }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})

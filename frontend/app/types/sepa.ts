@@ -30,12 +30,29 @@ export type SepaRunItem = {
   prenotificationError: string | null
   /** Taken out after its notice: not exported */
   removedAt: string | null
+  /** 'returned' once the board entered a return debit */
   returnStatus: string | null
+  returnCode: string | null
+  returnedOn: string | null
+  returnFeeCents: number | null
+  returnedAt: string | null
+  dunningCaseId: number | null
 }
+
+/** Collected = debited minus returned (bank fees are not part of it) */
+export type SepaRunSummary = {
+  debitedCents: number
+  returnedCount: number
+  returnedCents: number
+  returnFeeCents: number
+  collectedCents: number
+}
+
+export const SEPA_RETURN_CODES = ['AC01', 'AC04', 'AC06', 'AG01', 'AM04', 'AM05', 'BE05', 'MD01', 'MD06', 'MS02', 'MS03', 'RC01', 'SL01'] as const
 
 export type SepaExcluded = { memberId: number; name: string; membershipNumber: string | null; reasons: string[] }
 
-export type SepaRunDetail = { run: SepaRun; items: SepaRunItem[]; excluded: SepaExcluded[] }
+export type SepaRunDetail = { run: SepaRun; items: SepaRunItem[]; excluded: SepaExcluded[]; summary: SepaRunSummary }
 
 export type SepaSettings = {
   configured: boolean

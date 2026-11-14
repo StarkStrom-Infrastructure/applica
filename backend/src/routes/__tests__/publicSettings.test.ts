@@ -66,6 +66,7 @@ describe('GET /api/public/settings', () => {
       creditorId: 'DE98ZZZ09999999999',
       creditorName: 'Beispielverein e.V.',
       mandatePrefix: 'BEISPIEL',
+      slackEnabled: false,
       statutesUrl: 'https://example.org/satzung.pdf',
     })
   })
@@ -74,7 +75,7 @@ describe('GET /api/public/settings', () => {
     const body = await (await app.request('/api/public/settings')).text()
     for (const secret of Object.values(secrets)) expect(body).not.toContain(secret)
     expect(Object.keys(JSON.parse(body)).sort()).toEqual(
-      ['appName', 'creditorId', 'creditorName', 'mandatePrefix', 'orgAddress', 'orgMailDomain', 'orgName', 'orgShortName', 'statutesUrl']
+      ['appName', 'creditorId', 'creditorName', 'mandatePrefix', 'orgAddress', 'orgMailDomain', 'orgName', 'orgShortName', 'slackEnabled', 'statutesUrl']
     )
   })
 

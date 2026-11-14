@@ -25,11 +25,13 @@ export const AUDIT_ACTIONS = [
   'ACCESS_DENIED',
   'APPLICATION_BANK_DETAILS_READ',
   'AUTH_FAILED',
+  // Historic: written by the removed member IBAN export; old rows stay readable
   'BANK_DETAILS_EXPORTED',
   'DUNNING_SENT',
   'DUNNING_STATUS_CHANGED',
   'LDAP_USER_CREATED',
   'LDAP_USER_DELETED',
+  'LDAP_USER_MEMBER_GROUP_REMOVED',
   'LDAP_USER_UPDATED',
   'MEMBERSHIP_APPLICATION_ACCEPTED',
   'MEMBERSHIP_APPLICATION_CONFIRMATION_RESENT',
@@ -46,7 +48,10 @@ export const AUDIT_ACTIONS = [
   'MEMBER_UPDATED',
   'MEMBERS_IMPORTED',
   'PASSWORD_CHANGED',
+  'SLACK_REFRESHED',
+  'SEPA_ITEM_RETURNED',
   'SEPA_PRENOTIFICATIONS_SENT',
+  'SEPA_RETURN_UNDONE',
   'SEPA_RUN_CANCELLED',
   'SEPA_RUN_CREATED',
   'SEPA_RUN_EXPORTED',
@@ -104,7 +109,9 @@ export const useAuditLog = (): {
   logMemberLdapUnlinked: (memberId: number, ldapUid: string, operatorUid?: string) => void
   logLdapUserUpdated: (uid: string, changedFields: string[], operatorUid?: string) => void
   logLdapUserDeleted: (uid: string, operatorUid?: string) => void
+  logLdapUserMemberGroupRemoved: (uid: string, operatorUid?: string) => void
   logLdapUserCreated: (uid: string, operatorUid?: string) => void
+  logSlackRefreshed: (operatorUid?: string) => void
   logAuthenticationAttempt: (username: string, success: boolean, reason?: string, ip?: string) => void
   logPasswordChanged: (username: string, operatorUid?: string) => void
   logAccessDenied: (username: string, resource: string, reason: string, ip?: string) => void
@@ -122,7 +129,6 @@ export const useAuditLog = (): {
     details: Record<string, unknown>,
     operatorUid?: string
   ) => void
-  logBankDetailsExported: (memberIds: number[], operatorUid?: string) => void
   logApplicationBankDetailsRead: (applicationId: number, operatorUid?: string) => void
 } => {
   /**
@@ -287,6 +293,32 @@ export const useAuditLog = (): {
       timestamp: new Date().toISOString(),
     })
     persist({ action: 'LDAP_USER_DELETED', actorUid: operatorUid || 'system', targetType: 'ldap_user', details: { ldapUid: uid } })
+  }
+
+  /**
+   * Log removal of an LDAP user from the member group
+   */
+  const logLdapUserMemberGroupRemoved = (
+    uid: string,
+    operatorUid?: string
+  ): void => {
+    logger.warn('AUDIT: LDAP user removed from member group', {
+      action: 'LDAP_USER_MEMBER_GROUP_REMOVED',
+      ldapUid: uid,
+      operator: operatorUid || 'system',
+      timestamp: new Date().toISOString(),
+    })
+    persist({ action: 'LDAP_USER_MEMBER_GROUP_REMOVED', actorUid: operatorUid || 'system', targetType: 'ldap_user', details: { ldapUid: uid } })
+  }
+
+  /** Log a manual fetch of the Slack member list (operator only, no Slack data) */
+  const logSlackRefreshed = (operatorUid?: string): void => {
+    logger.info('AUDIT: Slack member list refreshed', {
+      action: 'SLACK_REFRESHED',
+      operator: operatorUid || 'system',
+      timestamp: new Date().toISOString(),
+    })
+    persist({ action: 'SLACK_REFRESHED', actorUid: operatorUid || 'system' })
   }
 
   /**
@@ -462,21 +494,6 @@ export const useAuditLog = (): {
     persist({ action: 'MEMBERSHIP_APPLICATION_DELETED', actorUid: operatorUid || 'unknown', targetType: 'application', targetIds: [applicationId] })
   }
 
-  /**
-   * Log every read of the decrypted bank details - they only leave the
-   * system deliberately (SEPA export, CSV export with bank details)
-   */
-  const logBankDetailsExported = (memberIds: number[], operatorUid?: string): void => {
-    logger.info('AUDIT: Bank details exported', {
-      action: 'BANK_DETAILS_EXPORTED',
-      memberCount: memberIds.length,
-      memberIds,
-      operatorUid: operatorUid || 'unknown',
-      timestamp: new Date().toISOString(),
-    })
-    persist({ action: 'BANK_DETAILS_EXPORTED', actorUid: operatorUid || 'unknown', targetType: 'member', targetIds: memberIds, details: { memberCount: memberIds.length } })
-  }
-
   /** The readable IBAN, BIC and signature of an application were opened */
   const logApplicationBankDetailsRead = (applicationId: number, operatorUid?: string): void => {
     logger.info('AUDIT: Application bank details read', {
@@ -489,7 +506,6 @@ export const useAuditLog = (): {
   }
 
   return {
-    logBankDetailsExported,
     logApplicationBankDetailsRead,
     logMembershipApplicationSubmitted,
     logMembershipApplicationConfirmed,
@@ -508,6 +524,8 @@ export const useAuditLog = (): {
     logLdapUserCreated,
     logLdapUserUpdated,
     logLdapUserDeleted,
+    logLdapUserMemberGroupRemoved,
+    logSlackRefreshed,
     logAuthenticationAttempt,
     logPasswordChanged,
     logAccessDenied,

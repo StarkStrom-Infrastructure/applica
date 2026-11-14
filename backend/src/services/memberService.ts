@@ -38,7 +38,7 @@ type CreateLdapUserOptions = {
 /**
  * Bank details are encrypted at rest. Everything that leaves this service
  * goes through here: the list and the detail view only ever carry a masked
- * IBAN, the readable one is handed out by getBankDetails() alone.
+ * IBAN; the readable one only exists inside the SEPA run service.
  */
 /**
  * The entryUUID of the LDAP entry a member is being linked to. Best effort:
@@ -91,32 +91,6 @@ export function withEncryptedBankDetails<T extends Record<string, unknown>>(data
   }
 
   return result as T
-}
-
-/**
- * The readable bank details, for the SEPA export and the CSV export that
- * deliberately includes them. Every call is audited by the route.
- */
-export async function getBankDetails(): Promise<
-  Array<{ id: number; membershipNumber: string | null; accountHolder: string | null; iban: string | null; bic: string | null }>
-> {
-  const rows = await db
-    .select({
-      id: members.id,
-      membershipNumber: members.membershipNumber,
-      accountHolder: members.accountHolder,
-      ibanEncrypted: members.ibanEncrypted,
-      bicEncrypted: members.bicEncrypted,
-    })
-    .from(members)
-
-  return rows.map((row) => ({
-    id: row.id,
-    membershipNumber: row.membershipNumber,
-    accountHolder: row.accountHolder,
-    iban: decryptSafe(row.ibanEncrypted),
-    bic: decryptSafe(row.bicEncrypted),
-  }))
 }
 
 /** Active: no end date, or one that is still ahead (ends after today) */
