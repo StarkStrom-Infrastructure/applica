@@ -154,7 +154,8 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useLdapUsersStore } from '~/stores/useLdapUsersStore'
 import EditUserDialog from '~/components/ldap/EditUserDialog.vue'
 import BatchDeleteConfirmDialog from '~/components/ldap/BatchDeleteConfirmDialog.vue'
-import type { LdapUser, LdapUserUpdate } from '~/stores/useLdapUsersStore'
+import type { LdapUser } from '~/types/ldapUser'
+import type { LdapUserUpdate } from '~/stores/useLdapUsersStore'
 
 // Require authentication
 definePageMeta({

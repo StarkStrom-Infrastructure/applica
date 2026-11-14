@@ -27,6 +27,7 @@
         <el-empty v-if="!report && !loading && !status?.running" :description="t('slack.notFetched')" />
         <el-alert v-if="report?.emailsMissing" type="warning" :title="t('slack.emailsMissing')" :closable="false" show-icon />
         <template v-else-if="report">
+          <el-alert v-if="report.ldapDegraded" type="warning" :title="t('slack.ldapDegraded')" :closable="false" show-icon class="mb-4" />
           <div class="flex flex-wrap gap-2 pb-4">
             <el-tag type="info">{{ t('slack.counts.slackAccounts', { n: report.counts.slackAccounts }) }}</el-tag>
             <el-tag type="info">{{ t('slack.counts.activeMembers', { n: report.counts.activeMembers }) }}</el-tag>
@@ -56,6 +57,17 @@
             <el-table-column prop="name" :label="t('slack.columns.name')" min-width="160" />
             <el-table-column prop="email" :label="t('slack.columns.email')" min-width="220" />
           </el-table>
+
+          <template v-if="report.likelyMatches.length">
+            <h2 class="text-lg font-semibold mt-6">{{ t('slack.likely.title') }}</h2>
+            <p class="text-sm text-text-secondary mt-0">{{ t('slack.likely.hint') }}</p>
+            <el-table :data="report.likelyMatches" stripe>
+              <el-table-column prop="slack.name" :label="t('slack.likely.slack')" min-width="160" />
+              <el-table-column prop="slack.email" :label="t('slack.columns.email')" min-width="220" />
+              <el-table-column prop="member.name" :label="t('slack.likely.member')" min-width="160" />
+              <el-table-column prop="member.email" :label="t('slack.likely.memberEmail')" min-width="220" />
+            </el-table>
+          </template>
 
           <template v-if="report.unmatchedGuests.length">
             <h2 class="text-lg font-semibold mt-6">{{ t('slack.guests.title') }}</h2>

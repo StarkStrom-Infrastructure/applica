@@ -80,7 +80,8 @@
 
 <script setup lang="ts">
 import { ref, reactive, watch, computed } from 'vue'
-import type { LdapUser, LdapUserUpdate } from '~/stores/useLdapUsersStore'
+import type { LdapUser } from '~/types/ldapUser'
+import type { LdapUserUpdate } from '~/stores/useLdapUsersStore'
 import type { Member } from '~/types/member'
 
 const { t } = useI18n()

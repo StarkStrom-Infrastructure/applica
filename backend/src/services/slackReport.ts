@@ -3,6 +3,7 @@ import { members } from '../db/schema'
 import { logger } from '../common/logger'
 import { getConfig } from '../config'
 import { recordRun, registerJob } from './jobStatus'
+import { getLdapClient, safeUnbind, ldapConfig } from '../ldap'
 import { fetchSlackUsers, type SlackUser } from './slackClient'
 
 /**
@@ -11,7 +12,12 @@ import { fetchSlackUsers, type SlackUser } from './slackClient'
  * workspace under the 250 free members) and which active members are not in
  * Slack (to invite). Read-only: the member list is fetched daily (and on
  * request) and kept in memory only, so a restart loses nothing but the cache.
- * Matching is by the lower-cased email address against both member addresses.
+ * Matching is by the lower-cased email address against the member's private
+ * and university address, the mail and mailAlias attributes of the linked LDAP
+ * account and the club address vorname.nachname@ (only while that is unique
+ * among the active members). Accounts and members that stay unmatched but
+ * share a unique name are listed as likely matches for review; they are not
+ * counted as matched.
  * Off unless SLACK_BOT_TOKEN is set.
  */
 
@@ -27,6 +33,8 @@ export type MemberRow = {
   emailPrivate: string | null
   emailUniversity: string | null
   membershipEndDate: string | Date | null
+  /** mail and mailAlias of the linked LDAP account (empty if none or LDAP unreachable) */
+  ldapEmails?: string[]
 }
 export type SlackAccount = { id: string; name: string; email: string | null; guest: boolean; endDate: string | null }
 export type SlackReport = {
@@ -37,7 +45,32 @@ export type SlackReport = {
   slackWithoutMembership: SlackAccount[]
   membersWithoutSlack: { name: string; email: string | null }[]
   unmatchedGuests: SlackAccount[]
+  /** Unmatched accounts and members with the same unique name: for review, not counted as matched */
+  likelyMatches: { slack: SlackAccount; member: { name: string; email: string | null } }[]
+  /** LDAP could not be read: its addresses were not used, the lists may be too long */
+  ldapDegraded: boolean
 }
+
+export const CLUB_DOMAIN = 'club.example'
+
+/** Lower case ASCII letters only, umlauts transliterated: "Müller-Lüdenscheidt" -> "muellerluedenscheidt" */
+export const plainName = (v: string): string =>
+  v
+    .normalize('NFD')
+    .toLowerCase()
+    .replace(/a\u0308/g, 'ae')
+    .replace(/o\u0308/g, 'oe')
+    .replace(/u\u0308/g, 'ue')
+    .replace(/ß/g, 'ss')
+    .replace(/æ/g, 'ae')
+    .replace(/œ/g, 'oe')
+    .replace(/[øð]/g, 'o')
+    .replace(/[łľ]/g, 'l')
+    .replace(/đ/g, 'd')
+    .replace(/þ/g, 'th')
+    .replace(/ı/g, 'i')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z]/g, '')
 
 const norm = (v: string | null | undefined): string | null => v?.trim().toLowerCase() || null
 
@@ -60,9 +93,28 @@ const isActive = (m: MemberRow, today: string): boolean => {
 
 const byName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name, 'de')
 
-export function buildReport(snapshot: Snapshot, rows: MemberRow[], today: string): SlackReport {
+export function buildReport(snapshot: Snapshot, rows: MemberRow[], today: string, ldapDegraded = false): SlackReport {
   const active = rows.filter((m) => isActive(m, today))
-  const emailsOf = (m: MemberRow): string[] => [norm(m.emailPrivate), norm(m.emailUniversity)].filter((e): e is string => e !== null)
+  const clubAddress = (m: MemberRow): string | null => {
+    const f = plainName(m.firstName)
+    const l = plainName(m.lastName)
+    return f && l ? `${f}.${l}@${CLUB_DOMAIN}` : null
+  }
+  // vorname.nachname@club is a guess: only used when exactly one member, active or ended, has it
+  // (an ex-member's old club account must not be attributed to a namesake)
+  const clubCount = new Map<string, number>()
+  for (const m of rows) {
+    const a = clubAddress(m)
+    if (a) clubCount.set(a, (clubCount.get(a) ?? 0) + 1)
+  }
+  const emailsOf = (m: MemberRow): string[] => {
+    const club = clubAddress(m)
+    return [
+      ...new Set(
+        [norm(m.emailPrivate), norm(m.emailUniversity), ...(m.ldapEmails ?? []).map(norm), club && clubCount.get(club) === 1 ? club : null].filter((e): e is string => e !== null)
+      ),
+    ]
+  }
 
   const activeEmails = new Set(active.flatMap(emailsOf))
   // Latest end date per address, to tell an ex-member from somebody unknown
@@ -83,6 +135,8 @@ export function buildReport(snapshot: Snapshot, rows: MemberRow[], today: string
       slackWithoutMembership: [],
       membersWithoutSlack: [],
       unmatchedGuests: [],
+      likelyMatches: [],
+      ldapDegraded,
     }
   }
   const slackEmails = new Set(live.flatMap((u) => (u.email ? [u.email] : [])))
@@ -102,6 +156,33 @@ export function buildReport(snapshot: Snapshot, rows: MemberRow[], today: string
     .map((m) => ({ name: `${m.firstName} ${m.lastName}`.trim(), email: norm(m.emailPrivate) ?? norm(m.emailUniversity) }))
     .sort(byName)
 
+  // Name hints: same plain name on exactly one unmatched account and exactly one active member
+  const memberKeys = (m: MemberRow): string[] => [...new Set([plainName(m.firstName + m.lastName), plainName(m.lastName + m.firstName)])].filter(Boolean)
+  const memberByKey = new Map<string, MemberRow[]>()
+  for (const m of active) for (const k of memberKeys(m)) memberByKey.set(k, [...(memberByKey.get(k) ?? []), m])
+  const noSlack = new Set(active.filter((m) => !emailsOf(m).some((e) => slackEmails.has(e))))
+  const slackByKey = new Map<string, SlackUser[]>()
+  for (const u of unmatched.filter((x) => !x.guest)) {
+    for (const k of new Set([u.realName, u.name].map((n) => plainName(n ?? '')).filter(Boolean))) slackByKey.set(k, [...(slackByKey.get(k) ?? []), u])
+  }
+  // A member pairs with an account when both are the only ones with that name; ambiguity on either side drops the hint
+  const candidates = new Map<MemberRow, SlackUser[]>()
+  for (const m of noSlack) {
+    const keys = memberKeys(m)
+    if (keys.some((k) => memberByKey.get(k)?.length !== 1)) continue
+    const users = new Map<string, SlackUser>()
+    for (const k of keys) for (const u of slackByKey.get(k) ?? []) users.set(u.id, u)
+    candidates.set(m, [...users.values()])
+  }
+  const claims = new Map<string, number>()
+  for (const users of candidates.values()) for (const u of users) claims.set(u.id, (claims.get(u.id) ?? 0) + 1)
+  const likely: { slack: SlackAccount; member: { name: string; email: string | null } }[] = []
+  for (const [m, users] of candidates) {
+    const u = users[0]
+    if (users.length === 1 && u && claims.get(u.id) === 1) likely.push({ slack: account(u), member: { name: `${m.firstName} ${m.lastName}`.trim(), email: norm(m.emailPrivate) ?? norm(m.emailUniversity) } })
+  }
+  const likelyMatches = likely.sort((a, b) => byName(a.slack, b.slack))
+
   return {
     fetchedAt: snapshot.fetchedAt.toISOString(),
     emailsMissing,
@@ -115,6 +196,8 @@ export function buildReport(snapshot: Snapshot, rows: MemberRow[], today: string
     slackWithoutMembership,
     membersWithoutSlack,
     unmatchedGuests,
+    likelyMatches,
+    ldapDegraded,
   }
 }
 
@@ -148,23 +231,55 @@ export function refreshSlack(retryBudget?: number): Promise<Snapshot> {
 
 export const lastSnapshot = (): Snapshot | null => snapshot
 
-async function loadMembers(): Promise<MemberRow[]> {
-  return db
-    .select({
-      firstName: members.firstName,
-      lastName: members.lastName,
-      emailPrivate: members.emailPrivate,
-      emailUniversity: members.emailUniversity,
-      membershipEndDate: members.membershipEndDate,
+/** mail and mailAlias per uid from LDAP; ok=false (and logged) when LDAP is unreachable, the report then falls back to the database addresses and says so */
+export async function loadLdapEmails(): Promise<{ byUid: Map<string, string[]>; ok: boolean }> {
+  const byUid = new Map<string, string[]>()
+  let ok = true
+  let client
+  try {
+    client = await getLdapClient()
+    const { searchEntries } = await client.search(`${ldapConfig.peopleOu},${ldapConfig.baseDn}`, {
+      scope: 'sub',
+      filter: '(uid=*)',
+      paged: true,
+      attributes: ['uid', 'mail', 'mailAlias'],
     })
-    .from(members)
-    
+    const all = (v: unknown): string[] => (Array.isArray(v) ? v : v === undefined ? [] : [v]).map((x) => String(x).trim().toLowerCase()).filter(Boolean)
+    for (const e of searchEntries) {
+      const uid = all(e['uid'])[0]
+      if (uid) byUid.set(uid, [...all(e['mail']), ...all(e['mailAlias'])])
+    }
+  } catch (err) {
+    ok = false
+    logger.warn('Slack report: LDAP addresses not available', { err: err instanceof Error ? err.message : 'unexpected error' })
+  } finally {
+    await safeUnbind(client)
+  }
+  return { byUid, ok }
+}
+
+async function loadMembers(): Promise<{ rows: MemberRow[]; ldapOk: boolean }> {
+  const [dbRows, ldap] = await Promise.all([
+    db
+      .select({
+        firstName: members.firstName,
+        lastName: members.lastName,
+        emailPrivate: members.emailPrivate,
+        emailUniversity: members.emailUniversity,
+        membershipEndDate: members.membershipEndDate,
+        ldapUid: members.ldapUid,
+      })
+      .from(members),
+    loadLdapEmails(),
+  ])
+  return { rows: dbRows.map(({ ldapUid, ...m }) => ({ ...m, ldapEmails: ldapUid ? (ldap.byUid.get(ldapUid.toLowerCase()) ?? []) : [] })), ldapOk: ldap.ok }
 }
 
 /** The report from the cached snapshot; null while nothing was fetched yet */
 export async function getSlackReport(now = new Date()): Promise<SlackReport | null> {
   if (!snapshot) return null
-  return buildReport(snapshot, await loadMembers(), todayBerlin(now))
+  const { rows, ldapOk } = await loadMembers()
+  return buildReport(snapshot, rows, todayBerlin(now), !ldapOk)
 }
 
 /** Test helper */

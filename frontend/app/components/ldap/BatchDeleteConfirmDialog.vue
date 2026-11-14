@@ -48,7 +48,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { LdapUser } from '~/stores/useLdapUsersStore'
+import type { LdapUser } from '~/types/ldapUser'
 // Explicit import needed: used as a template tag (<IconExclamationTriangle />)
 // inside <el-icon>, which requires a local script binding to resolve as a
 // component - Nuxt's utils/ auto-import only covers value-reference usages.

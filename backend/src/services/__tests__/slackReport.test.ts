@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { buildReport, type MemberRow } from '../slackReport'
+import { buildReport, loadLdapEmails, plainName, type MemberRow } from '../slackReport'
+import { overrideLdap } from '../../ldap'
 import type { SlackUser } from '../slackClient'
 
 const today = '2026-11-14'
@@ -83,5 +84,117 @@ describe('buildReport', () => {
     ]
     const r = buildReport({ users: [slack('U1', 'gone@example.org'), slack('U2', 'today@example.org')], fetchedAt: at }, rows, today)
     expect(r.slackWithoutMembership.map((a) => [a.email, a.endDate])).toEqual([['gone@example.org', '2026-11-13']])
+  })
+
+  test('LDAP mail and alias addresses of the linked account match', () => {
+    const r = buildReport(
+      { users: [slack('U1', 'alias@example.org'), slack('U2', 'main@club.example'), slack('U3', 'x@example.org')], fetchedAt: at },
+      [{ ...member('Anna', 'anna@example.org'), ldapEmails: ['Main@club.example', 'alias@example.org'] }],
+      today
+    )
+    expect(r.slackWithoutMembership.map((a) => a.email)).toEqual(['x@example.org'])
+    expect(r.membersWithoutSlack).toEqual([])
+  })
+
+  test('ended members show their end date through an LDAP address', () => {
+    const r = buildReport({ users: [slack('U1', 'old@club.example')], fetchedAt: at }, [{ ...member('Old', null, '2025-12-31'), ldapEmails: ['old@club.example'] }], today)
+    expect(r.slackWithoutMembership.map((a) => a.endDate)).toEqual(['2025-12-31'])
+  })
+
+  test('club address vorname.nachname@ matches with umlauts transliterated, only while unique', () => {
+    const named = (first: string, last: string): MemberRow => ({ ...member(first, null), lastName: last })
+    const r = buildReport(
+      { users: [slack('U1', 'jose.mueller@club.example'), slack('U2', 'sam.lee@club.example')], fetchedAt: at },
+      [named('José', 'Müller'), named('Sam', 'Lee'), named('Sam', 'Lee')],
+      today
+    )
+    expect(r.slackWithoutMembership.map((a) => a.email)).toEqual(['sam.lee@club.example'])
+    expect(r.membersWithoutSlack.map((m) => m.name)).toEqual(['Sam Lee', 'Sam Lee'])
+  })
+
+  test('unique name matches are listed as likely, not counted as matched', () => {
+    const named = (first: string, last: string, mail: string): MemberRow => ({ ...member(first, mail), lastName: last })
+    const r = buildReport(
+      {
+        users: [
+          slack('U1', 'ada@gmail.example', { name: 'ada', realName: 'Ada Lovelace' }),
+          slack('U2', 'bo@gmail.example', { name: 'Smith, Bo', realName: 'Bo Smith' }),
+          slack('U3', 'bo2@gmail.example', { name: 'Bo Smith' }),
+          slack('U4', 'zed@gmail.example', { name: 'Zed Zed' }),
+        ],
+        fetchedAt: at,
+      },
+      [named('Ada', 'Lovelace', 'ada@private.example'), named('Bo', 'Smith', 'bo@private.example')],
+      today
+    )
+    expect(r.counts).toMatchObject({ slackWithoutMembership: 4, membersWithoutSlack: 2 })
+    expect(r.likelyMatches).toHaveLength(1)
+    expect(r.likelyMatches[0]).toMatchObject({ slack: { id: 'U1' }, member: { name: 'Ada Lovelace', email: 'ada@private.example' } })
+  })
+
+  test('a name match is not offered for a member who already has a Slack account', () => {
+    const r = buildReport(
+      { users: [slack('U1', 'ada@example.org', { name: 'Ada A' }), slack('U2', 'other@example.org', { name: 'Ada A' })], fetchedAt: at },
+      [{ ...member('Ada', 'ada@example.org'), lastName: 'A' }],
+      today
+    )
+    expect(r.likelyMatches).toEqual([])
+  })
+
+  test('a club address is not given to a namesake of an ended member', () => {
+    const named = (end: string | null): MemberRow => ({ ...member('Sam', null, end), lastName: 'Lee' })
+    const r = buildReport({ users: [slack('U1', 'sam.lee@club.example')], fetchedAt: at }, [named('2024-01-01'), named(null)], today)
+    expect(r.slackWithoutMembership).toHaveLength(1)
+    const alone = buildReport({ users: [slack('U1', 'sam.lee@club.example')], fetchedAt: at }, [named('2024-01-01')], today)
+    expect(alone.slackWithoutMembership.map((a) => a.endDate)).toEqual(['2024-01-01'])
+  })
+
+  test('degraded LDAP is passed through', () => {
+    expect(buildReport({ users: [slack('U1', 'a@example.org')], fetchedAt: at }, [], today, true).ldapDegraded).toBe(true)
+    expect(buildReport({ users: [slack('U1', 'a@example.org')], fetchedAt: at }, [], today).ldapDegraded).toBe(false)
+  })
+})
+
+describe('plainName', () => {
+  test('transliterates precomposed and decomposed umlauts and common Latin letters', () => {
+    expect(plainName('Müller')).toBe('mueller')
+    expect(plainName('Mu\u0308ller')).toBe('mueller')
+    expect(plainName('Ärger-Öl Weiß')).toBe('aergeroelweiss')
+    expect(plainName('Søren Łukasz Ælfric')).toBe('sorenlukaszaelfric')
+    expect(plainName('José')).toBe('jose')
+  })
+})
+
+describe('loadLdapEmails', () => {
+  test('reads mail and mailAlias per lower-cased uid', async () => {
+    const restore = overrideLdap({
+      getLdapClient: async (): Promise<never> =>
+        ({ search: async () => ({ searchEntries: [{ dn: 'x', uid: 'Anna', mail: 'A@Example.org', mailAlias: ['b@example.org', 'c@example.org'] }, { dn: 'y', uid: 'bob' }] }) }) as never,
+      safeUnbind: async (): Promise<void> => undefined,
+    })
+    try {
+      const r = await loadLdapEmails()
+      expect(r.ok).toBe(true)
+      expect(r.byUid.get('anna')).toEqual(['a@example.org', 'b@example.org', 'c@example.org'])
+      expect(r.byUid.get('bob')).toEqual([])
+    } finally {
+      restore()
+    }
+  })
+
+  test('reports a failure instead of hiding it', async () => {
+    const restore = overrideLdap({
+      getLdapClient: async (): Promise<never> => {
+        throw new Error('LDAP unavailable')
+      },
+      safeUnbind: async (): Promise<void> => undefined,
+    })
+    try {
+      const r = await loadLdapEmails()
+      expect(r.ok).toBe(false)
+      expect(r.byUid.size).toBe(0)
+    } finally {
+      restore()
+    }
   })
 })

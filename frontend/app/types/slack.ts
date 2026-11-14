@@ -24,4 +24,8 @@ export type SlackReport = {
   slackWithoutMembership: SlackAccount[]
   membersWithoutSlack: { name: string; email: string | null }[]
   unmatchedGuests: SlackAccount[]
+  /** LDAP could not be read: its addresses were not used */
+  ldapDegraded: boolean
+  /** Same unique name, different address: for review, not counted as matched */
+  likelyMatches: { slack: SlackAccount; member: { name: string; email: string | null } }[]
 }

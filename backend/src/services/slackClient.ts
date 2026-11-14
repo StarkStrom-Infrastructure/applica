@@ -8,6 +8,8 @@
 export type SlackUser = {
   id: string
   name: string
+  /** Real name from the profile (may differ from the display name) */
+  realName?: string
   /** Lower case, null when the account has none */
   email: string | null
   deleted: boolean
@@ -54,6 +56,7 @@ function toUser(u: RawUser): SlackUser {
   return {
     id: String(u.id),
     name: u.profile?.display_name || u.profile?.real_name || u.real_name || u.name || '',
+    realName: u.profile?.real_name || u.real_name || '',
     email: email || null,
     deleted: u.deleted === true,
     guest: u.is_restricted === true || u.is_ultra_restricted === true,

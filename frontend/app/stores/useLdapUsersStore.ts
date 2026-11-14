@@ -2,8 +2,6 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { LdapUser } from '~/types/ldapUser'
 
-export type { LdapUser }
-
 export type LdapUserUpdate = {
   mail: string
   givenName: string

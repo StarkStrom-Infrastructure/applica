@@ -1,7 +1,7 @@
 {
   "slack": {
     "title": "Slack comparison",
-    "hint": "Compares the members of the Slack workspace with the active memberships (by email address). Deactivating accounts and sending invitations is done by hand in Slack's admin UI.",
+    "hint": "Compares the members of the Slack workspace with the active memberships (by email address, including the LDAP account). Deactivating accounts and sending invitations is done by hand in Slack's admin UI.",
     "noAccess": "Only the board may see the Slack comparison.",
     "disabled": "The Slack comparison is not set up (SLACK_BOT_TOKEN is missing).",
     "notFetched": "Slack has not been fetched yet.",
@@ -35,6 +35,14 @@
       "name": "Name",
       "email": "Email",
       "endDate": "Left"
-    }
+    },
+    "likely": {
+      "title": "Likely matches (name)",
+      "hint": "Same unique name, different email address. For review only: these accounts and members still count as unmatched above. Fix the address in the Slack profile or in the member record.",
+      "slack": "Slack account",
+      "member": "Member",
+      "memberEmail": "Member email"
+    },
+    "ldapDegraded": "LDAP could not be read: addresses of the LDAP accounts were not used, the lists may be too long."
   }
 }

@@ -238,10 +238,10 @@ Optional, for the board. Shows who is in the Slack workspace without an active
 membership (to deactivate by hand, which also keeps a free or nonprofit
 workspace under its member limit) and which active members are not in Slack
 (to invite). Applica only reads; deactivating and inviting happen in Slack's
-admin UI. Accounts are matched by email address (trimmed and lower case, no plus-address or Gmail-dot normalisation; a guest account with a member's address counts as being in Slack) against both
-member addresses (private and university). Ended memberships count from the day
+admin UI. Accounts are matched by email address (trimmed and lower case, no plus-address or Gmail-dot normalisation; a guest account with a member's address counts as being in Slack) against the member's
+private and university address, the `mail` and `mailAlias` attributes of the linked LDAP account and the club address `vorname.nachname@club.example` (only if unique). Unmatched accounts and members with the same unique name are listed as "Likely matches" for review and are not counted as matched. Ended memberships count from the day
 after the end date. Bots, Slackbot and deactivated accounts are ignored; guests
-are listed separately. Only the Slack user id, name, email and flags are kept,
+are listed separately. Only the Slack user id, names, email and flags are kept,
 in memory (lost on restart, fetched again at startup).
 
 Set up in Slack:
