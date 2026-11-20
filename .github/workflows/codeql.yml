@@ -3,22 +3,37 @@ name: CodeQL
 # Code scanning needs a public repository (or GitHub Advanced Security), so
 # the jobs are skipped while the repository is private.
 on:
+  # Only for changes to code or workflows (docs, e2e and lockfile-free
+  # metadata do not need a scan); the weekly schedule covers everything.
   push:
     branches:
       - master
+    paths: &code
+      - "backend/**"
+      - "frontend/**"
+      - "e2e/**"
+      - ".github/workflows/**"
+      - "!**.md"
   pull_request:
     branches:
       - master
+    paths: *code
   schedule:
     - cron: "45 9 * * 1"
 
 permissions:
   contents: read
 
+# a new push to a pull request cancels its still-running older run
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   analyze:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       security-events: write

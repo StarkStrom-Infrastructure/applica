@@ -40,7 +40,9 @@ const fakeClient = {
   search: async (dn: string, opts: { filter: string }): Promise<unknown> => {
     const member = /\(memberuid=(.*)\)/i.exec(opts.filter)?.[1]
     if (member !== undefined) return { searchEntries: (groups[dn] ?? []).includes(member) ? [{ dn }] : [] }
-    const uid = /^\(uid=(.*)\)$/.exec(opts.filter)?.[1] ?? ''
+    // uid matches case-insensitively like OpenLDAP; memberuid above stays case-exact
+    const asked = (/^\(uid=(.*)\)$/.exec(opts.filter)?.[1] ?? '').toLowerCase()
+    const uid = Object.keys(people).find((k) => k.toLowerCase() === asked) ?? ''
     const p = people[uid]
     return {
       searchEntries: p ? [{ dn: p.dn, uid, mail: p.mail, givenName: 'G', sn: 'S', cn: 'G S', objectClass: ['inetOrgPerson'] }] : [],
@@ -135,6 +137,7 @@ const edit = { mail: 'x@example.org', givenName: 'G', sn: 'S' }
 describe('PUT /ldap/users/:uid', () => {
   test('a field leader cannot edit another leader or a board member', async () => {
     expect((await call('PUT', '/api/ldap/users/lead2', 'lead', { ...edit, mail: 'lead2@example.org' })).status).toBe(403)
+    expect((await call('PUT', '/api/ldap/users/LEAD2', 'lead', { ...edit, mail: 'lead2@example.org' })).status).toBe(403)
     expect((await call('PUT', '/api/ldap/users/boss', 'lead', { ...edit, mail: 'boss@example.org' })).status).toBe(403)
     expect(modified).toEqual([])
   })
@@ -253,5 +256,52 @@ describe('propose-ldap-links', () => {
     } finally {
       fakeClient.search = search
     }
+  })
+})
+
+describe('PUT /ldap/users/:uid/password', () => {
+  const pw = { password: 'correct-horse-battery' }
+
+  test('sets the password of a normal user (direct LDAP write without authentik)', async () => {
+    const res = await call('PUT', '/api/ldap/users/anna/password', 'lead', pw)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ message: 'Password of anna set', via: 'ldap' })
+    expect(modified).toEqual([people['anna'].dn])
+  })
+
+  test('leader and board accounts are off limits for a field leader', async () => {
+    expect((await call('PUT', '/api/ldap/users/lead2/password', 'lead', pw)).status).toBe(403)
+    expect((await call('PUT', '/api/ldap/users/boss/password', 'lead', pw)).status).toBe(403)
+    expect((await call('PUT', '/api/ldap/users/svc/password', 'lead', pw)).status).toBe(403)
+    expect(modified).toEqual([])
+  })
+
+  test('nobody, the board included, sets the password of a leader or board account', async () => {
+    expect((await call('PUT', '/api/ldap/users/lead2/password', 'boss', pw)).status).toBe(403)
+    expect((await call('PUT', '/api/ldap/users/boss/password', 'boss', pw)).status).toBe(403)
+    expect((await call('PUT', '/api/ldap/users/LEAD2/password', 'boss', pw)).status).toBe(403)
+    expect((await call('PUT', '/api/ldap/users/Boss/password', 'lead', pw)).status).toBe(403)
+    expect(modified).toEqual([])
+    expect((await call('PUT', '/api/ldap/users/anna/password', 'boss', pw)).status).toBe(200)
+  })
+
+  test('unknown user: 404', async () => {
+    expect((await call('PUT', '/api/ldap/users/nobody/password', 'lead', pw)).status).toBe(404)
+  })
+
+  test('validation: too short, too long, control characters, missing', async () => {
+    for (const body of [{ password: 'short' }, { password: 'x'.repeat(129) }, { password: 'abcdefghijkl\n' }, { password: 'abcdefghijkl\u0000m' }, {}]) {
+      expect((await call('PUT', '/api/ldap/users/anna/password', 'lead', body)).status).toBe(400)
+    }
+    expect(modified).toEqual([])
+  })
+
+  test('without a login: 401', async () => {
+    const res = await app.request('/api/ldap/users/anna/password', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(pw),
+    })
+    expect(res.status).toBe(401)
   })
 })

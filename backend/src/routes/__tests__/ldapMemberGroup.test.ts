@@ -241,3 +241,20 @@ describe('POST /ldap/users/batch/remove-member-group', () => {
     expect(audits.every((a) => a['operator'] === 'boss' && a['action'] === 'LDAP_USER_MEMBER_GROUP_REMOVED')).toBe(true)
   })
 })
+
+describe('GET /ldap/users membership with an empty member group', () => {
+  // Production case: the configured group exists but holds no memberUid (the members sit in another group)
+  test('lists nothing and reports memberGroupSize 0, so the page can say why', async () => {
+    groups[MEMBER_DN] = []
+    const res = (await (await call('GET', '/api/ldap/users?membership=exited', 'lead')).json()) as { users: unknown[]; memberGroupSize?: number }
+    expect(res.users).toEqual([])
+    expect(res.memberGroupSize).toBe(0)
+  })
+
+  test('reports the group size with a filled group, and omits it without the filter', async () => {
+    const filled = (await (await call('GET', '/api/ldap/users?membership=orphan', 'lead')).json()) as { memberGroupSize?: number }
+    expect(filled.memberGroupSize).toBe(9)
+    const plain = (await (await call('GET', '/api/ldap/users', 'lead')).json()) as { memberGroupSize?: number }
+    expect(plain.memberGroupSize).toBeUndefined()
+  })
+})

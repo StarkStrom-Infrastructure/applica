@@ -110,6 +110,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     # Two runs probing the same -rN would overwrite each other's tag.
     concurrency:
       group: rebuild
@@ -199,6 +201,7 @@ jobs:
             echo "type=raw,value=$short"
             echo "type=raw,value=$stem-r$n"
             echo "EOF"
+            echo "prefix=$prefix"
           } >> "$GITHUB_OUTPUT"
           for image in backend frontend; do
             ref=$(sed -n 's/^FROM \([^ ]*\).*/\1/p' "$image/Dockerfile" | head -n1)
@@ -223,6 +226,7 @@ jobs:
       # The release stage runs apt-get upgrade: never from the cache, or the
       # rebuild would carry the old packages again.
       - name: Build and push Docker backend image
+        id: build-backend
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ./backend
@@ -234,9 +238,18 @@ jobs:
           no-cache-filters: release
           tags: ${{ steps.meta-backend.outputs.tags }}
           labels: ${{ steps.meta-backend.outputs.labels }}
+          provenance: mode=max
+          sbom: true
           build-args: |
             VERSION=${{ matrix.ref }}
             COMMIT=${{ github.sha }}
+
+      - name: Attest build provenance of the backend image
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.tags.outputs.prefix }}-backend
+          subject-digest: ${{ steps.build-backend.outputs.digest }}
+          push-to-registry: true
 
       - name: Extract metadata (tags, labels) for Docker frontend
         id: meta-frontend
@@ -253,6 +266,7 @@ jobs:
             org.opencontainers.image.base.digest=${{ steps.tags.outputs.frontend-digest }}
 
       - name: Build and push Docker frontend image
+        id: build-frontend
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ./frontend
@@ -264,6 +278,15 @@ jobs:
           no-cache-filters: release
           tags: ${{ steps.meta-frontend.outputs.tags }}
           labels: ${{ steps.meta-frontend.outputs.labels }}
+          provenance: mode=max
+          sbom: true
           build-args: |
             VERSION=${{ matrix.ref }}
             COMMIT=${{ github.sha }}
+
+      - name: Attest build provenance of the frontend image
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.tags.outputs.prefix }}-frontend
+          subject-digest: ${{ steps.build-frontend.outputs.digest }}
+          push-to-registry: true

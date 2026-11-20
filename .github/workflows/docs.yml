@@ -22,10 +22,11 @@ on:
 permissions:
   contents: read
 
-# one deployment at a time, and never cancel one halfway
+# one deployment at a time, and never cancel one halfway; pull request builds
+# deploy nothing, so a new push cancels the older one
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('docs-pr-{0}', github.event.pull_request.number) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:

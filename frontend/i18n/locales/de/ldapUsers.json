@@ -17,7 +17,8 @@
         "exited": "Ausgetreten, noch Mitglied",
         "orphan": "Mitglied ohne aktive Mitgliedschaft"
       },
-      "membershipPlaceholder": "Mitgliedschaft"
+      "membershipPlaceholder": "Mitgliedschaft",
+      "memberGroupEmpty": "Die Mitgliedergruppe (LDAP_MEMBER_GROUP_DN) ist leer oder für den Bind-Benutzer nicht lesbar (LDAP-ACL für memberUid prüfen): die Liste ist deshalb leer."
     },
     "table": {
       "empty": "Keine Benutzer gefunden.",
@@ -45,7 +46,11 @@
       "memberGroupRemoved": "{count} Benutzer aus der Mitglied-Gruppe entfernt",
       "memberGroupRemovedWithFailures": "{count} Benutzer aus der Mitglied-Gruppe entfernt, {failedCount} fehlgeschlagen",
       "memberGroupTitle": "Mitglied-Gruppe",
-      "memberGroupRemoveFailed": "Benutzer konnten nicht aus der Mitglied-Gruppe entfernt werden"
+      "memberGroupRemoveFailed": "Benutzer konnten nicht aus der Mitglied-Gruppe entfernt werden",
+      "passwordSet": "Passwort von {uid} gesetzt",
+      "passwordFailed": "Passwort konnte nicht gesetzt werden",
+      "passwordForbidden": "Leiter- und Vorstandskonten kann nur der Vorstand ändern",
+      "passwordWriteback": "Das Passwort wurde nicht überall übernommen (authentik oder LDAP-Rückschreibung fehlgeschlagen), siehe Server-Log"
     },
     "confirm": {
       "deleteTitle": "Bestätigung",
@@ -86,7 +91,25 @@
     },
     "rowActions": {
       "edit": "Benutzer bearbeiten",
-      "delete": "Benutzer löschen"
+      "delete": "Benutzer löschen",
+      "setPassword": "Passwort setzen"
+    },
+    "passwordDialog": {
+      "title": "Passwort setzen",
+      "uid": "Benutzer",
+      "password": "Neues Passwort",
+      "placeholder": "Mindestens 12 Zeichen",
+      "generate": "Generieren",
+      "copy": "Kopieren",
+      "copied": "In die Zwischenablage kopiert",
+      "shownOnce": "Wird nur jetzt angezeigt. Sicher weitergeben; der Benutzer sollte es nach der Anmeldung ändern.",
+      "confirm": "Ich habe das Passwort notiert und will es für diesen Benutzer setzen",
+      "errors": {
+        "tooShort": "Mindestens 12 Zeichen",
+        "tooLong": "Höchstens 128 Zeichen",
+        "control": "Keine Steuerzeichen"
+      },
+      "submit": "Passwort setzen"
     }
   }
 }

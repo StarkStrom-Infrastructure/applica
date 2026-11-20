@@ -45,7 +45,8 @@ export async function assertLdapTargetAllowed(
 
   const operatorIsBoard = await isBoardMember(operatorUid)
   if (options.boardOnly && !operatorIsBoard) throw forbidden('Only the board can perform this action')
-  if (!operatorIsBoard && ((await isFieldLeader(uid)) || (await isBoardMember(uid)))) {
+  // group membership is case-exact (memberUid): check the stored uid, not the one from the URL
+  if (!operatorIsBoard && ((await isFieldLeader(user.uid)) || (await isBoardMember(user.uid)))) {
     throw forbidden('Only the board can change leader and board accounts')
   }
   return user

@@ -1,5 +1,5 @@
 import { logger } from '../common/logger'
-import { authentikConfig } from './authentikRecovery'
+import { authentikConfig, AuthentikError, type AuthentikConfig } from './authentikRecovery'
 import { getConfig } from '../config'
 
 /**
@@ -64,4 +64,51 @@ export async function deleteAuthentikUser(username: string, fetchFn: Fetch = fet
     logger.warn('authentik user not deleted: authentik unreachable')
     return 'error'
   }
+}
+
+export type AuthentikSetPasswordResult = 'set' | 'not_found'
+
+/**
+ * Sets the password of the authentik user `username` (needs "Reset Password",
+ * authentik_core.reset_user_password, on the token, besides view_user).
+ * authentik writes it back to LDAP through the LDAP source (sync_users_password)
+ * and replaces its own password hash, so the old password stops working there.
+ * 'not_found': authentik does not know the user (not synced yet).
+ * Throws AuthentikError otherwise (message is fixed, never quotes the URL or password).
+ */
+export async function setAuthentikPassword(
+  cfg: AuthentikConfig,
+  username: string,
+  password: string,
+  fetchFn: Fetch = fetch
+): Promise<AuthentikSetPasswordResult> {
+  const headers = { Authorization: `Bearer ${cfg.token}`, Accept: 'application/json' }
+  const call = async (url: string, init: RequestInit): Promise<Response> => {
+    try {
+      return await fetchFn(url, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
+    } catch {
+      throw new AuthentikError('authentik unreachable', true)
+    }
+  }
+  const fail = (res: Response, what: string): AuthentikError =>
+    new AuthentikError(
+      res.status === 403 ? `authentik token lacks the permission to ${what}` : `authentik answered HTTP ${res.status} (${what})`,
+      false
+    )
+
+  const lookup = await call(`${cfg.baseUrl}/api/v3/core/users/?username=${encodeURIComponent(username)}`, { headers })
+  if (!lookup.ok) throw fail(lookup, 'view users')
+  const data = (await lookup.json().catch(() => null)) as { results?: { pk: number; username: string }[] } | null
+  const user = data?.results?.find((u) => u.username.toLowerCase() === username.toLowerCase())
+  if (!user) return 'not_found'
+
+  const res = await call(`${cfg.baseUrl}/api/v3/core/users/${encodeURIComponent(String(user.pk))}/set_password/`, {
+    method: 'POST',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password }),
+  })
+  if (res.status === 404) return 'not_found'
+  // 400: authentik's password policy or validation refused it
+  if (!res.ok) throw fail(res, 'set the password (reset_user_password)')
+  return 'set'
 }

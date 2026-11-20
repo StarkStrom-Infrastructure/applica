@@ -13,6 +13,7 @@ import {
   EditPen,
   FolderAdd,
   InfoFilled,
+  Key,
   Link,
   Message,
   Moon,
@@ -56,6 +57,7 @@ export const IconFileImport = FolderAdd
 export const IconFilePdf = mdiIcon('file-pdf-box')
 export const IconHistory = Clock
 export const IconInfoCircle = InfoFilled
+export const IconKey = Key
 export const IconLightbulb = mdiIcon('lightbulb-on-outline')
 export const IconLink = Link
 export const IconMenu = mdiIcon('menu')

@@ -14,6 +14,7 @@ on:
       - ".env.test"
       - ".bun-version"
       - ".github/workflows/e2e.yml"
+      - "!**.md"
   pull_request:
     paths:
       - "backend/**"
@@ -23,6 +24,7 @@ on:
       - ".env.test"
       - ".bun-version"
       - ".github/workflows/e2e.yml"
+      - "!**.md"
   workflow_dispatch:
 
 permissions:

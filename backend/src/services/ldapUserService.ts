@@ -82,8 +82,10 @@ function buildSearchFilter(filter: LdapUserFilter): string {
 }
 
 /**
- * Hash the initial password of a newly created user (SSHA, salted SHA-1).
- * Never used for updates: Applica does not write passwords of existing users.
+ * Hash a password for userPassword (SSHA, salted SHA-1): the initial password
+ * of a new user, and the operator-set password of an existing one
+ * (ldapPassword.ts; the only place where Applica writes a password of an
+ * existing user).
  */
 export function hashPassword(password: string): string {
   const salt = randomBytes(16)

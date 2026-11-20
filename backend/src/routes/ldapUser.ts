@@ -5,13 +5,16 @@ import { StatusCodes } from 'http-status-codes'
 import { ldapConfig } from '../ldap'
 import { withLdap } from '../withLdap'
 import { logger } from '../common/logger'
+import { getConfig } from '../config'
+import { setLdapUserPassword } from '../services/ldapPassword'
 import { useAuditLog } from '../services/auditLog'
 import { assertLdapTargetAllowed, assertOperatorIsBoard } from '../services/ldapGuard'
-import { requireFieldLeader, getOperatorUid } from '../middleware/auth'
+import { requireFieldLeader, getOperatorUid, isFieldLeader, isBoardMember } from '../middleware/auth'
 import { rateLimit } from '../middleware/rateLimit'
 import {
   LdapUserFilterSchema,
   LdapUserUpdateSchema,
+  LdapUserPasswordSchema,
   LdapUserBatchDeleteSchema,
   LdapUserBatchRemoveMemberGroupSchema,
 } from '../models/ldapUser'
@@ -36,6 +39,8 @@ app.use('/batch/delete', rateLimit({ windowMs: 60_000, max: 20, methods: ['POST'
 app.use('/batch/remove-member-group', rateLimit({ windowMs: 60_000, max: 20, methods: ['POST'] }))
 app.use(':uid', rateLimit({ windowMs: 60_000, max: 30, methods: ['PUT'] }))
 app.use(':uid', rateLimit({ windowMs: 60_000, max: 20, methods: ['DELETE'] }))
+// Guessing is not the point here, but a leaked token must not set passwords en masse: as tight as login
+app.use(':uid/password', rateLimit({ windowMs: 60_000, max: getConfig().rateLimit.login, methods: ['PUT'] }))
 
 /**
  * GET /ldap/users
@@ -51,10 +56,15 @@ app.get('/', zValidator('query', LdapUserFilterSchema), async (c) => {
 
       // The candidates need the whole directory: apply the filter before the limit
       let users = await searchLdapUsers(ldapClient, membership ? { ...searchFilter, limit: 10000 } : searchFilter)
+      let memberGroupSize: number | undefined
 
       // Candidates only on request: group reads + one members query
       if (membership) {
-        const candidates = memberDn ? await getMembershipCandidates(ldapClient, memberDn) : new Map()
+        const groupUids = memberDn ? await getMemberGroupUids(ldapClient, memberDn) : new Set<string>()
+        memberGroupSize = groupUids.size
+        // An empty list reads like "nobody left": say when the group itself has no memberUid
+        if (memberGroupSize === 0) logger.warn('LDAP member group has no memberUid (LDAP_MEMBER_GROUP_DN unset, wrong group, or no read ACL on memberUid)', { configured: memberDn !== '' })
+        const candidates = memberDn ? await getMembershipCandidates(ldapClient, memberDn, undefined, groupUids) : new Map()
         users = users.flatMap((user) => {
           const candidate = candidates.get(user.uid.toLowerCase())
           return candidate?.status === membership
@@ -66,6 +76,7 @@ app.get('/', zValidator('query', LdapUserFilterSchema), async (c) => {
       return c.json({
         users,
         count: users.length,
+        ...(memberGroupSize === undefined ? {} : { memberGroupSize }),
       })
     })
   } catch (err) {
@@ -155,6 +166,44 @@ app.put('/:uid', zValidator('json', LdapUserUpdateSchema), async (c) => {
     })
     throw new HTTPException(StatusCodes.INTERNAL_SERVER_ERROR, {
       message: 'Failed to update user',
+    })
+  }
+})
+
+/**
+ * PUT /ldap/users/:uid/password
+ * Set the password of a normal user (through authentik when configured, see
+ * ldapPassword.ts). The password is never logged or returned.
+ */
+app.put('/:uid/password', zValidator('json', LdapUserPasswordSchema), async (c) => {
+  try {
+    return await withLdap(async (ldapClient) => {
+      const uid = c.req.param('uid')
+      const { password } = c.req.valid('json')
+      const operatorUid = getOperatorUid(c)
+
+      // Same restrictions as editing, and on top: nobody (board included) sets
+      // the password of a leader or board account
+      const target = await assertLdapTargetAllowed(ldapClient, uid, operatorUid)
+      if ((await isFieldLeader(target.uid)) || (await isBoardMember(target.uid))) {
+        throw new HTTPException(StatusCodes.FORBIDDEN, { message: 'Passwords of leader and board accounts cannot be set here' })
+      }
+      const via = await setLdapUserPassword(ldapClient, target, password)
+
+      logger.info('LDAP user password set', { uid, via })
+      const { logPasswordChanged } = useAuditLog()
+      logPasswordChanged(uid, operatorUid)
+
+      return c.json({ message: `Password of ${uid} set`, via })
+    })
+  } catch (err) {
+    if (err instanceof HTTPException) throw err
+
+    logger.error('Failed to set LDAP user password', {
+      err: err instanceof Error ? err.message : String(err),
+    })
+    throw new HTTPException(StatusCodes.INTERNAL_SERVER_ERROR, {
+      message: 'Failed to set password',
     })
   }
 })

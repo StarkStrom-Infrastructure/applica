@@ -196,7 +196,9 @@ single sign-on provider's recovery.
 Field leaders cannot change, delete or link accounts of the leader and board
 groups, or accounts outside `LDAP_PEOPLE_OU`; changing a mail address and
 deleting LDAP users (also by deleting a member) is for the board. Changing a
-member's email updates the LDAP mail only when the board does it. An LDAP user
+member's email updates the LDAP mail only when the board does it. **Set password**
+(row action, normal users only: nobody, the board included, sets the password of a leader or board account) sets a user's password by hand, through
+Authentik when configured (see Configuration). An LDAP user
 belongs to at most one member. The link also stores the account's `entryUUID`:
 if the uid is later reused by another account, the member page (`/me`) answers
 409 instead of showing the old member's data.

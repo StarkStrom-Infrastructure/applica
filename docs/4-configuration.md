@@ -46,7 +46,7 @@ mode is on.
 
 #### Member group clean-up
 
-The LDAP users page lists accounts that are still in the member group (`LDAP_MEMBER_GROUP_DN`) although the membership has ended (`exited`, end date before today in Europe/Berlin) or no member is linked (`orphan`). Uids are compared case-insensitively. Board and field leader group members and `LDAP_MEMBER_GROUP_KEEP_UIDS` are never orphans; an orphan must be a person in the people OU. The board can remove the selected uids from that group (`POST /ldap/users/batch/remove-member-group`); the server re-checks every uid, only `memberUid` of this one group is deleted, and the member row is read again right before each removal, uids no longer in the group are reported as `alreadyRemoved`, and each removal is written to the audit log. Needs `LDAP_MEMBER_GROUP_DN` and an LDAP ACL that lets the bind account (`LDAP_ADMIN_DN`) delete `memberUid` on that group.
+The LDAP users page lists accounts that are still in the member group (`LDAP_MEMBER_GROUP_DN`) although the membership has ended (`exited`, end date before today in Europe/Berlin) or no member is linked (`orphan`). If the group has no `memberUid` (wrong DN, or the bind account has no read access: check the LDAP ACL for `memberUid`) the list is empty and the page shows a warning. Uids are compared case-insensitively. Board and field leader group members and `LDAP_MEMBER_GROUP_KEEP_UIDS` are never orphans; an orphan must be a person in the people OU. The board can remove the selected uids from that group (`POST /ldap/users/batch/remove-member-group`); the server re-checks every uid, only `memberUid` of this one group is deleted, and the member row is read again right before each removal, uids no longer in the group are reported as `alreadyRemoved`, and each removal is written to the audit log. Needs `LDAP_MEMBER_GROUP_DN` and an LDAP ACL that lets the bind account (`LDAP_ADMIN_DN`) delete `memberUid` on that group.
 
 ### Membership applications
 
@@ -229,8 +229,10 @@ welcome mail is sent at once.
 | Variable | Description |
 | --- | --- |
 | `AUTHENTIK_URL` | Base URL of Authentik, e.g. `https://idp.example.org` |
-| `AUTHENTIK_TOKEN` | API token of a service account. Keep it in a secret. Needs to view users (`authentik_core.view_user`); with `AUTHENTIK_DELETE_USERS` also to delete them (`authentik_core.delete_user`). |
+| `AUTHENTIK_TOKEN` | API token of a service account. Keep it in a secret. Needs to view users (`authentik_core.view_user`); to set passwords from the LDAP users area also "Reset Password" (`authentik_core.reset_user_password`); with `AUTHENTIK_DELETE_USERS` also to delete them (`authentik_core.delete_user`). |
 | `AUTHENTIK_DELETE_USERS` | `true`: deleting a member also deletes its Authentik user (looked up by the LDAP uid). Best effort: without the permission the backend logs `authentik user not deleted: token lacks delete_user` and deletes the member anyway. Default off |
+
+**Setting a password** (LDAP users area, row action "Set password", same target rules as editing: leader and board accounts only by the board). With Authentik configured the password is set through Authentik (`POST /api/v3/core/users/{id}/set_password/`), which writes it back to LDAP via its LDAP source (`sync_users_password`) and replaces its own password hash, so the old password stops working there. Applica then binds as the user to check the writeback; if that fails the operator gets an error saying the LDAP writeback did not happen. A user Authentik does not know yet, or no Authentik at all: `userPassword` is replaced directly in LDAP (SSHA); the service account needs write access to `userPassword` below the people OU. Without the permission above the change is refused (HTTP 502), nothing is written to LDAP. The password is never logged or returned; the audit log records who changed whose password.
 
 ### Slack comparison
 

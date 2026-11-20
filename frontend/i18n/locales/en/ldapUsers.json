@@ -17,7 +17,8 @@
         "exited": "Left, still member",
         "orphan": "Member without active membership"
       },
-      "membershipPlaceholder": "Membership"
+      "membershipPlaceholder": "Membership",
+      "memberGroupEmpty": "The member group (LDAP_MEMBER_GROUP_DN) is empty or not readable by the bind user (check the LDAP ACL for memberUid), so the list is empty."
     },
     "table": {
       "empty": "No users found.",
@@ -45,7 +46,11 @@
       "memberGroupRemoved": "{count} users removed from the member group",
       "memberGroupRemovedWithFailures": "{count} users removed from the member group, {failedCount} failed",
       "memberGroupTitle": "Member group",
-      "memberGroupRemoveFailed": "Users could not be removed from the member group"
+      "memberGroupRemoveFailed": "Users could not be removed from the member group",
+      "passwordSet": "Password of {uid} set",
+      "passwordFailed": "Failed to set the password",
+      "passwordForbidden": "Leader and board accounts can only be changed by the board",
+      "passwordWriteback": "The password was not applied everywhere (authentik or LDAP writeback failed), see the server log"
     },
     "confirm": {
       "deleteTitle": "Confirmation",
@@ -86,7 +91,25 @@
     },
     "rowActions": {
       "edit": "Edit user",
-      "delete": "Delete user"
+      "delete": "Delete user",
+      "setPassword": "Set password"
+    },
+    "passwordDialog": {
+      "title": "Set password",
+      "uid": "User",
+      "password": "New password",
+      "placeholder": "At least 12 characters",
+      "generate": "Generate",
+      "copy": "Copy",
+      "copied": "Copied to clipboard",
+      "shownOnce": "Shown only now. Pass it on securely; the user should change it after logging in.",
+      "confirm": "I have noted the password and want to set it for this user",
+      "errors": {
+        "tooShort": "At least 12 characters",
+        "tooLong": "At most 128 characters",
+        "control": "No control characters"
+      },
+      "submit": "Set password"
     }
   }
 }

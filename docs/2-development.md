@@ -166,6 +166,12 @@ CI then builds the images, tags them `1.2.0`, `1.2` and `1`, and creates the
 [GitHub release](https://github.com/GoliathLabs/applica/releases) with notes
 generated from the merged pull requests (grouped by `.github/release.yml`).
 
+If GitHub Actions is unavailable, `scripts/release-local.sh build|push 1.2.0`
+builds the images like the workflow (`build` loads them locally, `push` also
+pushes them to the registry; needs Docker, `gh` and write access to the
+packages). Then tag the built commit, push the tag and run
+`gh release create v1.2.0 --verify-tag --generate-notes`.
+
 ## Third-party licenses
 
 The About page lists all third-party dependencies from

@@ -5,6 +5,12 @@
       :user="editingUser"
       @save="saveUser"
     />
+    <SetPasswordDialog
+      v-model:visible="passwordDialogVisible"
+      :user="passwordUser"
+      :loading="passwordLoading"
+      @save="savePassword"
+    />
     <BatchDeleteConfirmDialog
       v-model:visible="batchDeleteDialogVisible"
       :users-to-delete="usersToDeleteBatch"
@@ -13,6 +19,14 @@
     />
 
     <el-card class="m-4">
+      <el-alert
+        v-if="membershipFilter && store.memberGroupSize === 0"
+        type="warning"
+        :closable="false"
+        show-icon
+        class="mb-4"
+        :title="t('ldapUsers.filter.memberGroupEmpty')"
+      />
       <div class="flex flex-wrap items-center justify-between gap-2 pb-4">
         <div class="flex items-center gap-2">
           <el-button :icon="IconRefresh" :loading="store.loading" @click="refreshUsers">
@@ -121,12 +135,15 @@
         />
         <el-table-column width="72" fixed="right" align="center">
           <template #default="{ row }">
-            <el-dropdown trigger="click" @command="(cmd: 'edit' | 'delete') => (cmd === 'edit' ? editUser(row as LdapUser) : confirmDelete(row as LdapUser))">
+            <el-dropdown trigger="click" @command="(cmd: 'edit' | 'password' | 'delete') => rowCommand(cmd, row as LdapUser)">
               <el-button :icon="IconMenu" :aria-label="t('ldapUsers.table.columns.actions')" text />
               <template #dropdown>
                 <el-dropdown-menu>
                   <el-dropdown-item command="edit" :icon="IconPenToSquare">
                     {{ t('ldapUsers.rowActions.edit') }}
+                  </el-dropdown-item>
+                  <el-dropdown-item command="password" :icon="IconKey">
+                    {{ t('ldapUsers.rowActions.setPassword') }}
                   </el-dropdown-item>
                   <el-dropdown-item command="delete" :icon="IconTrash" class="danger-item" divided>
                     {{ t('ldapUsers.rowActions.delete') }}
@@ -153,6 +170,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useLdapUsersStore } from '~/stores/useLdapUsersStore'
 import EditUserDialog from '~/components/ldap/EditUserDialog.vue'
+import SetPasswordDialog from '~/components/ldap/SetPasswordDialog.vue'
 import BatchDeleteConfirmDialog from '~/components/ldap/BatchDeleteConfirmDialog.vue'
 import type { LdapUser } from '~/types/ldapUser'
 import type { LdapUserUpdate } from '~/stores/useLdapUsersStore'
@@ -172,6 +190,9 @@ const { confirm } = useConfirm()
 const selectedUsers = ref<LdapUser[]>([])
 const editingUser = ref<LdapUser | null>(null)
 const editDialogVisible = ref(false)
+const passwordUser = ref<LdapUser | null>(null)
+const passwordDialogVisible = ref(false)
+const passwordLoading = ref(false)
 const usersToDeleteBatch = ref<LdapUser[]>([])
 const batchDeleteDialogVisible = ref(false)
 const batchDeleteLoading = ref(false)
@@ -309,6 +330,38 @@ const saveUser = async (update: LdapUserUpdate): Promise<void> => {
     notify.success(t('ldapUsers.notify.userUpdated', { uid }))
   } catch {
     notify.error(t('ldapUsers.notify.updateFailed'))
+  }
+}
+
+const rowCommand = (cmd: 'edit' | 'password' | 'delete', user: LdapUser): void => {
+  if (cmd === 'edit') editUser(user)
+  else if (cmd === 'password') {
+    passwordUser.value = user
+    passwordDialogVisible.value = true
+  } else confirmDelete(user)
+}
+
+// The list does not know leader and board accounts: the backend refuses them (403)
+const savePassword = async (password: string): Promise<void> => {
+  if (!passwordUser.value) return
+  const uid = passwordUser.value.uid
+  passwordLoading.value = true
+  try {
+    await store.setPassword(uid, password)
+    passwordDialogVisible.value = false
+    passwordUser.value = null
+    notify.success(t('ldapUsers.notify.passwordSet', { uid }))
+  } catch (err) {
+    const status = (err as { statusCode?: number; status?: number })?.statusCode ?? (err as { status?: number })?.status
+    notify.error(
+      status === 403
+        ? t('ldapUsers.notify.passwordForbidden')
+        : status === 502
+          ? t('ldapUsers.notify.passwordWriteback')
+          : t('ldapUsers.notify.passwordFailed')
+    )
+  } finally {
+    passwordLoading.value = false
   }
 }
 

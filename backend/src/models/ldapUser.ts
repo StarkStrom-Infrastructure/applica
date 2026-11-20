@@ -37,6 +37,16 @@ export const LdapUserUpdateSchema = z.object({
 
 export type LdapUserUpdate = z.infer<typeof LdapUserUpdateSchema>
 
+/** Operator-set password: no control characters (also keeps newlines out of LDAP and JSON logs) */
+export const LdapUserPasswordSchema = z.object({
+  password: z
+    .string()
+    .min(12, 'At least 12 characters')
+    .max(128, 'At most 128 characters')
+    // eslint-disable-next-line no-control-regex
+    .refine((v) => !/[\u0000-\u001f\u007f-\u009f]/.test(v), 'No control characters'),
+})
+
 /**
  * Search filters for querying LDAP users
  */

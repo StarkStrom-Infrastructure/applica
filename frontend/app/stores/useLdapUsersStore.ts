@@ -25,6 +25,8 @@ export const useLdapUsersStore = defineStore('ldapUsers', () => {
   const logger = useLogger('LdapUsersStore')
   const users = ref<LdapUser[]>([])
   const loading = ref(false)
+  // memberUid count of the member group, only in answers to a membership filter
+  const memberGroupSize = ref<number | null>(null)
   const error = ref<string | null>(null)
   const selectedUserIds = ref<Set<string>>(new Set())
   const currentFilter = ref<LdapUserFilter>({
@@ -40,13 +42,14 @@ export const useLdapUsersStore = defineStore('ldapUsers', () => {
       const filterParams = filter || currentFilter.value
       currentFilter.value = filterParams
 
-      const response = await useNuxtApp().$api<{ users?: LdapUser[] }>('/ldap/users', {
+      const response = await useNuxtApp().$api<{ users?: LdapUser[]; memberGroupSize?: number }>('/ldap/users', {
         query: {
           ...filterParams,
         },
       })
 
       users.value = response.users || []
+      memberGroupSize.value = response.memberGroupSize ?? null
       return users.value
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to fetch users'
@@ -66,6 +69,14 @@ export const useLdapUsersStore = defineStore('ldapUsers', () => {
       logger.error('Failed to fetch user', { uid, err })
       return null
     }
+  }
+
+  // Set a user's password (never kept in the store)
+  const setPassword = async (uid: string, password: string): Promise<void> => {
+    await useNuxtApp().$api(`/ldap/users/${encodeURIComponent(uid)}/password`, {
+      method: 'PUT',
+      body: { password },
+    })
   }
 
   // Update user
@@ -208,6 +219,7 @@ export const useLdapUsersStore = defineStore('ldapUsers', () => {
   return {
     // State
     users,
+    memberGroupSize,
     loading,
     error,
     selectedUserIds,
@@ -217,6 +229,7 @@ export const useLdapUsersStore = defineStore('ldapUsers', () => {
     fetchUsers,
     fetchUserByUid,
     updateUser,
+    setPassword,
     deleteUser,
     deleteUsersBatch,
     removeMemberGroupBatch,
