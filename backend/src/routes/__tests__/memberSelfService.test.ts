@@ -617,7 +617,9 @@ describe('board member list: consent filter', () => {
       await call('GET', `/api/members?publicationConsent=${state}`, token)
       return new PgDialect().sqlToQuery(lookups[0] as never).sql
     }
-    expect(await sqlOf('given')).toBe('"members"."publication_consent_at" is not null')
+    // A consent to be re-confirmed (no stored version, none listed here) is not "given"
+    expect(await sqlOf('given')).toBe('("members"."publication_consent_at" is not null and not ("members"."publication_consent_at" is not null and "members"."publication_consent_version" is null))')
+    expect(await sqlOf('reconfirm')).toBe('("members"."publication_consent_at" is not null and "members"."publication_consent_version" is null)')
     expect(await sqlOf('withdrawn')).toBe('("members"."publication_consent_at" is null and "members"."publication_consent_withdrawn_at" is not null)')
     expect(await sqlOf('unanswered')).toBe('("members"."publication_consent_at" is null and "members"."publication_consent_withdrawn_at" is null)')
   })

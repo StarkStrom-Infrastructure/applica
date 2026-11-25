@@ -1,7 +1,7 @@
 import { db } from '../db/index'
 import { isUniqueViolation } from '../db/errors'
 import { members, memberFields, dunningCases, membershipApplications, sepaRuns, sepaRunItems } from '../db/schema'
-import { eq, or, ilike, isNull, isNotNull, and, sql, desc, inArray, ne, type SQL } from 'drizzle-orm'
+import { eq, or, ilike, isNull, isNotNull, and, sql, desc, inArray, ne, not, type SQL } from 'drizzle-orm'
 import type {
   RawMember,
   InsertMemberType,
@@ -12,7 +12,7 @@ import type {
   PublicationConsentState,
 } from '../models/member'
 import { clearBankDetailsForTransfer } from '../models/member'
-import { currentLegalTexts } from '../common/declarations'
+import { currentLegalTexts, publicationNeedsReconfirm } from '../common/declarations'
 import type { LdapUserUpdate } from '../models/ldapUser'
 import { logger } from '../common/logger'
 import { normalisePhoneNumber } from '../common/phone'
@@ -57,6 +57,8 @@ async function entryUuidOf(ldapUid: string, existing?: Client): Promise<string |
 }
 
 export type MemberWithMaskedBank = Omit<RawMember, 'ibanEncrypted' | 'bicEncrypted'> & {
+  /** Consent given under a bundled text version: the board treats it as not given until re-confirmed */
+  publicationReconfirm: boolean
   ibanMasked: string | null
   bic: string | null
 }
@@ -71,6 +73,7 @@ export function toMaskedMember(member: RawMember): MemberWithMaskedBank {
   const { ibanEncrypted, bicEncrypted, ...rest } = member
   return {
     ...rest,
+    publicationReconfirm: publicationNeedsReconfirm(rest.publicationConsentAt, rest.publicationConsentVersion),
     ibanMasked: maskIban(decryptSafe(ibanEncrypted)),
     bic: decryptSafe(bicEncrypted),
   }
@@ -180,8 +183,16 @@ export async function getMembers(filter?: MemberFilterType): Promise<MemberWithM
       }
     }
 
+    const stale = currentLegalTexts().reconfirmPublication
+    const reconfirm = and(
+      isNotNull(members.publicationConsentAt),
+      stale.length > 0 ? or(isNull(members.publicationConsentVersion), inArray(members.publicationConsentVersion, stale)) : isNull(members.publicationConsentVersion)
+    ) as SQL
     if (filter?.publicationConsent === 'given') {
-      conditions.push(isNotNull(members.publicationConsentAt))
+      // Valid consent only: a bundled one waits for re-confirmation
+      conditions.push(and(isNotNull(members.publicationConsentAt), not(reconfirm)))
+    } else if (filter?.publicationConsent === 'reconfirm') {
+      conditions.push(reconfirm)
     } else if (filter?.publicationConsent === 'withdrawn') {
       conditions.push(and(isNull(members.publicationConsentAt), isNotNull(members.publicationConsentWithdrawnAt)))
     } else if (filter?.publicationConsent === 'unanswered') {
@@ -262,7 +273,7 @@ export type OwnMember = Pick<
   | 'emergencyContactName' | 'emergencyContactPhone'
   | 'membershipType' | 'isHonoraryMember' | 'membershipStartDate' | 'membershipEndDate'
   | 'accountHolder' | 'ibanMasked' | 'bic' | 'paymentMethod'
-> & { publicationConsent: PublicationConsentState; publicationConsentAt: Date | null; publicationConsentVersion: string | null; publicationConsentWithdrawnAt: Date | null; publicationConsentWithdrawnVersion: string | null }
+> & { publicationConsent: PublicationConsentState; publicationReconfirm: boolean; publicationConsentAt: Date | null; publicationConsentVersion: string | null; publicationConsentWithdrawnAt: Date | null; publicationConsentWithdrawnVersion: string | null }
 
 /** given / withdrawn / unanswered from the consent columns */
 export function publicationConsentState(row: Pick<RawMember, 'publicationConsentAt' | 'publicationConsentWithdrawnAt'>): PublicationConsentState {
@@ -325,6 +336,7 @@ function toOwnMember(row: RawMember): OwnMember {
   const m = toMaskedMember(row)
   return {
     publicationConsent: publicationConsentState(row),
+    publicationReconfirm: publicationNeedsReconfirm(row.publicationConsentAt, row.publicationConsentVersion),
     publicationConsentAt: row.publicationConsentAt,
     publicationConsentVersion: row.publicationConsentVersion,
     publicationConsentWithdrawnAt: row.publicationConsentWithdrawnAt,
@@ -433,7 +445,8 @@ export async function setOwnPublicationConsent(
   const texts = currentLegalTexts()
   const version = texts.version
   // Same answer again: nothing to overwrite (keeps the original time and version), nothing to audit
-  if (given === Boolean(row.publicationConsentAt) && (given || row.publicationConsentWithdrawnAt)) {
+  // (a consent that needs re-confirmation is not the same answer: giving it again renews time and version)
+  if (given === Boolean(row.publicationConsentAt) && (given || row.publicationConsentWithdrawnAt) && !publicationNeedsReconfirm(row.publicationConsentAt, row.publicationConsentVersion)) {
     return { member: toOwnMember(row), id: row.id, version, unchanged: true }
   }
   // Consent only to a text that is shown; withdrawing stays possible
@@ -1132,10 +1145,18 @@ async function createLdapUser(
       homeDirectory: `/home/users/${uid}`,
       loginShell: '/bin/false',
       objectClass: ['inetOrgPerson', 'posixAccount', 'top'],
-      userPassword: ldapUserService.hashPassword(tempPassword),
     }
 
+    // userPassword is MAY in inetOrgPerson: add the entry without it, then let
+    // the server hash the password (Password Modify exop). Until it is set the
+    // entry has no password and cannot bind.
     await client.add(dn, userEntry)
+    try {
+      await ldapUserService.setUserPassword(client, dn, tempPassword)
+    } catch (err) {
+      await client.del(dn).catch(() => undefined)
+      throw err
+    }
     
     // Add user to default groups if configured
     if (ldapConfig.defaultGroups.length > 0) {

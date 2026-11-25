@@ -40,6 +40,8 @@ export type OwnMember = {
   bic: string | null
   paymentMethod: 'direct_debit' | 'transfer'
   publicationConsent: 'given' | 'withdrawn' | 'unanswered'
+  /** Given under a bundled text version: not valid until given again */
+  publicationReconfirm: boolean
   publicationConsentAt: string | null
   publicationConsentVersion: string | null
   publicationConsentWithdrawnAt: string | null

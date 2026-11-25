@@ -23,3 +23,12 @@ describe('matchesPublicationFilter', () => {
     expect(matchesPublicationFilter(unanswered, 'unanswered')).toBe(true)
   })
 })
+
+describe('re-confirmation', () => {
+  const stale = { ...given, publicationReconfirm: true }
+  test('a consent to be re-confirmed is not given', () => {
+    expect(publicationConsentOf(stale)).toBe('reconfirm')
+    expect(matchesPublicationFilter(stale, 'given')).toBe(false)
+    expect(matchesPublicationFilter(stale, 'reconfirm')).toBe(true)
+  })
+})

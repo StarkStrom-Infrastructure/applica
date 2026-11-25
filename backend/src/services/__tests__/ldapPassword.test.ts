@@ -35,10 +35,10 @@ function fakeAuthentik(opts: { users?: string[]; setStatus?: number } = {}): { c
   return { calls, fetchFn }
 }
 
-const modifies: { dn: string; changes: { modification: { type: string; values: string[] } }[] }[] = []
+const exops: { oid: string; value: Buffer }[] = []
 const client = {
-  modify: async (dn: string, changes: never[]): Promise<void> => {
-    modifies.push({ dn, changes })
+  exop: async (oid: string, value: Buffer): Promise<void> => {
+    exops.push({ oid, value })
   },
 } as never
 
@@ -46,7 +46,7 @@ let bindResults: boolean[] = []
 const binds: { dn: string; password: string }[] = []
 let restore: () => void = () => undefined
 beforeEach(() => {
-  modifies.length = 0
+  exops.length = 0
   binds.length = 0
   restore = overrideLdap({
     createLdapClient: async (): Promise<never> =>
@@ -80,15 +80,14 @@ const withAuthentik = (): void => {
 }
 
 describe('setLdapUserPassword without authentik', () => {
-  test('replaces userPassword with an SSHA hash, never the plain password', async () => {
+  test('sets the password with the Password Modify exop, cleartext and never pre-hashed', async () => {
     expect(await setLdapUserPassword(client, user, PASSWORD)).toBe('ldap')
-    expect(modifies).toHaveLength(1)
-    expect(modifies[0].dn).toBe(user.dn)
-    const mod = modifies[0].changes[0] as unknown as { operation: string; modification: { type: string; values: string[] } }
-    expect(mod.operation).toBe('replace')
-    expect(mod.modification.type).toBe('userPassword')
-    expect(mod.modification.values[0]).toStartWith('{SSHA}')
-    expect(JSON.stringify(modifies)).not.toContain(PASSWORD)
+    expect(exops).toHaveLength(1)
+    expect(exops[0].oid).toBe('1.3.6.1.4.1.4203.1.11.1')
+    const body = exops[0].value
+    expect(body.includes(Buffer.from(user.dn))).toBe(true)
+    expect(body.includes(Buffer.from(PASSWORD))).toBe(true)
+    expect(body.toString()).not.toContain('{SSHA}')
   })
 })
 
@@ -101,7 +100,7 @@ describe('setLdapUserPassword with authentik', () => {
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['GET /api/v3/core/users/?username=anna', 'POST /api/v3/core/users/7/set_password/'])
     expect(JSON.parse(calls[1].body ?? '{}')).toEqual({ password: PASSWORD })
     expect(binds).toEqual([{ dn: user.dn, password: PASSWORD }])
-    expect(modifies).toEqual([])
+    expect(exops).toEqual([])
   })
 
   test('the bind may need a moment: retried', async () => {
@@ -118,7 +117,7 @@ describe('setLdapUserPassword with authentik', () => {
     expect(err.status).toBe(502)
     expect(err.message).toContain('LDAP writeback did not happen')
     expect(err.message).not.toContain(PASSWORD)
-    expect(modifies).toEqual([])
+    expect(exops).toEqual([])
   })
 
   test('user not in authentik: falls back to the direct LDAP write', async () => {
@@ -126,7 +125,7 @@ describe('setLdapUserPassword with authentik', () => {
     const { calls, fetchFn } = fakeAuthentik({ users: [] })
     expect(await setLdapUserPassword(client, user, PASSWORD, { fetchFn, delayMs: 0 })).toBe('ldap')
     expect(calls).toHaveLength(1)
-    expect(modifies).toHaveLength(1)
+    expect(exops).toHaveLength(1)
     expect(binds).toEqual([])
   })
 
@@ -134,7 +133,7 @@ describe('setLdapUserPassword with authentik', () => {
     withAuthentik()
     const err = await setLdapUserPassword(client, user, PASSWORD, { fetchFn: fakeAuthentik({ setStatus: 403 }).fetchFn, delayMs: 0 }).catch((e) => e)
     expect(err.status).toBe(502)
-    expect(modifies).toEqual([])
+    expect(exops).toEqual([])
   })
 })
 

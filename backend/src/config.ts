@@ -265,6 +265,9 @@ const schema = z.object({
   RETENTION_MEMBER_DELETE_YEARS: offOrPositive,
   RETENTION_DRY_RUN: flag(false),
   AUDIT_LOG_RETENTION_MONTHS: int(1, 24),
+  ACCOUNT_LIFECYCLE_MODE: oneOf(['off', 'report', 'enforce'], 'off'),
+  ACCOUNT_LIFECYCLE_GRACE_DAYS: int(0, 30),
+  ACCOUNT_LIFECYCLE_DORMANT_MONTHS: int(1, 12),
 
   LEGAL_TEXTS_DIR: optionalTrimmed,
 
@@ -441,6 +444,11 @@ function build(v: Parsed, isProduction: boolean) {
       footer: v.DUNNING_FOOTER,
       fromEmail: v.DUNNING_FROM_EMAIL,
       semesterFeeCents: v.DUNNING_SEMESTER_FEE_CENTS,
+    },
+    accountLifecycle: {
+      mode: v.ACCOUNT_LIFECYCLE_MODE,
+      graceDays: v.ACCOUNT_LIFECYCLE_GRACE_DAYS,
+      dormantMonths: v.ACCOUNT_LIFECYCLE_DORMANT_MONTHS,
     },
     retention: {
       applicationUnconfirmedDays: v.APPLICATION_UNCONFIRMED_DAYS,

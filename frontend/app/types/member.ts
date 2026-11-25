@@ -49,6 +49,8 @@ export type Member = {
   /** Consent to publish photos and name; null = not given or withdrawn */
   publicationConsentAt?: string | null
   publicationConsentVersion?: string | null
+  /** Consent given under a bundled text version: not valid until re-confirmed */
+  publicationReconfirm?: boolean
   publicationConsentWithdrawnAt?: string | null
   publicationConsentWithdrawnVersion?: string | null
   createdAt: string

@@ -1,5 +1,4 @@
-import { Client, Change, Attribute } from 'ldapts'
-import { createHash, randomBytes } from 'crypto'
+import { Client, Change, Attribute, BerWriter } from 'ldapts'
 import { ldapConfig } from '../ldap'
 import { logger } from '../common/logger'
 import type { LdapUser, LdapUserUpdate, LdapUserFilter } from '../models/ldapUser'
@@ -81,17 +80,23 @@ function buildSearchFilter(filter: LdapUserFilter): string {
   return `(&${filters.join('')})`
 }
 
+/** Password Modify extended operation (RFC 3062) */
+const PASSWORD_MODIFY_OID = '1.3.6.1.4.1.4203.1.11.1'
+
 /**
- * Hash a password for userPassword (SSHA, salted SHA-1): the initial password
- * of a new user, and the operator-set password of an existing one
- * (ldapPassword.ts; the only place where Applica writes a password of an
- * existing user).
+ * Set the password of an entry with the Password Modify extended operation.
+ * The cleartext goes to the server, which hashes it itself (olcPasswordHash,
+ * ppolicy HashCleartext) and can enforce its quality rules; Applica never
+ * builds a hash. Used for the initial password of a new user and for the
+ * operator-set password of an existing one (ldapPassword.ts).
  */
-export function hashPassword(password: string): string {
-  const salt = randomBytes(16)
-  const hash = createHash('sha1').update(password).update(salt).digest()
-  const ssha = Buffer.concat([hash, salt])
-  return `{SSHA}${ssha.toString('base64')}`
+export async function setUserPassword(client: Client, dn: string, password: string): Promise<void> {
+  const writer = new BerWriter()
+  writer.startSequence()
+  writer.writeString(dn, 0x80) // userIdentity
+  writer.writeString(password, 0x82) // newPasswd
+  writer.endSequence()
+  await client.exop(PASSWORD_MODIFY_OID, writer.buffer)
 }
 
 /**

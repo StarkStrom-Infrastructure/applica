@@ -70,7 +70,14 @@ const withConsistentOrder = (set: { order: DeclarationKey[]; items: Partial<Reco
 
 const versionId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,19}$/, 'must be 1-20 characters of letters, digits, ".", "_" or "-" (it is stored in a varchar(20))')
 
-const currentSchema = z.object({ version: versionId, privacyNote: z.string().min(1), ...setShape }).superRefine(withConsistentOrder)
+const currentSchema = z
+  .object({
+    version: versionId,
+    privacyNote: z.string().min(1),
+    // Versions whose stored publication consent was given bundled with the mandatory declarations: to be re-confirmed (Art. 7 Abs. 4 DSGVO)
+    reconfirmPublication: z.array(versionId).default([]),
+    ...setShape,
+  }).superRefine(withConsistentOrder)
 const archiveSchema = z
   .object({ version: versionId.optional(), privacyNote: z.string().optional(), ...setShape })
   .superRefine(withConsistentOrder)
@@ -78,6 +85,7 @@ const archiveSchema = z
 export type LegalTexts = {
   version: string
   privacyNote: string
+  reconfirmPublication: string[]
   order: DeclarationKey[]
   items: Record<DeclarationKey, Declaration>
   /** Earlier versions by id */
@@ -146,6 +154,7 @@ export function loadLegalTextsFrom(dir: string): LegalTexts {
   return {
     version: current.version,
     privacyNote: current.privacyNote,
+    reconfirmPublication: current.reconfirmPublication,
     order: current.order,
     items: complete(current.items, currentPath),
     archive,
@@ -156,7 +165,7 @@ export function loadLegalTextsFrom(dir: string): LegalTexts {
 function loadSamples(): LegalTexts {
   const path = 'i18n/locales/de/declarations.json'
   const sample = parse(currentSchema, sampleTexts, path)
-  return { version: sample.version, privacyNote: sample.privacyNote, order: sample.order, items: complete(sample.items, path), archive: {}, source: null }
+  return { version: sample.version, privacyNote: sample.privacyNote, reconfirmPublication: sample.reconfirmPublication, order: sample.order, items: complete(sample.items, path), archive: {}, source: null }
 }
 
 let loaded: LegalTexts | null = null
@@ -204,4 +213,14 @@ export function declarationBody(key: DeclarationKey, name: string, set: Declarat
 export function missingVersions(used: Iterable<string>): string[] {
   const texts = initLegalTexts()
   return [...new Set(used)].filter((v) => v !== texts.version && !texts.archive[v]).sort()
+}
+
+/**
+ * A stored publication consent that must be given again: it carries no text
+ * version (from before versions were stored) or one listed in the current
+ * file's `reconfirmPublication`. It is not treated as valid until then.
+ */
+export function publicationNeedsReconfirm(consentAt: Date | string | null | undefined, version: string | null | undefined): boolean {
+  if (!consentAt) return false
+  return !version || initLegalTexts().reconfirmPublication.includes(version)
 }

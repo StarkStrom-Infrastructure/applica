@@ -1,18 +1,19 @@
-/** Photo/video/social media consent: given, withdrawn, or no answer stored yet */
-export type PublicationConsentState = 'given' | 'withdrawn' | 'unanswered'
+/** Photo/video/social media consent: given, withdrawn, no answer yet, or given under a bundled text and to be re-confirmed */
+export type PublicationConsentState = 'given' | 'withdrawn' | 'unanswered' | 'reconfirm'
 export type PublicationConsentFilter = 'all' | PublicationConsentState
 
-export function publicationConsentOf(m: {
+type ConsentFields = {
   publicationConsentAt?: string | null
   publicationConsentWithdrawnAt?: string | null
-}): PublicationConsentState {
-  if (m.publicationConsentAt) return 'given'
+  publicationReconfirm?: boolean
+}
+
+/** 'given' means a valid consent: one waiting for re-confirmation counts as not given */
+export function publicationConsentOf(m: ConsentFields): PublicationConsentState {
+  if (m.publicationConsentAt) return m.publicationReconfirm ? 'reconfirm' : 'given'
   return m.publicationConsentWithdrawnAt ? 'withdrawn' : 'unanswered'
 }
 
-export function matchesPublicationFilter(
-  m: { publicationConsentAt?: string | null; publicationConsentWithdrawnAt?: string | null },
-  filter: PublicationConsentFilter
-): boolean {
+export function matchesPublicationFilter(m: ConsentFields, filter: PublicationConsentFilter): boolean {
   return filter === 'all' || publicationConsentOf(m) === filter
 }

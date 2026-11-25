@@ -23,6 +23,8 @@ import { auditLog } from '../db/schema'
 /** Every action that is stored in audit_log (the list filter accepts only these) */
 export const AUDIT_ACTIONS = [
   'ACCESS_DENIED',
+  'ACCOUNT_LIFECYCLE_LOCKED',
+  'ACCOUNT_LIFECYCLE_UNLOCKED',
   'APPLICATION_BANK_DETAILS_READ',
   'AUTH_FAILED',
   // Historic: written by the removed member IBAN export; old rows stay readable
@@ -110,6 +112,7 @@ export const useAuditLog = (): {
   logLdapUserUpdated: (uid: string, changedFields: string[], operatorUid?: string) => void
   logLdapUserDeleted: (uid: string, operatorUid?: string) => void
   logLdapUserMemberGroupRemoved: (uid: string, operatorUid?: string) => void
+  logAccountLifecycle: (kind: 'locked' | 'unlocked', uid: string, details: { group: boolean; authentik: boolean }, operatorUid?: string) => void
   logLdapUserCreated: (uid: string, operatorUid?: string) => void
   logSlackRefreshed: (operatorUid?: string) => void
   logAuthenticationAttempt: (username: string, success: boolean, reason?: string, ip?: string) => void
@@ -298,6 +301,18 @@ export const useAuditLog = (): {
   /**
    * Log removal of an LDAP user from the member group
    */
+  /** Account lifecycle: a left member's account was locked (group removal, authentik off) or unlocked again */
+  const logAccountLifecycle = (
+    kind: 'locked' | 'unlocked',
+    uid: string,
+    details: { group: boolean; authentik: boolean },
+    operatorUid?: string
+  ): void => {
+    const action = kind === 'locked' ? 'ACCOUNT_LIFECYCLE_LOCKED' : 'ACCOUNT_LIFECYCLE_UNLOCKED'
+    logger.warn(`AUDIT: account lifecycle ${kind}`, { action, operator: operatorUid || 'system', timestamp: new Date().toISOString() })
+    persist({ action, actorUid: operatorUid || 'system', targetType: 'ldap_user', details: { ldapUid: uid, ...details } })
+  }
+
   const logLdapUserMemberGroupRemoved = (
     uid: string,
     operatorUid?: string
@@ -525,6 +540,7 @@ export const useAuditLog = (): {
     logLdapUserUpdated,
     logLdapUserDeleted,
     logLdapUserMemberGroupRemoved,
+    logAccountLifecycle,
     logSlackRefreshed,
     logAuthenticationAttempt,
     logPasswordChanged,

@@ -246,7 +246,7 @@ export const MemberFilter = z.object({
     z.string().transform(val => val === 'true')
   ]).optional(),
   // Photo/video/social media consent: given, withdrawn or no answer stored yet
-  publicationConsent: z.enum(PUBLICATION_CONSENT_STATES).optional(),
+  publicationConsent: z.enum([...PUBLICATION_CONSENT_STATES, 'reconfirm']).optional(),
   limit: z.coerce.number().int().positive().max(5000).default(50).optional(),
 })
 

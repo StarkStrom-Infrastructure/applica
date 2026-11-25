@@ -1,11 +1,11 @@
-import { Change, Attribute, type Client } from 'ldapts'
+import { type Client } from 'ldapts'
 import { HTTPException } from 'hono/http-exception'
 import { StatusCodes } from 'http-status-codes'
 import { createLdapClient, safeUnbind } from '../ldap'
 import { logger } from '../common/logger'
 import { authentikConfig } from './authentikRecovery'
 import { setAuthentikPassword } from './authentikUsers'
-import { hashPassword } from './ldapUserService'
+import { setUserPassword } from './ldapUserService'
 
 /**
  * Operator-set password of an existing LDAP user.
@@ -15,7 +15,8 @@ import { hashPassword } from './ldapUserService'
  * hold its own hash from a recovery flow, which a plain LDAP write would
  * leave valid. authentik writes the new password back to LDAP; an LDAP bind
  * as the user then proves the writeback happened. A user authentik does not
- * know yet, or no authentik at all: userPassword is replaced directly (SSHA).
+ * know yet, or no authentik at all: the password is set directly via the Password Modify
+ * extended operation (the server hashes it).
  *
  * The caller has already checked the target (assertLdapTargetAllowed). The
  * password is never logged or returned.
@@ -41,9 +42,7 @@ async function bindWorks(dn: string, password: string): Promise<boolean> {
 }
 
 async function writeLdapPassword(client: Client, dn: string, password: string): Promise<void> {
-  await client.modify(dn, [
-    new Change({ operation: 'replace', modification: new Attribute({ type: 'userPassword', values: [hashPassword(password)] }) }),
-  ])
+  await setUserPassword(client, dn, password)
 }
 
 export async function setLdapUserPassword(

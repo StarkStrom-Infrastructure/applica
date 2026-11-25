@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { resetConfig } from '../../config'
@@ -11,6 +11,7 @@ import {
   initLegalTexts,
   loadLegalTextsFrom,
   missingVersions,
+  publicationNeedsReconfirm,
   resetLegalTexts,
 } from '../declarations'
 
@@ -175,4 +176,38 @@ describe('validation', () => {
     fails({ 'declarations.json': valid('v2'), 'declarations-archive/v2.json': valid('v2') }, /must not also be archived/))
   test('an archive file with a broken schema names the file', () =>
     fails({ 'declarations.json': valid('v2'), 'declarations-archive/v1.json': { order: [], items: {} } }, /v1\.json/))
+})
+
+describe('publicationNeedsReconfirm', () => {
+  const dirs: string[] = []
+  afterEach(() => {
+    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true })
+  })
+
+  const withList = (list: string[] | undefined): void => {
+    const dir = mkdtempSync(join(tmpdir(), 'reconfirm-'))
+    dirs.push(dir)
+    const current = JSON.parse(readFileSync(join(EXAMPLE, 'declarations.json'), 'utf8'))
+    writeFileSync(join(dir, 'declarations.json'), JSON.stringify({ ...current, ...(list ? { reconfirmPublication: list } : {}) }))
+    useEnv({ LEGAL_TEXTS_DIR: dir })
+  }
+
+  test('defaults to an empty list; only a missing version needs re-confirmation then', () => {
+    withList(undefined)
+    expect(initLegalTexts().reconfirmPublication).toEqual([])
+    expect(publicationNeedsReconfirm(new Date(), null)).toBe(true)
+    expect(publicationNeedsReconfirm(new Date(), '2026-11c')).toBe(false)
+  })
+
+  test('listed versions need it, others do not', () => {
+    withList(['2026-11', '2026-11b'])
+    expect(publicationNeedsReconfirm(new Date(), '2026-11b')).toBe(true)
+    expect(publicationNeedsReconfirm(new Date(), '2026-11c')).toBe(false)
+  })
+
+  test('no consent given means nothing to re-confirm', () => {
+    withList(['2026-11'])
+    expect(publicationNeedsReconfirm(null, '2026-11')).toBe(false)
+    expect(publicationNeedsReconfirm(null, null)).toBe(false)
+  })
 })

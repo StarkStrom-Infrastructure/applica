@@ -41,7 +41,8 @@
       "publicationConsentWithdraw": "Einwilligung zur Veröffentlichung widerrufen",
       "publicationConsentNone": "Keine Einwilligung",
       "notes": "Notizen",
-      "publicationConsentWithdrawnOn": "Einwilligung widerrufen am {date}"
+      "publicationConsentWithdrawnOn": "Einwilligung widerrufen am {date}",
+      "publicationConsentReconfirm": "Einwilligung vom {date}, neu zu bestätigen"
     },
     "form": {
       "title": {
@@ -279,7 +280,8 @@
           "terminated": "Beendet"
         },
         "publicationWithdrawn": "Einwilligung widerrufen",
-        "publicationUnanswered": "Noch keine Antwort"
+        "publicationUnanswered": "Noch keine Antwort",
+        "publicationReconfirm": "Neu bestätigen"
       },
       "table": {
         "empty": "Keine Mitglieder gefunden.",
@@ -333,7 +335,9 @@
         "courseId": "Studiengang-ID",
         "ldapUid": "LDAP-UID",
         "createdAt": "Erstellt am",
-        "updatedAt": "Aktualisiert am"
+        "updatedAt": "Aktualisiert am",
+        "publicationConsentVersion": "Fassung der Einwilligung",
+        "publicationReconfirm": "Einwilligung neu bestätigen"
       },
       "notify": {
         "memberCreated": "Mitglied erfolgreich erstellt",

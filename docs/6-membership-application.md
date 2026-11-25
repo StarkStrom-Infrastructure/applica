@@ -199,6 +199,15 @@ bilingual; it is rendered in the language of the board member who accepted.
 - Publication of photos and name is a separate, optional consent. Ticking
   it is not a condition of the membership. Field leaders and the board see
   it in the member list (column, filter) and the member detail.
+  Time and text version are stored (`publication_consent_at`,
+  `publication_consent_version`); members withdraw in the portal, the board
+  in the member form. Consents given bundled with the mandatory declarations
+  are not valid: list their text versions as `"reconfirmPublication": [...]`
+  in the current `declarations.json` (members without a stored version count
+  as well). They show as "to be re-confirmed" (list, filter, detail, CSV
+  columns `publicationReconfirm`, `publicationConsentVersion`) and in the
+  portal with a banner; the member confirms again or declines. No e-mails
+  are sent and no migration is needed, the flag is derived.
 - Only the fields of the paper form are asked for. The landline stays
   optional, as are course, degree, semester, fields of interest and the
   emergency contact (name and phone only together); the university mail

@@ -83,6 +83,7 @@ async function answer(given: boolean): Promise<void> {
 const consentState = computed(() => {
   const c = m.value
   if (!c) return ''
+  if (c.publicationConsent === 'given' && c.publicationReconfirm) return t('myData.consent.state.reconfirm', { date: date(c.publicationConsentAt) })
   if (c.publicationConsent === 'given') return t('myData.consent.state.given', { date: date(c.publicationConsentAt), version: show(c.publicationConsentVersion) })
   if (c.publicationConsent === 'withdrawn') return t('myData.consent.state.withdrawn', { date: date(c.publicationConsentWithdrawnAt), version: show(c.publicationConsentWithdrawnVersion) })
   return t('myData.consent.state.unanswered')
@@ -116,10 +117,10 @@ const address = computed(() => [street.value, town.value].filter(Boolean).join('
 
     <template v-else-if="m">
       <el-alert
-        v-if="m.publicationConsent === 'unanswered' && !bannerDismissed"
+        v-if="(m.publicationConsent === 'unanswered' || m.publicationReconfirm) && !bannerDismissed"
         type="info"
-        :title="t('myData.consent.banner.title')"
-        :description="t('myData.consent.banner.text')"
+        :title="t(m.publicationReconfirm ? 'myData.consent.reconfirmBanner.title' : 'myData.consent.banner.title')"
+        :description="t(m.publicationReconfirm ? 'myData.consent.reconfirmBanner.text' : 'myData.consent.banner.text')"
         :close-text="t('myData.consent.banner.dismiss')"
         show-icon
         class="consent-banner mb-4"
@@ -184,7 +185,7 @@ const address = computed(() => [street.value, town.value].filter(Boolean).join('
           <p class="text-xs opacity-70 mb-3">{{ t('myData.consent.versionLine', { version: consentText.version }) }}</p>
         </template>
         <p class="font-medium mb-3">{{ consentState }}</p>
-        <el-button type="primary" :disabled="m.publicationConsent === 'given' || consentBusy || !consentText" @click="answer(true)">{{ t('myData.consent.give') }}</el-button>
+        <el-button type="primary" :disabled="(m.publicationConsent === 'given' && !m.publicationReconfirm) || consentBusy || !consentText" @click="answer(true)">{{ t('myData.consent.give') }}</el-button>
         <el-button :disabled="m.publicationConsent === 'withdrawn' || consentBusy" @click="answer(false)">{{ m.publicationConsent === 'unanswered' ? t('myData.consent.decline') : t('myData.consent.withdraw') }}</el-button>
         <p class="text-xs opacity-70 mt-3">{{ t('myData.consent.withdrawNote') }}</p>
       </div>

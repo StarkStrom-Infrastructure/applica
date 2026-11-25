@@ -41,7 +41,8 @@
       "publicationConsentWithdraw": "Withdraw publication consent",
       "publicationConsentNone": "No consent",
       "notes": "Notes",
-      "publicationConsentWithdrawnOn": "Consent withdrawn on {date}"
+      "publicationConsentWithdrawnOn": "Consent withdrawn on {date}",
+      "publicationConsentReconfirm": "Consent of {date}, to be re-confirmed"
     },
     "form": {
       "title": {
@@ -279,7 +280,8 @@
           "terminated": "Terminated"
         },
         "publicationWithdrawn": "Consent withdrawn",
-        "publicationUnanswered": "No answer yet"
+        "publicationUnanswered": "No answer yet",
+        "publicationReconfirm": "To be re-confirmed"
       },
       "table": {
         "empty": "No members found.",
@@ -333,7 +335,9 @@
         "courseId": "Course ID",
         "ldapUid": "LDAP UID",
         "createdAt": "Created At",
-        "updatedAt": "Updated At"
+        "updatedAt": "Updated At",
+        "publicationConsentVersion": "Consent text version",
+        "publicationReconfirm": "Consent needs re-confirmation"
       },
       "notify": {
         "memberCreated": "Member created successfully",

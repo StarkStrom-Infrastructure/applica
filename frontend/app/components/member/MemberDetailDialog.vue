@@ -103,7 +103,7 @@
           <div>
             <label class="text-sm font-semibold text-text-secondary">{{ t('members.fields.publicationConsent') }}</label>
             <p class="text-text-color">
-              {{ member.publicationConsentAt ? t('members.fields.publicationConsentGiven', { date: formatDate(member.publicationConsentAt) }) : member.publicationConsentWithdrawnAt ? t('members.fields.publicationConsentWithdrawnOn', { date: formatDate(member.publicationConsentWithdrawnAt) }) : t('members.fields.publicationConsentNone') }}
+              {{ member.publicationReconfirm ? t('members.fields.publicationConsentReconfirm', { date: formatDate(member.publicationConsentAt ?? null) }) : member.publicationConsentAt ? t('members.fields.publicationConsentGiven', { date: formatDate(member.publicationConsentAt) }) : member.publicationConsentWithdrawnAt ? t('members.fields.publicationConsentWithdrawnOn', { date: formatDate(member.publicationConsentWithdrawnAt) }) : t('members.fields.publicationConsentNone') }}
             </p>
           </div>
           <div>

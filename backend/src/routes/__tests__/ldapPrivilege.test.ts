@@ -51,6 +51,11 @@ const fakeClient = {
   modify: async (dn: string): Promise<void> => {
     modified.push(dn)
   },
+  // Password Modify exop: userIdentity (the DN) is in the request body
+  exop: async (_oid: string, value: Buffer): Promise<void> => {
+    const dn = Object.values(people).find((p) => value.includes(Buffer.from(p.dn)))?.dn
+    if (dn) modified.push(dn)
+  },
   del: async (dn: string): Promise<void> => {
     deleted.push(dn)
   },

@@ -179,6 +179,7 @@
           <el-select v-model="publicationFilter" class="w-48" :aria-label="t('members.fields.publicationConsent')">
             <el-option value="all" :label="t('members.page.filter.publicationAll')" />
             <el-option value="given" :label="t('members.page.filter.publicationYes')" />
+            <el-option value="reconfirm" :label="t('members.page.filter.publicationReconfirm')" />
             <el-option value="withdrawn" :label="t('members.page.filter.publicationWithdrawn')" />
             <el-option value="unanswered" :label="t('members.page.filter.publicationUnanswered')" />
           </el-select>
@@ -250,6 +251,7 @@
         <el-table-column :label="t('members.fields.publicationConsent')" min-width="130">
           <template #default="{ row }">
             <el-tag v-if="publicationConsentOf(row) === 'given'" type="success">{{ t('common.yes') }}</el-tag>
+            <el-tag v-else-if="publicationConsentOf(row) === 'reconfirm'" type="danger">{{ t('members.page.filter.publicationReconfirm') }}</el-tag>
             <el-tag v-else-if="publicationConsentOf(row) === 'withdrawn'" type="warning">{{ t('members.page.filter.publicationWithdrawn') }}</el-tag>
             <el-tag v-else type="info">{{ t('members.page.filter.publicationUnanswered') }}</el-tag>
           </template>
@@ -518,6 +520,8 @@ const exportMembersCsv = async (): Promise<void> => {
     { key: 'briefedAboutClub', label: t('members.fields.briefedAboutClub') },
     { key: 'briefedAboutSecurity', label: t('members.fields.briefedAboutSecurity') },
     { key: 'publicationConsentAt', label: t('members.fields.publicationConsent') },
+    { key: 'publicationConsentVersion', label: t('members.page.csv.publicationConsentVersion') },
+    { key: 'publicationReconfirm', label: t('members.page.csv.publicationReconfirm') },
     { key: 'paymentMethod', label: t('members.fields.paymentMethod') },
     { key: 'accountHolder', label: t('members.fields.accountHolder') },
     { key: 'ibanMasked', label: t('members.fields.iban') },

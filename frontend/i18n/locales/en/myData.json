@@ -58,7 +58,8 @@
       "state": {
         "given": "You gave consent (on {date}, version {version}).",
         "withdrawn": "You withdrew consent (on {date}, version {version}).",
-        "unanswered": "No answer is stored yet."
+        "unanswered": "No answer is stored yet.",
+        "reconfirm": "Your earlier consent (of {date}) was collected together with the mandatory declarations and no longer applies. Please confirm it again or decline."
       },
       "give": "Give consent",
       "withdraw": "Withdraw",
@@ -72,6 +73,10 @@
         "title": "Please answer: photos, videos and social media",
         "text": "The paper application only let you object. Please tell us here whether we may publish photos, videos and posts showing you. Answering is voluntary and does not affect your membership.",
         "dismiss": "Later"
+      },
+      "reconfirmBanner": {
+        "title": "Please confirm your consent again: photos, videos and social media",
+        "text": "Your earlier consent was collected together with the mandatory declarations, which is not allowed. Until you confirm, we will not show you on photos. Answering is voluntary and does not affect your membership."
       }
     }
   }

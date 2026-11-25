@@ -58,7 +58,8 @@
       "state": {
         "given": "Du hast eingewilligt (am {date}, Fassung {version}).",
         "withdrawn": "Du hast widerrufen (am {date}, Fassung {version}).",
-        "unanswered": "Dazu liegt noch keine Antwort vor."
+        "unanswered": "Dazu liegt noch keine Antwort vor.",
+        "reconfirm": "Deine frühere Einwilligung (vom {date}) wurde zusammen mit den Pflichterklärungen eingeholt und gilt nicht mehr. Bitte bestätige sie neu oder lehne ab."
       },
       "give": "Einwilligen",
       "withdraw": "Widerrufen",
@@ -72,6 +73,10 @@
         "title": "Bitte um deine Antwort: Fotos, Videos und Social Media",
         "text": "Im Papierantrag konntest du nur widersprechen. Bitte sag uns hier, ob wir Fotos, Videos und Beiträge mit dir veröffentlichen dürfen. Die Antwort ist freiwillig und hat keinen Einfluss auf deine Mitgliedschaft.",
         "dismiss": "Später"
+      },
+      "reconfirmBanner": {
+        "title": "Bitte bestätige deine Einwilligung neu: Fotos, Videos und Social Media",
+        "text": "Deine frühere Einwilligung wurde zusammen mit den Pflichterklärungen eingeholt. Das darf sie nicht sein. Bis zu deiner Bestätigung zeigen wir dich nicht auf Fotos. Die Antwort ist freiwillig und hat keinen Einfluss auf deine Mitgliedschaft."
       }
     }
   }
