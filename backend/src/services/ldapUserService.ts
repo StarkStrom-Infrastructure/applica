@@ -470,3 +470,41 @@ export async function removeUidFromGroup(client: Client, groupDn: string, uid: s
     throw err
   }
 }
+
+/**
+ * Removes the uid from every LDAP_MEMBER_LIST_GROUPS group (they follow the
+ * member group). Matches the stored memberUid case-insensitively; not present
+ * counts as success. A failing group never throws: it is counted and logged
+ * with the group DN only.
+ */
+export async function removeUidFromListGroups(client: Client, uid: string): Promise<{ removed: number; failed: number }> {
+  let removed = 0
+  let failed = 0
+  for (const dn of ldapConfig.memberListGroups) {
+    try {
+      const stored = [...(await getMemberGroupUids(client, dn))].find((u) => u.toLowerCase() === uid.toLowerCase())
+      if (stored) {
+        await removeUidFromGroup(client, dn, stored)
+        removed++
+      }
+    } catch (err) {
+      failed++
+      logger.warn('Failed to remove uid from member list group', { groupDn: dn, err: err instanceof Error ? err.name : 'error' })
+    }
+  }
+  return { removed, failed }
+}
+
+/** Adds the uid to a group; already present counts as success */
+export async function addUidToGroup(client: Client, groupDn: string, uid: string): Promise<void> {
+  try {
+    await client.modify(
+      groupDn,
+      new Change({ operation: 'add', modification: new Attribute({ type: 'memberUid', values: [uid] }) })
+    )
+  } catch (err) {
+    const message = err instanceof Error ? `${err.name} ${err.message}` : String(err)
+    if (/TypeOrValueExists|AttributeOrValueExists|already exists/i.test(message)) return
+    throw err
+  }
+}

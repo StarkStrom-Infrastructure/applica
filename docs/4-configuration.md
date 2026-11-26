@@ -41,6 +41,7 @@ mode is on.
 | `LDAP_MEMBER_GROUP_KEEP_UIDS` | empty | Semicolon-separated uids (case-insensitive) that are never offered as `orphan` for removal from the member group, e.g. service accounts |
 | `LDAP_PEOPLE_OU` | `ou=people` | Where new user accounts are created, relative to the base DN |
 | `LDAP_DEFAULT_GROUPS` | empty | Semicolon-separated group DNs new users are added to |
+| `LDAP_MEMBER_LIST_GROUPS` | empty | Semicolon-separated group DNs (`memberUid`) that follow the member group: a uid removed from `LDAP_MEMBER_GROUP_DN` (account lifecycle lock, batch removal) is removed from these too, a rollback adds it back. Failures there are logged and never block the removal |
 | `LDAP_START_TLS` | `false` | Upgrade an `ldap://` connection with STARTTLS. In production either this or an `ldaps://` URL is required, otherwise the backend logs an error at startup. |
 | `LDAP_OP_TIMEOUT` | `5000` | Timeout of LDAP operations in ms |
 

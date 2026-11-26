@@ -20,6 +20,7 @@ for (const [key, value] of Object.entries({
   LDAP_BOARD_DN: 'cn=board,dc=example,dc=org',
   LDAP_MEMBER_GROUP_DN: 'cn=Mitglied,dc=example,dc=org',
   LDAP_MEMBER_GROUP_KEEP_UIDS: 'SvcAcct',
+  LDAP_MEMBER_LIST_GROUPS: 'cn=list,dc=example,dc=org;cn=list2,dc=example,dc=org',
   JWT_SECRET: 'test-secret-test-secret-test-secret',
   FRONTEND_ORIGIN: 'https://portal.example.org',
   TRUST_PROXY: 'true',
@@ -32,6 +33,9 @@ for (const [key, value] of Object.entries({
 resetConfig()
 const SECRET = process.env['JWT_SECRET'] as string
 const MEMBER_DN = 'cn=Mitglied,dc=example,dc=org'
+const LIST_DN = 'cn=list,dc=example,dc=org'
+const LIST2_DN = 'cn=list2,dc=example,dc=org'
+const failingDns = new Set<string>()
 
 const groups: Record<string, string[]> = {}
 const people: Record<string, { dn: string; mail: string }> = {}
@@ -51,9 +55,13 @@ const fakeClient = {
     }
   },
   modify: async (dn: string, change: never): Promise<void> => {
+    if (failingDns.has(dn)) throw new Error('LDAP down')
     modifies.push({ dn, change })
-    const c = change as { modification: { values: string[] } }
-    groups[dn] = (groups[dn] ?? []).filter((u) => !c.modification.values.includes(u))
+    const c = change as { operation: string; modification: { values: string[] } }
+    if (c.operation === 'add') {
+      if ((groups[dn] ?? []).includes(c.modification.values[0] as string)) throw new Error('TypeOrValueExists')
+      groups[dn] = [...(groups[dn] ?? []), ...c.modification.values]
+    } else groups[dn] = (groups[dn] ?? []).filter((u) => !c.modification.values.includes(u))
   },
   unbind: async (): Promise<void> => undefined,
 }
@@ -130,6 +138,9 @@ beforeEach(() => {
   // active: in the group with an open membership; gone: ended; stray: no member row
   groups[MEMBER_DN] = ['active', 'gone', 'stray', 'Mixed', 'today', 'boss', 'lead', 'svcacct', 'ghost']
   for (const u of ['lead', 'boss', 'active', 'gone', 'stray', 'left', 'Mixed', 'today', 'svcacct']) people[u] = person(u)
+  failingDns.clear()
+  groups[LIST_DN] = ['gone', 'MIXED', 'other']
+  groups[LIST2_DN] = ['gone']
   modifies.length = 0
   selectRows = [
     { ldapUid: 'active', endDate: null },
@@ -175,13 +186,13 @@ describe('POST /ldap/users/batch/remove-member-group', () => {
   test('removes candidates from the member group only, with the stored memberUid spelling', async () => {
     const res = await call('POST', path, 'boss', { uids: ['gone', 'stray', 'mixed'] })
     expect(res.status).toBe(200)
-    expect(modifies.length).toBe(3)
-    for (const m of modifies) {
-      expect(m.dn).toBe(MEMBER_DN)
+    const memberMods = modifies.filter((m) => m.dn === MEMBER_DN)
+    expect(memberMods.length).toBe(3)
+    for (const m of memberMods) {
       expect(m.change.operation).toBe('delete')
       expect(m.change.modification.type).toBe('memberUid')
     }
-    expect(modifies.map((m) => m.change.modification.values[0]).sort()).toEqual(['Mixed', 'gone', 'stray'])
+    expect(memberMods.map((m) => m.change.modification.values[0]).sort()).toEqual(['Mixed', 'gone', 'stray'])
   })
 
   test('refuses active members, today, board, leader, kept and uids without account', async () => {
@@ -221,7 +232,7 @@ describe('POST /ldap/users/batch/remove-member-group', () => {
     expect(body.alreadyRemoved).toEqual(['left'])
     expect(body.successful).toEqual(['gone'])
     expect(body.removedCount).toBe(1)
-    expect(modifies.length).toBe(1)
+    expect(modifies.filter((m) => m.dn === MEMBER_DN).length).toBe(1)
   })
 
   test('writes an audit entry per removed uid', async () => {
@@ -239,6 +250,74 @@ describe('POST /ldap/users/batch/remove-member-group', () => {
     const audits = calls.filter((a) => a[0] === 'AUDIT: LDAP user removed from member group').map((a) => a[1] as Record<string, unknown>)
     expect(audits.map((a) => a['ldapUid'])).toEqual(['gone', 'stray'])
     expect(audits.every((a) => a['operator'] === 'boss' && a['action'] === 'LDAP_USER_MEMBER_GROUP_REMOVED')).toBe(true)
+  })
+})
+
+describe('member list groups', () => {
+  const path = '/api/ldap/users/batch/remove-member-group'
+
+  test('batch removal also removes the uid from every list group, case-insensitively, with the stored spelling', async () => {
+    const res = await call('POST', path, 'boss', { uids: ['gone', 'mixed'] })
+    expect(res.status).toBe(200)
+    expect(groups[LIST_DN]).toEqual(['other'])
+    expect(groups[LIST2_DN]).toEqual([])
+    expect(modifies.filter((m) => m.dn === LIST_DN).map((m) => m.change.modification.values[0]).sort()).toEqual(['MIXED', 'gone'])
+    expect(((await res.json()) as { listGroupFailures: number }).listGroupFailures).toBe(0)
+  })
+
+  test('a uid that is not in a list group counts as success', async () => {
+    const res = await call('POST', path, 'boss', { uids: ['stray'] })
+    expect(res.status).toBe(200)
+    expect(modifies.filter((m) => m.dn !== MEMBER_DN)).toEqual([])
+  })
+
+  test('a failing list group does not undo or block the member group removal', async () => {
+    failingDns.add(LIST_DN)
+    const res = await call('POST', path, 'boss', { uids: ['gone'] })
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as { successful: string[]; failed: unknown[]; listGroupFailures: number }
+    expect(body.successful).toEqual(['gone'])
+    expect(body.failed).toEqual([])
+    expect(body.listGroupFailures).toBe(1)
+    expect(groups[MEMBER_DN]).not.toContain('gone')
+    expect(groups[LIST2_DN]).toEqual([])
+  })
+
+  test('without LDAP_MEMBER_LIST_GROUPS only the member group is touched', async () => {
+    const saved = process.env['LDAP_MEMBER_LIST_GROUPS']
+    delete process.env['LDAP_MEMBER_LIST_GROUPS']
+    resetConfig()
+    try {
+      const res = await call('POST', path, 'boss', { uids: ['gone'] })
+      expect(res.status).toBe(200)
+      expect(modifies.every((m) => m.dn === MEMBER_DN)).toBe(true)
+      expect(groups[LIST_DN]).toContain('gone')
+    } finally {
+      process.env['LDAP_MEMBER_LIST_GROUPS'] = saved
+      resetConfig()
+    }
+  })
+
+  test('lockAccount removes the uid from the list groups, a list failure does not stop the lock', async () => {
+    const { lockAccount } = await import('../../services/accountLifecycle')
+    failingDns.add(LIST2_DN)
+    expect(await lockAccount(fakeClient as never, 'gone', new Date())).toBe(true)
+    expect(groups[MEMBER_DN]).not.toContain('gone')
+    expect(groups[LIST_DN]).not.toContain('gone')
+    expect(groups[LIST2_DN]).toContain('gone')
+  })
+
+  test('unlockAccount adds the uid back to member and list groups, already present is fine', async () => {
+    const { unlockAccount } = await import('../../services/accountLifecycle')
+    people['gone'] = person('gone')
+    groups[MEMBER_DN] = ['active']
+    groups[LIST_DN] = ['other']
+    groups[LIST2_DN] = ['gone']
+    const res = await unlockAccount('gone')
+    expect(res.group).toBe(true)
+    expect(groups[MEMBER_DN]).toContain('gone')
+    expect(groups[LIST_DN]).toContain('gone')
+    expect(groups[LIST2_DN]).toEqual(['gone'])
   })
 })
 

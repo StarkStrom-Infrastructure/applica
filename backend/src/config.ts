@@ -201,6 +201,7 @@ const schema = z.object({
   LDAP_MEMBER_GROUP_KEEP_UIDS: optional,
   LDAP_PEOPLE_OU: withDefault('ou=people'),
   LDAP_DEFAULT_GROUPS: optional,
+  LDAP_MEMBER_LIST_GROUPS: optional,
   LDAP_OP_TIMEOUT: int(1, 5_000, { zeroIsDefault: true }),
   LDAP_START_TLS: flag(false),
 
@@ -375,6 +376,7 @@ function build(v: Parsed, isProduction: boolean) {
       memberGroupKeepUids: (v.LDAP_MEMBER_GROUP_KEEP_UIDS ?? '').split(';').map((u) => u.trim().toLowerCase()).filter((u) => u.length > 0),
       peopleOu: v.LDAP_PEOPLE_OU,
       defaultGroups: (v.LDAP_DEFAULT_GROUPS ?? '').split(';').map((g) => g.trim()).filter((g) => g.length > 0),
+      memberListGroups: (v.LDAP_MEMBER_LIST_GROUPS ?? '').split(';').map((g) => g.trim()).filter((g) => g.length > 0),
       opTimeout: v.LDAP_OP_TIMEOUT,
       startTls: v.LDAP_START_TLS,
     },

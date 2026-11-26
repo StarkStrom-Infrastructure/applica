@@ -28,6 +28,7 @@ import {
   getMembershipStatus,
   getMemberGroupUids,
   removeUidFromGroup,
+  removeUidFromListGroups,
 } from '../services/ldapUserService'
 
 export const app = new Hono().basePath('/ldap/users')
@@ -341,6 +342,7 @@ app.post('/batch/remove-member-group', zValidator('json', LdapUserBatchRemoveMem
       const successful: string[] = []
       const alreadyRemoved: string[] = []
       const failed: Array<{ uid: string; error: string }> = []
+      let listGroupFailures = 0
       const { logLdapUserMemberGroupRemoved } = useAuditLog()
 
       const seen = new Set<string>()
@@ -372,6 +374,9 @@ app.post('/batch/remove-member-group', zValidator('json', LdapUserBatchRemoveMem
           }
           await removeUidFromGroup(ldapClient, memberDn, stored)
           successful.push(uid)
+          // Groups that follow the member group: a failure there does not undo the removal
+          const lists = await removeUidFromListGroups(ldapClient, stored)
+          if (lists.failed > 0) listGroupFailures++
           logLdapUserMemberGroupRemoved(stored, operatorUid)
         } catch (err) {
           const error = err instanceof Error ? err.message : String(err)
@@ -384,11 +389,13 @@ app.post('/batch/remove-member-group', zValidator('json', LdapUserBatchRemoveMem
         total: uids.length,
         successful: successful.length,
         failed: failed.length,
+        listGroupFailures,
       })
 
       return c.json(
         {
           message: `${successful.length}/${uids.length} users removed from the member group`,
+          listGroupFailures,
           removedCount: successful.length,
           successful,
           alreadyRemoved,

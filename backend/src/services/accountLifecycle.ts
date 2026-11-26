@@ -1,4 +1,4 @@
-import { Client, Change, Attribute } from 'ldapts'
+import type { Client } from 'ldapts'
 import { isNotNull } from 'drizzle-orm'
 import { db } from '../db/index'
 import { members } from '../db/schema'
@@ -8,7 +8,7 @@ import { getConfig } from '../config'
 import { withLdap } from '../withLdap'
 import { berlinDay } from './sepaMandate'
 import { assertLdapTargetAllowed } from './ldapGuard'
-import { getLdapUserByUid, getMemberGroupUids, getMembershipStatus, removeUidFromGroup } from './ldapUserService'
+import { getLdapUserByUid, getMemberGroupUids, getMembershipStatus, removeUidFromGroup, removeUidFromListGroups, addUidToGroup } from './ldapUserService'
 import { listActiveAuthentikAccounts, setAuthentikActive, type AuthentikAccount } from './authentikLifecycle'
 import { authentikEnabled } from './authentikRecovery'
 import { useAuditLog } from './auditLog'
@@ -151,19 +151,6 @@ export function classifyAccounts(input: LifecycleInput): { report: Omit<AccountL
   }
 }
 
-async function addUidToGroup(client: Client, groupDn: string, uid: string): Promise<void> {
-  try {
-    await client.modify(
-      groupDn,
-      new Change({ operation: 'add', modification: new Attribute({ type: 'memberUid', values: [uid] }) })
-    )
-  } catch (err) {
-    const message = err instanceof Error ? `${err.name} ${err.message}` : String(err)
-    if (/TypeOrValueExists|AttributeOrValueExists|already exists/i.test(message)) return
-    throw err
-  }
-}
-
 async function gather(client: Client, config: AccountLifecycleConfig, now: Date): Promise<LifecycleInput & { stored: Map<string, string> }> {
   const rows = (
     await db.select({ ldapUid: members.ldapUid, endDate: members.membershipEndDate }).from(members).where(isNotNull(members.ldapUid))
@@ -238,7 +225,7 @@ export async function runAccountLifecycle(
 }
 
 /** Locks one account; false when the member row changed meanwhile (rejoined, end date moved) */
-async function lockAccount(client: Client, uid: string, now: Date): Promise<boolean> {
+export async function lockAccount(client: Client, uid: string, now: Date): Promise<boolean> {
   const status = await getMembershipStatus(client, uid, now)
   if (!status || status.status !== 'exited') return false
   const groupDn = ldapConfig.memberDn
@@ -248,6 +235,9 @@ async function lockAccount(client: Client, uid: string, now: Date): Promise<bool
     await removeUidFromGroup(client, groupDn, storedInGroup)
     group = true
   }
+  // Groups that follow the member group: a failure there never blocks the lock
+  const lists = await removeUidFromListGroups(client, uid)
+  if (lists.failed > 0) logger.warn('Account lifecycle: member list groups not fully cleaned', { failed: lists.failed })
   let authentik = false
   if (authentikEnabled()) {
     const res = await setAuthentikActive(uid, false)
@@ -269,6 +259,7 @@ export async function unlockAccount(uid: string, operatorUid = 'system'): Promis
       await addUidToGroup(client, groupDn, user.uid)
       group = true
     }
+    for (const dn of ldapConfig.memberListGroups) await addUidToGroup(client, dn, user.uid)
     let authentik = false
     if (authentikEnabled()) authentik = (await setAuthentikActive(user.uid, true)) === 'changed'
     useAuditLog().logAccountLifecycle('unlocked', user.uid, { group, authentik }, operatorUid)
