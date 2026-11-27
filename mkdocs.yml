@@ -8,6 +8,11 @@ edit_uri: edit/master/docs/
 
 nav:
   - Home: index.md
+  - Handbuch:
+      - Übersicht: handbuch/index.md
+      - Mitglieder: handbuch/mitglieder.md
+      - Unterweiser und Bereichsleiter: handbuch/unterweiser.md
+      - Vorstand: handbuch/vorstand.md
   - Features: 1-features.md
   - Development: 2-development.md
   - Test stack: 3-test-stack.md
@@ -51,6 +56,7 @@ theme:
 
 markdown_extensions:
   - admonition
+  - pymdownx.details
   - pymdownx.highlight
   - pymdownx.inlinehilite
   - pymdownx.superfences

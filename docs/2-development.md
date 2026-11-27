@@ -122,6 +122,31 @@ The test says so when it happens rather than reporting a missing element.
 It runs in CI as its own workflow, because starting the stack takes minutes
 where the other checks take seconds.
 
+## Screenshots
+
+The pictures in the [user guide](handbuch/index.md) (`docs/assets/screenshots/`)
+are generated, never taken by hand:
+
+```bash
+cd e2e && bun install && bunx playwright install chromium
+bun run screenshots       # needs Docker and Node 22+; takes a few minutes
+```
+
+`e2e/screenshots/take.mjs` starts the [test stack](3-test-stack.md) as its own
+compose project (`compose.yml` next to it sets the fictional club
+"Musterverein", a board group and the instructors), seeds fixed dummy data
+(`ldap.ldif`; legal texts from `docs/examples/legal-texts/`), signs in as member, instructor, field leader
+and board, photographs every page in light and dark mode and removes the
+stack again. Only the PNG files change. A running test stack has to be
+stopped first (same ports). `--keep` leaves the stack up, `--reuse` skips
+start and seeding of such a stack, `--only=board,member` takes a few groups.
+
+Dates that come from the clock (signature day, SEPA collection date, audit
+log times) differ from run to run. The workflow `.github/workflows/screenshots.yml`
+runs the script on every release and weekly, and opens a pull request when
+pictures changed. A new page for the guide needs a new shot in `take.mjs`
+(`GROUPS`) and no more.
+
 ## Security and lint workflows
 
 Besides the build, CI runs these on every pull request:

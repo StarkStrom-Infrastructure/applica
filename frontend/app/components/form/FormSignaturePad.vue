@@ -22,18 +22,27 @@ const canvas = ref<HTMLCanvasElement | null>(null)
 const isEmpty = ref(true)
 let pad: SignaturePad | null = null
 
+let observer: ResizeObserver | null = null
+let sizedFor = ''
+
 /**
  * The canvas needs its pixel size set for the device's pixel ratio.
  * Resizing clears the drawing, so the current signature is restored after.
+ * A hidden container (closed dialog, inactive step) has no width: skip it,
+ * the observer calls this again once the canvas gets a size.
  */
 function resize(): void {
   const el = canvas.value
   if (!el || !pad) return
 
-  const data = pad.toData()
   const ratio = Math.max(window.devicePixelRatio || 1, 1)
-  el.width = el.offsetWidth * ratio
-  el.height = props.height * ratio
+  const size = canvasPixelSize(el.clientWidth, props.height, ratio)
+  if (!size || `${size.width}x${size.height}` === sizedFor) return
+  sizedFor = `${size.width}x${size.height}`
+
+  const data = pad.toData()
+  el.width = size.width
+  el.height = size.height
   el.getContext('2d')?.scale(ratio, ratio)
   pad.clear()
   if (data.length > 0) {
@@ -67,10 +76,15 @@ onMounted(() => {
     emit('update:modelValue', isEmpty.value ? '' : (pad?.toDataURL('image/png') ?? ''))
   })
   resize()
+  // Also fires when a hidden container becomes visible; window resize alone
+  // misses that. Window resize still covers a changed devicePixelRatio.
+  observer = new ResizeObserver(resize)
+  observer.observe(canvas.value)
   window.addEventListener('resize', resize)
 })
 
 onBeforeUnmount(() => {
+  observer?.disconnect()
   window.removeEventListener('resize', resize)
   pad?.off()
 })

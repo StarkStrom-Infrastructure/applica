@@ -1,0 +1,18 @@
+# Layered over docker-compose.test.yml by take.mjs: the club of the
+# screenshots, a separate board group, the instructors and member self-service
+services:
+  backend:
+    environment:
+      - ORG_NAME=Musterverein e.V.
+      - ORG_SHORT_NAME=Musterverein
+      - DUNNING_FOOTER=Musterverein e. V.
+      - DUNNING_BANK_DETAILS=IBAN DE02 1203 0000 0000 2020 51
+      - LDAP_BOARD_DN=cn=board,ou=group,dc=example,dc=com
+      - INSTRUCTION_CONFIRMER_GROUPS=cn=instructors,ou=group,dc=example,dc=com
+      - MEMBER_SELF_SERVICE=true
+      # A run can be exported the day after its prenotifications
+      - SEPA_CREDITOR_IBAN=DE02120300000000202051
+      - SEPA_PRENOTIFICATION_DAYS=1
+      - APPLICATION_RATE_LIMIT=50
+    volumes:
+      - ./docs/examples/legal-texts:/legal-texts:ro

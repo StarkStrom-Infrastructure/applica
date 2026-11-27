@@ -1,0 +1,66 @@
+name: Screenshots
+
+# Takes the pictures of the user guide again (e2e/screenshots/take.mjs) and
+# opens a pull request when they changed. Starts the whole test stack, so it
+# runs on releases and weekly, not on every push.
+on:
+  release:
+    types: [published]
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screenshots
+  cancel-in-progress: false
+
+jobs:
+  screenshots:
+    name: Take screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Install test dependencies
+        working-directory: ./e2e
+        run: bun install --frozen-lockfile
+
+      - name: Install Chromium
+        working-directory: ./e2e
+        run: bunx playwright install --with-deps chromium
+
+      # Starts the stack, takes the pictures and removes the stack again
+      - name: Take the screenshots
+        working-directory: ./e2e
+        run: bun run screenshots
+
+      - name: Open a pull request for changed pictures
+        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
+        with:
+          add-paths: docs/assets/screenshots
+          branch: docs/screenshots
+          delete-branch: true
+          commit-message: "docs: update screenshots"
+          title: "docs: update screenshots"
+          body: |
+            The pictures of the user guide, taken again by `e2e/screenshots/take.mjs`.
+            Check that they show no real data and no error messages.

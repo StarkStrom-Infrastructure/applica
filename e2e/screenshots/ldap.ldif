@@ -1,0 +1,44 @@
+# Added by take.mjs on top of bootstrap.ldif: the board, the instructors
+# group (filled once the members exist) and two portal users
+dn: cn=board,ou=group,dc=example,dc=com
+cn: board
+gidNumber: 502
+objectClass: posixGroup
+objectClass: top
+memberUid: vorstand
+
+dn: cn=instructors,ou=group,dc=example,dc=com
+cn: instructors
+gidNumber: 503
+objectClass: posixGroup
+objectClass: top
+
+dn: cn=Max Mustermann,ou=people,dc=example,dc=com
+cn: Max Mustermann
+gidNumber: 502
+givenName: Max
+sn: Mustermann
+homeDirectory: /home/users/vorstand
+loginShell: /bin/false
+objectClass: inetOrgPerson
+objectClass: posixAccount
+objectClass: top
+uid: vorstand
+uidNumber: 1100
+mail: vorstand@example.org
+userPassword: test123
+
+dn: cn=Hanna Beispiel,ou=people,dc=example,dc=com
+cn: Hanna Beispiel
+gidNumber: 500
+givenName: Hanna
+sn: Beispiel
+homeDirectory: /home/users/feldleiter
+loginShell: /bin/false
+objectClass: inetOrgPerson
+objectClass: posixAccount
+objectClass: top
+uid: feldleiter
+uidNumber: 1101
+mail: feldleiter@example.org
+userPassword: test123
