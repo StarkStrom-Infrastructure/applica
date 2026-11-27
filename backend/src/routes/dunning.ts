@@ -11,6 +11,8 @@ import { composeDunningEmail, generateDunningPdf, type DunningLetter } from '../
 import {
   DunningDryRun,
   DunningFilter,
+  DunningManual,
+  DunningManualUpdate,
   DunningPreview,
   DunningSecondNotice,
   DunningSend,
@@ -149,6 +151,21 @@ app.post('/dunning/:id/return-notice/preview/pdf', IdParam, zValidator('json', D
 
 app.post('/dunning/:id/return-notice', IdParam, zValidator('json', DunningSecondNotice), async (c) => {
   await dunningService.sendReturnNotice(c.req.valid('param').id, c.req.valid('json'), await signerOf(c))
+  return c.json({ ok: true })
+})
+
+app.post('/dunning/manual', zValidator('json', DunningManual), async (c) => {
+  const { memberId, ...input } = c.req.valid('json')
+  return c.json(await dunningService.recordManualCase(memberId, input, await signerOf(c)), StatusCodes.CREATED)
+})
+
+app.put('/dunning/:id/manual', IdParam, zValidator('json', DunningManualUpdate), async (c) => {
+  const { warnings } = await dunningService.updateManualCase(c.req.valid('param').id, c.req.valid('json'), await signerOf(c))
+  return c.json({ ok: true, warnings })
+})
+
+app.delete('/dunning/:id/manual', IdParam, async (c) => {
+  await dunningService.deleteManualCase(c.req.valid('param').id, getOperatorUid(c))
   return c.json({ ok: true })
 })
 

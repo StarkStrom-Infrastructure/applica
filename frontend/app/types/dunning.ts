@@ -1,3 +1,8 @@
+export type ManualChannel = 'email' | 'letter'
+
+/** What a normal notice would have refused; a manual record is saved anyway */
+export type ManualWarning = 'honorary' | 'notMember' | 'exempt'
+
 export type DunningStatus = 'open' | 'paid' | 'cancelled'
 
 export type DunningAccess =
@@ -15,11 +20,14 @@ export type DunningCase = {
   amountCents: number
   chargebackFeeCents: number
   stage: number
-  /** 'sepa_return': opened by a returned direct debit, no notice sent yet */
-  origin?: 'notice' | 'sepa_return'
+  /** 'sepa_return': opened by a returned direct debit, no notice sent yet; 'manual': recorded for a notice sent outside Applica (no PDF) */
+  origin?: 'notice' | 'sepa_return' | 'manual'
   /** false for a return case until the Rücklastschrift-Info went out */
   noticeSent?: boolean
   dueDate: string
+  firstDueDate?: string
+  manualChannel?: ManualChannel | null
+  manualNote?: string | null
   status: DunningStatus
   recipientEmail: string
   firstSentAt: string | null
@@ -49,4 +57,16 @@ export type DunningDryRun = {
   total: number
   hash: string
   skipped: Array<{ memberId: number; reason: string }>
+}
+
+export type DunningManualBody = {
+  semesters: string[]
+  amountCents: number
+  stage: 1 | 2
+  firstSentOn: string
+  firstDueDate: string
+  secondSentOn?: string
+  secondDueDate?: string
+  channel: ManualChannel
+  note?: string
 }

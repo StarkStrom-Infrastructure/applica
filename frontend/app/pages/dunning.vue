@@ -7,11 +7,21 @@
       @done="load"
     />
 
+    <LazyDunningManualDialog
+      v-if="manualVisible"
+      :key="manualCase?.id ?? 'new'"
+      v-model:visible="manualVisible"
+      :case-item="manualCase"
+      @done="load"
+    />
+
     <el-card class="m-4">
       <el-alert v-if="!store.allowed" type="warning" :title="t('dunning.page.noAccess')" :closable="false" show-icon />
       <template v-else>
         <div class="flex flex-wrap items-center justify-between gap-2 pb-4">
           <h1 class="text-xl font-bold m-0">{{ t('dunning.page.title') }}</h1>
+          <div class="flex items-center gap-2">
+          <el-button plain @click="openManual(null)">{{ t('dunning.manual.title') }}</el-button>
           <el-select
             v-model="statusFilter"
             clearable
@@ -21,6 +31,7 @@
           >
             <el-option v-for="s in STATUSES" :key="s" :label="t(`dunning.status.${s}`)" :value="s" />
           </el-select>
+          </div>
         </div>
         <p class="text-sm text-text-secondary mt-0">{{ t('dunning.page.hint') }}</p>
 
@@ -36,6 +47,7 @@
             <template #default="{ row }">
               {{ row.semesters.join(', ') }}
               <el-tag v-if="row.origin === 'sepa_return'" size="small" type="warning">{{ t('dunning.page.sepaReturn') }}</el-tag>
+              <el-tag v-if="isManual(row as DunningCase)" size="small" type="info">{{ t('dunning.page.manual') }}</el-tag>
             </template>
           </el-table-column>
           <el-table-column :label="t('dunning.page.columns.amount')" width="100" align="right">
@@ -70,10 +82,15 @@
                       {{ t('dunning.actions.returnNotice') }}
                     </el-dropdown-item>
                     <template v-else>
-                      <el-dropdown-item command="pdf">{{ t('dunning.actions.pdf') }}</el-dropdown-item>
+                      <el-dropdown-item v-if="hasPdf(row as DunningCase)" command="pdf">{{ t('dunning.actions.pdf') }}</el-dropdown-item>
+                      <el-dropdown-item v-else disabled>{{ t('dunning.page.sentManually') }}</el-dropdown-item>
                       <el-dropdown-item command="second" :disabled="!canSendSecond(row as DunningCase)">
                         {{ t('dunning.actions.second') }}
                       </el-dropdown-item>
+                    </template>
+                    <template v-if="isManual(row as DunningCase) && !row.noticeSent">
+                      <el-dropdown-item command="editManual" divided>{{ t('dunning.actions.editManual') }}</el-dropdown-item>
+                      <el-dropdown-item command="deleteManual">{{ t('dunning.actions.deleteManual') }}</el-dropdown-item>
                     </template>
                     <el-dropdown-item v-if="row.status === 'open'" command="paid" divided>
                       {{ t('dunning.actions.paid') }}
@@ -100,7 +117,7 @@ import type { DunningCase, DunningStatus } from '~/types/dunning'
 
 definePageMeta({ middleware: 'authorized' })
 
-type CaseAction = 'pdf' | 'second' | 'returnNotice' | DunningStatus
+type CaseAction = 'pdf' | 'second' | 'returnNotice' | 'editManual' | 'deleteManual' | DunningStatus
 
 const STATUSES: DunningStatus[] = ['open', 'paid', 'cancelled']
 const STATUS_TAG: Record<DunningStatus, 'warning' | 'success' | 'info'> = {
@@ -112,10 +129,13 @@ const STATUS_TAG: Record<DunningStatus, 'warning' | 'success' | 'info'> = {
 const { t, locale } = useI18n()
 const store = useDunningStore()
 const notify = useNotification()
+const { confirm } = useConfirm()
 
 const statusFilter = ref<DunningStatus | ''>('open')
 const secondVisible = ref(false)
 const selected = ref<DunningCase | null>(null)
+const manualVisible = ref(false)
+const manualCase = ref<DunningCase | null>(null)
 
 const todayIso = (): string => new Date().toLocaleDateString('sv-SE')
 // Due dates are calendar days (YYYY-MM-DD), sent dates are moments in time
@@ -127,6 +147,9 @@ const sentLabel = (at: string | null, by: string | null): string => (at ? `${day
 const isOverdue = (row: DunningCase): boolean => row.status === 'open' && row.dueDate < todayIso()
 // A return case has no PDF and no second notice until the Rücklastschrift-Info went out (the backend refuses too)
 const awaitsReturnNotice = (row: DunningCase): boolean => row.origin === 'sepa_return' && !row.noticeSent
+const isManual = (row: DunningCase): boolean => row.origin === 'manual'
+// A manual case has no PDF until Applica sent a notice for it
+const hasPdf = (row: DunningCase): boolean => !isManual(row) || !!row.noticeSent
 const canSendSecond = (row: DunningCase): boolean => row.stage === 1 && isOverdue(row)
 
 async function load(): Promise<void> {
@@ -137,6 +160,11 @@ async function load(): Promise<void> {
   }
 }
 
+function openManual(row: DunningCase | null): void {
+  manualCase.value = row
+  manualVisible.value = true
+}
+
 async function onAction(action: CaseAction, row: DunningCase): Promise<void> {
   try {
     if (action === 'pdf') {
@@ -144,6 +172,16 @@ async function onAction(action: CaseAction, row: DunningCase): Promise<void> {
     } else if (action === 'second' || action === 'returnNotice') {
       selected.value = row
       secondVisible.value = true
+    } else if (action === 'editManual') {
+      openManual(row)
+    } else if (action === 'deleteManual') {
+      try {
+        await confirm(t('dunning.manual.deleteConfirm'), t('dunning.actions.deleteManual'), { type: 'warning' })
+      } catch {
+        return // dismissed
+      }
+      await store.deleteManual(row.id)
+      await load()
     } else {
       await store.setStatus(row.id, action)
       await load()

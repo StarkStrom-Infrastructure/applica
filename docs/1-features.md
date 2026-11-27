@@ -177,6 +177,21 @@ member list and choose **Dunning notice**. Nothing is sent automatically.
   semester, exempt members, no address, duplicates); the send must present the
   hash of that dry run, so a changed selection or claim is refused. Semesters
   run from 2000 to next year.
+- **Recording manual notices:** the **Dunning** page has **Record reminder**
+  for notices sent outside Applica (manual e-mail or letter), so the state
+  matches reality. Pick member and semesters (as for a normal notice), the
+  amount (prefilled from the semester fee, editable), the stage reached, the
+  date and due date of each notice, the channel and an optional note. It
+  creates a normal case with origin `manual`: no e-mail, no PDF and no stored
+  letter (the row says "sent manually" instead of offering a PDF); the sender
+  is the board user. The open/paid duplicate checks of a normal notice apply
+  both ways, so the member gets no second case for those semesters. Afterwards
+  the case is like any other: the second notice can be sent from Applica once
+  the due date has passed (its text names the first notice's date and due
+  date), and it can be marked paid or cancelled. A recorded case can be
+  corrected or deleted from its menu, only while it is open and Applica has sent nothing for
+  it; both are audit logged (`DUNNING_MANUAL_RECORDED`, `_UPDATED`,
+  `_DELETED`). Other cases cannot be deleted this way.
 - **Status:** an open case becomes paid or cancelled; a closed one only goes
   back to open, with a reason (written to the audit log).
 - **PDF:** the notice is stored as sent (address, name, bank details, amounts)
@@ -218,3 +233,7 @@ and IP address. A failing insert is logged and never blocks the action. Rows
 older than `AUDIT_LOG_RETENTION_MONTHS` (default 24) are deleted by the daily
 retention job. Only the board can read the log, on the *Audit log* page
 (`GET /api/audit-log`); reading it is not logged itself.
+
+## Instructions
+
+Safety and club instructions with signature, confirmation by an instructor, validity and versions: see [Instructions](9-instructions.md).

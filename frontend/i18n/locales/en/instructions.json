@@ -1,0 +1,93 @@
+{
+  "instructions": {
+    "title": "Instructions",
+    "noAccess": "Board, area leads and instructors only.",
+    "tabs": {
+      "overview": "Overview",
+      "confirmations": "Confirmations",
+      "manage": "Instructions"
+    },
+    "status": {
+      "open": "open",
+      "signed": "awaiting confirmation",
+      "done": "valid",
+      "expired": "expired",
+      "outdated": "new version"
+    },
+    "columns": {
+      "member": "Member",
+      "instruction": "Instruction",
+      "signed": "Signed"
+    },
+    "my": {
+      "title": "Instructions",
+      "loadFailed": "Instructions could not be loaded.",
+      "sign": "Sign",
+      "submit": "Sign and submit",
+      "version": "version {version}",
+      "noText": "No text available.",
+      "signHint": "By signing you confirm that you received the instruction. It counts once an instructor or the board has confirmed it.",
+      "signed": "Signed. An instructor still has to confirm it.",
+      "changed": "The instruction changed or is already signed. Please reload.",
+      "failed": "Signing failed.",
+      "confirmedOn": "Confirmed on {date}.",
+      "validUntil": "Valid until {date}.",
+      "validOnce": "Once, does not expire.",
+      "waiting": "Signed on {date}, awaiting confirmation.",
+      "expiredOn": "Expired on {date}.",
+      "outdated": "The content changed, please sign again."
+    },
+    "confirmations": {
+      "hint": "Signed instructions: confirm that the instruction took place. You cannot confirm your own signature.",
+      "empty": "Nothing to confirm.",
+      "confirm": "Confirm",
+      "reject": "Reject",
+      "rejectText": "The signature is deleted and the member has to sign again.",
+      "loadFailed": "The list could not be loaded.",
+      "failed": "Action failed.",
+      "own": "You cannot confirm your own signature."
+    },
+    "paper": {
+      "title": "Instructions on paper",
+      "hint": "Record an instruction received on paper: counts like a confirmed signature, validity runs from the date.",
+      "empty": "No entries.",
+      "receivedOn": "Received on",
+      "note": "Note",
+      "add": "Record",
+      "record": "Record paper",
+      "saved": "Saved.",
+      "failed": "Action failed.",
+      "required": "Instruction and date are required.",
+      "deleteText": "Delete this entry?"
+    },
+    "admin": {
+      "create": "Create instruction",
+      "edit": "Edit instruction",
+      "name": "Name",
+      "description": "Content",
+      "validity": "Validity",
+      "once": "Once",
+      "months": "{n} months",
+      "monthsUnit": "months",
+      "appliesTo": "Applies to",
+      "everyone": "All members",
+      "fieldsPlaceholder": "Areas",
+      "active": "Active",
+      "version": "Version",
+      "bump": "Content changed: new version {version}, everybody signs again",
+      "saved": "Saved.",
+      "failed": "Saving failed.",
+      "assignments": "Assignments",
+      "assignmentsOf": "Assignments: {name}",
+      "assignHint": "Assign single members in addition to the areas.",
+      "noAssignments": "No manual assignments.",
+      "remove": "Remove",
+      "assign": "Assign",
+      "searchMember": "Search member",
+      "onlyMissing": "Only missing or expired",
+      "exportCsv": "Export CSV",
+      "recordPdf": "PDF",
+      "emptyOverview": "No entries."
+    }
+  }
+}

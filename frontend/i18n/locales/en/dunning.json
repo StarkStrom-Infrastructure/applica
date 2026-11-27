@@ -18,7 +18,9 @@
       "paid": "Mark as paid",
       "cancel": "Cancel",
       "reopen": "Reopen",
-      "returnNotice": "Send return-debit notice"
+      "returnNotice": "Send return-debit notice",
+      "editManual": "Edit recorded notice",
+      "deleteManual": "Delete recorded notice"
     },
     "dialog": {
       "firstTitle": "Send reminder",
@@ -75,7 +77,35 @@
         "actions": "Actions"
       },
       "sepaReturn": "Returned debit",
-      "returnNoticePending": "Notice pending"
+      "returnNoticePending": "Notice pending",
+      "manual": "recorded",
+      "sentManually": "Sent manually (no PDF)"
+    },
+    "manual": {
+      "title": "Record reminder",
+      "editTitle": "Edit recorded reminder",
+      "hint": "For reminders sent outside Applica. Nothing is sent and no PDF is created.",
+      "memberSearch": "Search member (at least 2 characters)",
+      "stage": "Stage reached",
+      "stage1": "First reminder",
+      "stage2": "Second reminder",
+      "firstSentOn": "First reminder sent on",
+      "firstDueDate": "Due date of the first reminder",
+      "secondSentOn": "Second reminder sent on",
+      "secondDueDate": "Due date of the second reminder",
+      "channel": "Sent by",
+      "channelEmail": "E-mail",
+      "channelLetter": "Letter",
+      "note": "Note (optional)",
+      "save": "Record",
+      "saved": "Reminder saved",
+      "deleteConfirm": "Delete this record? The member then has no reminder for these semesters.",
+      "warnings": "Saved, but unusual: {details}",
+      "warning": {
+        "honorary": "honorary member",
+        "notMember": "membership does not cover all semesters",
+        "exempt": "exempt from fees"
+      }
     }
   }
 }

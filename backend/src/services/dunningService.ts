@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray, ne } from 'drizzle-orm'
 import { sql } from 'drizzle-orm'
 import { HTTPException } from 'hono/http-exception'
 import { StatusCodes } from 'http-status-codes'
@@ -7,7 +7,14 @@ import { db } from '../db/index'
 import { dunningCases, members, sepaRunItems, sepaRuns } from '../db/schema'
 import { logger } from '../common/logger'
 import { getConfig } from '../config'
-import { semesterPeriod, type DunningClaim, type DunningNoticeOptions, type DunningSkipReason } from '../models/dunning'
+import {
+  manualIssues,
+  semesterPeriod,
+  type DunningClaim,
+  type DunningManualInput,
+  type DunningNoticeOptions,
+  type DunningSkipReason,
+} from '../models/dunning'
 import { useAuditLog } from './auditLog'
 import { composeDunningEmail, generateDunningPdf, letterFromSnapshot, snapshotOf, type DunningLetter, type ReturnLine } from './dunningLetter'
 import { sendMail, type MailContent } from './emailService'
@@ -179,14 +186,31 @@ async function skipReasonFor(
   if (member.isHonoraryMember || member.membershipType === 'honorary') return 'honorary'
   if (!coversSemesters(member, claim.semesters)) return 'notMember'
   if (!recipientOf(member)) return 'noEmail'
+  return overlapReason(executor, member.id, claim.semesters, claim.overridePaid)
+}
+
+/** An open case of the member for one of the semesters blocks; a paid one too, unless overridden */
+async function overlapReason(
+  executor: DunningExecutor,
+  memberId: number,
+  semesters: string[],
+  overridePaid: boolean,
+  exceptCaseId?: number
+): Promise<'duplicate' | 'alreadyPaid' | null> {
   const cases = await executor
     .select({ semesters: dunningCases.semesters, status: dunningCases.status })
     .from(dunningCases)
-    .where(and(eq(dunningCases.memberId, member.id), inArray(dunningCases.status, ['open', 'paid'])))
+    .where(
+      and(
+        eq(dunningCases.memberId, memberId),
+        inArray(dunningCases.status, ['open', 'paid']),
+        exceptCaseId === undefined ? undefined : ne(dunningCases.id, exceptCaseId)
+      )
+    )
   const overlaps = (status: 'open' | 'paid'): boolean =>
-    cases.some((row) => row.status === status && row.semesters.some((s) => claim.semesters.includes(s)))
+    cases.some((row) => row.status === status && row.semesters.some((s) => semesters.includes(s)))
   if (overlaps('open')) return 'duplicate'
-  if (overlaps('paid') && !claim.overridePaid) return 'alreadyPaid'
+  if (overlaps('paid') && !overridePaid) return 'alreadyPaid'
   return null
 }
 
@@ -464,6 +488,9 @@ export async function listCases(status?: DunningCase['status']): Promise<unknown
       origin: dunningCases.origin,
       noticeSent: sql<boolean>`${dunningCases.letterSnapshot} is not null`,
       dueDate: dunningCases.dueDate,
+      firstDueDate: dunningCases.firstDueDate,
+      manualChannel: dunningCases.manualChannel,
+      manualNote: dunningCases.manualNote,
       status: dunningCases.status,
       recipientEmail: dunningCases.recipientEmail,
       firstSentAt: dunningCases.firstSentAt,
@@ -522,6 +549,9 @@ export async function casePdf(id: number): Promise<{ pdf: Uint8Array<ArrayBuffer
   if (row.origin === 'sepa_return' && !row.letterSnapshot) {
     throw new HTTPException(StatusCodes.CONFLICT, { message: 'The return-debit notice was not sent yet' })
   }
+  if (row.origin === 'manual' && !row.letterSnapshot) {
+    throw new HTTPException(StatusCodes.CONFLICT, { message: 'The notice was sent manually, there is no PDF' })
+  }
   const stored = letterFromSnapshot(row.letterSnapshot)
   if (stored) return { pdf: await generateDunningPdf(stored), rebuilt: false }
   logger.warn('Dunning case without letter snapshot, PDF rebuilt from current data', { caseId: id })
@@ -545,4 +575,131 @@ export async function casePdf(id: number): Promise<{ pdf: Uint8Array<ArrayBuffer
     second && row.secondSentAt ? row.secondSentAt : (row.firstSentAt ?? row.createdAt)
   )
   return { pdf: await generateDunningPdf(letter), rebuilt: true }
+}
+
+/** Noon UTC: the same calendar day in every time zone the club's board sits in */
+const atNoon = (date: string): Date => new Date(`${date}T12:00:00Z`)
+
+/** The amount is the board's; it is split into semester fees and extra charges so the later letter adds up */
+function splitAmount(amountCents: number, semesterCount: number): { semesterFeeCents: number; chargebackFeeCents: number } {
+  const fee = getConfig().dunning.semesterFeeCents
+  if (amountCents >= fee * semesterCount) {
+    return { semesterFeeCents: fee, chargebackFeeCents: amountCents - fee * semesterCount }
+  }
+  const each = Math.floor(amountCents / semesterCount)
+  return { semesterFeeCents: each, chargebackFeeCents: amountCents - each * semesterCount }
+}
+
+function manualValues(input: DunningManualInput, signer: Signer): Partial<typeof dunningCases.$inferInsert> {
+  const problem = manualIssues(input, today())
+  if (problem) throw new HTTPException(StatusCodes.BAD_REQUEST, { message: problem })
+  const second = input.stage === 2
+  return {
+    semesters: input.semesters,
+    ...splitAmount(input.amountCents, input.semesters.length),
+    amountCents: input.amountCents,
+    stage: input.stage,
+    dueDate: second ? (input.secondDueDate as string) : input.firstDueDate,
+    firstDueDate: input.firstDueDate,
+    signerName: signer.name,
+    firstSentAt: atNoon(input.firstSentOn),
+    firstSentBy: signer.uid,
+    secondSentAt: second ? atNoon(input.secondSentOn as string) : null,
+    secondSentBy: second ? signer.uid : null,
+    manualChannel: input.channel,
+    manualNote: input.note || null,
+    updatedAt: new Date(),
+  }
+}
+
+async function assertNoOverlap(tx: DunningExecutor, memberId: number, semesters: string[], exceptCaseId?: number): Promise<void> {
+  const reason = await overlapReason(tx, memberId, semesters, false, exceptCaseId)
+  if (reason) {
+    throw new HTTPException(StatusCodes.CONFLICT, {
+      message: reason === 'duplicate'
+        ? 'The member already has an open case for one of these semesters'
+        : 'The member already has a paid case for one of these semesters',
+    })
+  }
+}
+
+export type ManualWarning = 'honorary' | 'notMember' | 'exempt'
+
+/** What a normal notice would have refused: the record documents a letter already sent, so it only warns */
+export function manualWarnings(member: Member, semesters: string[]): ManualWarning[] {
+  return [
+    ...(member.isHonoraryMember || member.membershipType === 'honorary' ? (['honorary'] as const) : []),
+    ...(coversSemesters(member, semesters) ? [] : (['notMember'] as const)),
+    ...(member.payment === false ? (['exempt'] as const) : []),
+  ]
+}
+
+/** Records notices sent outside Applica: no mail, no PDF, no snapshot; the case then behaves like any other */
+export async function recordManualCase(
+  memberId: number,
+  input: DunningManualInput,
+  signer: Signer
+): Promise<{ id: number; warnings: ManualWarning[] }> {
+  const values = manualValues(input, signer)
+  const { caseId, warnings } = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(${LOCK_NAMESPACE}::int, ${memberId}::int)`)
+    const [member] = await tx.select().from(members).where(eq(members.id, memberId))
+    if (!member) throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Member not found' })
+    await assertNoOverlap(tx, memberId, input.semesters)
+    const [row] = await tx
+      .insert(dunningCases)
+      .values({
+        ...(values as typeof dunningCases.$inferInsert),
+        memberId,
+        origin: 'manual',
+        recipientEmail: recipientOf(member) ?? '',
+      })
+      .returning({ id: dunningCases.id })
+    return { caseId: (row as { id: number }).id, warnings: manualWarnings(member, input.semesters) }
+  })
+  useAuditLog().logDunningManual('DUNNING_MANUAL_RECORDED', caseId, { memberId, stage: input.stage, channel: input.channel, warnings }, signer.uid)
+  return { id: caseId, warnings }
+}
+
+/** Only a manual case that Applica sent nothing for: after that the stored letter would no longer match */
+function assertManualEditable(row: DunningCase): void {
+  if (row.origin !== 'manual') {
+    throw new HTTPException(StatusCodes.CONFLICT, { message: 'Only manually recorded cases can be changed or deleted' })
+  }
+  if (row.letterSnapshot) {
+    throw new HTTPException(StatusCodes.CONFLICT, { message: 'A notice was sent from Applica for this case, it cannot be changed' })
+  }
+  if (row.status !== 'open') {
+    throw new HTTPException(StatusCodes.CONFLICT, { message: 'Reopen the case first, only open cases can be changed or deleted' })
+  }
+}
+
+export async function updateManualCase(id: number, input: DunningManualInput, signer: Signer): Promise<{ warnings: ManualWarning[] }> {
+  const values = manualValues(input, signer)
+  // Advisory lock first, as in recordManualCase and sendFirstNoticeTo
+  const [known] = await db.select({ memberId: dunningCases.memberId }).from(dunningCases).where(eq(dunningCases.id, id))
+  if (!known) throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Dunning case not found' })
+  const { memberId, warnings } = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(${LOCK_NAMESPACE}::int, ${known.memberId}::int)`)
+    const [row] = await tx.select().from(dunningCases).where(eq(dunningCases.id, id)).for('update')
+    if (!row) throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Dunning case not found' })
+    assertManualEditable(row)
+    await assertNoOverlap(tx, row.memberId, input.semesters, id)
+    const [member] = await tx.select().from(members).where(eq(members.id, row.memberId))
+    await tx.update(dunningCases).set(values).where(eq(dunningCases.id, id))
+    return { memberId: row.memberId, warnings: member ? manualWarnings(member, input.semesters) : [] }
+  })
+  useAuditLog().logDunningManual('DUNNING_MANUAL_UPDATED', id, { memberId, stage: input.stage, channel: input.channel, warnings }, signer.uid)
+  return { warnings }
+}
+
+export async function deleteManualCase(id: number, operatorUid: string): Promise<void> {
+  const row = await db.transaction(async (tx) => {
+    const [found] = await tx.select().from(dunningCases).where(eq(dunningCases.id, id)).for('update')
+    if (!found) throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Dunning case not found' })
+    assertManualEditable(found)
+    await tx.delete(dunningCases).where(eq(dunningCases.id, id))
+    return found
+  })
+  useAuditLog().logDunningManual('DUNNING_MANUAL_DELETED', id, { memberId: row.memberId, stage: row.stage, channel: row.manualChannel }, operatorUid)
 }

@@ -1,0 +1,93 @@
+{
+  "instructions": {
+    "title": "Unterweisungen",
+    "noAccess": "Nur für Vorstand, Bereichsleiter und Unterweiser.",
+    "tabs": {
+      "overview": "Übersicht",
+      "confirmations": "Bestätigungen",
+      "manage": "Unterweisungen"
+    },
+    "status": {
+      "open": "offen",
+      "signed": "wartet auf Bestätigung",
+      "done": "gültig",
+      "expired": "abgelaufen",
+      "outdated": "neue Version"
+    },
+    "columns": {
+      "member": "Mitglied",
+      "instruction": "Unterweisung",
+      "signed": "Unterschrieben"
+    },
+    "my": {
+      "title": "Unterweisungen",
+      "loadFailed": "Unterweisungen konnten nicht geladen werden.",
+      "sign": "Unterschreiben",
+      "submit": "Unterschreiben und absenden",
+      "version": "Version {version}",
+      "noText": "Kein Text hinterlegt.",
+      "signHint": "Mit deiner Unterschrift bestätigst du, die Unterweisung erhalten zu haben. Sie gilt, sobald ein Unterweiser oder der Vorstand sie bestätigt hat.",
+      "signed": "Unterschrieben. Ein Unterweiser bestätigt sie noch.",
+      "changed": "Die Unterweisung wurde geändert oder ist bereits unterschrieben. Bitte neu laden.",
+      "failed": "Unterschrift fehlgeschlagen.",
+      "confirmedOn": "Bestätigt am {date}.",
+      "validUntil": "Gültig bis {date}.",
+      "validOnce": "Einmalig, ohne Ablauf.",
+      "waiting": "Unterschrieben am {date}, wartet auf Bestätigung.",
+      "expiredOn": "Abgelaufen am {date}.",
+      "outdated": "Der Inhalt wurde geändert, bitte erneut unterschreiben."
+    },
+    "confirmations": {
+      "hint": "Unterschriebene Unterweisungen: bestätige, dass die Unterweisung stattgefunden hat. Eigene Unterschriften kannst du nicht bestätigen.",
+      "empty": "Nichts zu bestätigen.",
+      "confirm": "Bestätigen",
+      "reject": "Ablehnen",
+      "rejectText": "Die Unterschrift wird gelöscht, das Mitglied muss neu unterschreiben.",
+      "loadFailed": "Liste konnte nicht geladen werden.",
+      "failed": "Aktion fehlgeschlagen.",
+      "own": "Eigene Unterschriften kannst du nicht bestätigen."
+    },
+    "paper": {
+      "title": "Unterweisungen auf Papier",
+      "hint": "Auf Papier erhaltene Unterweisung erfassen: zählt wie eine bestätigte Unterschrift, die Gültigkeit läuft ab dem Datum.",
+      "empty": "Keine Einträge.",
+      "receivedOn": "Erhalten am",
+      "note": "Notiz",
+      "add": "Erfassen",
+      "record": "Papier erfassen",
+      "saved": "Gespeichert.",
+      "failed": "Aktion fehlgeschlagen.",
+      "required": "Unterweisung und Datum sind nötig.",
+      "deleteText": "Eintrag wirklich löschen?"
+    },
+    "admin": {
+      "create": "Unterweisung anlegen",
+      "edit": "Unterweisung bearbeiten",
+      "name": "Name",
+      "description": "Inhalt",
+      "validity": "Gültigkeit",
+      "once": "Einmalig",
+      "months": "{n} Monate",
+      "monthsUnit": "Monate",
+      "appliesTo": "Gilt für",
+      "everyone": "Alle Mitglieder",
+      "fieldsPlaceholder": "Bereiche",
+      "active": "Aktiv",
+      "version": "Version",
+      "bump": "Inhalt geändert: neue Version {version}, alle müssen neu unterschreiben",
+      "saved": "Gespeichert.",
+      "failed": "Speichern fehlgeschlagen.",
+      "assignments": "Zuweisungen",
+      "assignmentsOf": "Zuweisungen: {name}",
+      "assignHint": "Einzelne Mitglieder zusätzlich zu den Bereichen zuweisen.",
+      "noAssignments": "Keine manuellen Zuweisungen.",
+      "remove": "Entfernen",
+      "assign": "Zuweisen",
+      "searchMember": "Mitglied suchen",
+      "onlyMissing": "Nur fehlende oder abgelaufene",
+      "exportCsv": "CSV exportieren",
+      "recordPdf": "PDF",
+      "emptyOverview": "Keine Einträge."
+    }
+  }
+}

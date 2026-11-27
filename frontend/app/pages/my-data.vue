@@ -8,6 +8,8 @@ definePageMeta({
 const { t, d } = useI18n()
 const store = useMyDataStore()
 const notify = useNotification()
+const instructionsStore = useInstructionsStore()
+onMounted(() => instructionsStore.fetchAccess())
 
 await useAsyncData('my-data', async () => {
   await store.fetch()
@@ -176,6 +178,13 @@ const address = computed(() => [street.value, town.value].filter(Boolean).join('
         <el-descriptions-item :label="t('myData.fields.iban')">{{ show(m.ibanMasked) }}</el-descriptions-item>
         <el-descriptions-item :label="t('myData.fields.bic')">{{ show(m.bic) }}</el-descriptions-item>
       </el-descriptions>
+
+      <InstructionMyList />
+
+      <template v-if="instructionsStore.access.instructor">
+        <h2 class="text-lg font-semibold mb-2">{{ t('instructions.tabs.confirmations') }}</h2>
+        <div class="mb-4"><InstructionConfirmations /></div>
+      </template>
 
       <h2 class="text-lg font-semibold mb-2">{{ t('myData.consent.title') }}</h2>
       <div class="mb-4 p-4 border rounded">

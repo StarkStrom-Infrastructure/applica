@@ -4,6 +4,8 @@ import type {
   DunningAccess,
   DunningCase,
   DunningDryRun,
+  DunningManualBody,
+  ManualWarning,
   DunningNoticeBody,
   DunningPreview,
   DunningSendResult,
@@ -100,6 +102,20 @@ export const useDunningStore = defineStore('dunning', () => {
     await useNuxtApp().$api(`/dunning/${caseId}`, { method: 'PATCH', body: { status } })
   }
 
+  async function recordManual(memberId: number, body: DunningManualBody): Promise<ManualWarning[]> {
+    const { warnings } = await useNuxtApp().$api<{ warnings: ManualWarning[] }>('/dunning/manual', { method: 'POST', body: { memberId, ...body } })
+    return warnings
+  }
+
+  async function updateManual(caseId: number, body: DunningManualBody): Promise<ManualWarning[]> {
+    const { warnings } = await useNuxtApp().$api<{ warnings: ManualWarning[] }>(`/dunning/${caseId}/manual`, { method: 'PUT', body })
+    return warnings
+  }
+
+  async function deleteManual(caseId: number): Promise<void> {
+    await useNuxtApp().$api(`/dunning/${caseId}/manual`, { method: 'DELETE' })
+  }
+
   async function casePdf(caseId: number): Promise<Blob> {
     return await useNuxtApp().$api<Blob>(`/dunning/${caseId}/pdf`, { responseType: 'blob' })
   }
@@ -120,6 +136,9 @@ export const useDunningStore = defineStore('dunning', () => {
     sendFirst,
     sendSecond,
     setStatus,
+    recordManual,
+    updateManual,
+    deleteManual,
     casePdf,
   }
 })

@@ -1,5 +1,5 @@
 import { db } from '../db'
-import { courses, fields, members, memberFields } from '../schema'
+import { courses, fields, members, memberFields, instructions, instructionFields } from '../schema'
 import { logger } from '../../common/logger'
 import { inArray } from 'drizzle-orm'
 
@@ -36,6 +36,16 @@ const COURSE_NAMES = [
   'Startklar',
 ]
 
+// Starting set of instructions (the board edits them in the app afterwards);
+// fields: areas it applies to automatically, HV is assigned by hand only
+const INSTRUCTIONS: { name: string; appliesToAll: boolean; validityMonths: number | null; fields: string[]; sortOrder: number }[] = [
+  { name: 'Vereinsunterweisung', appliesToAll: true, validityMonths: null, fields: [], sortOrder: 10 },
+  { name: 'Werkstattunterweisung', appliesToAll: true, validityMonths: 12, fields: [], sortOrder: 20 },
+  { name: 'Unterweisung Mechanics', appliesToAll: false, validityMonths: 12, fields: ['Mechanic'], sortOrder: 30 },
+  { name: 'Unterweisung Electric', appliesToAll: false, validityMonths: 12, fields: ['Electric'], sortOrder: 40 },
+  { name: 'Unterweisung HV', appliesToAll: false, validityMonths: 12, fields: [], sortOrder: 50 },
+]
+
 const FIELD_NAMES = ['Unentschlossen', 'Software', 'Electric', 'Mechanic', 'Operations']
 
 async function seedDatabase(): Promise<void> {
@@ -65,6 +75,22 @@ async function seedDatabase(): Promise<void> {
       if (missingFieldNames.length > 0) {
         await tx.insert(fields).values(missingFieldNames.map((name) => ({ name })))
         logger.info('fields inserted', { count: missingFieldNames.length })
+      }
+
+      for (const spec of INSTRUCTIONS) {
+        const [created] = await tx
+          .insert(instructions)
+          .values({ name: spec.name, appliesToAll: spec.appliesToAll, validityMonths: spec.validityMonths, sortOrder: spec.sortOrder })
+          .onConflictDoNothing()
+          .returning({ id: instructions.id })
+        if (!created) continue
+        const fieldRows = spec.fields.length
+          ? await tx.select({ id: fields.id }).from(fields).where(inArray(fields.name, spec.fields))
+          : []
+        if (fieldRows.length > 0) {
+          await tx.insert(instructionFields).values(fieldRows.map((f) => ({ instructionId: created.id, fieldId: f.id })))
+        }
+        logger.info('instruction inserted', { name: spec.name })
       }
 
       const seededCourses = await tx

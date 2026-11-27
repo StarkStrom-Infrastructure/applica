@@ -159,6 +159,42 @@ export function requireMember(): (c: Context, next: Next) => Promise<Response | 
   }
 }
 
+/** Is this uid in one of the INSTRUCTION_CONFIRMER_GROUPS? False when none is configured. */
+export async function isInstructor(uid: string): Promise<boolean> {
+  for (const dn of ldapConfig.instructionConfirmerGroups) {
+    if (await isGroupMember(dn, uid)) return true
+  }
+  return false
+}
+
+/**
+ * Require an instructor (INSTRUCTION_CONFIRMER_GROUPS) or the board, re-checked
+ * per request. Member tokens are accepted: instructors need not be portal users.
+ */
+export function requireInstructor(): (c: Context, next: Next) => Promise<Response | void> {
+  const authMiddleware = requireAuth({ allowMember: true })
+
+  return async (c: Context, next: Next) => {
+    return authMiddleware(c, async () => {
+      try {
+        const uid = getOperatorUid(c)
+        if (!((await isBoardMember(uid)) || (await isInstructor(uid)))) {
+          throw new HTTPException(StatusCodes.FORBIDDEN, {
+            message: 'Only instructors and the board can perform this action',
+          })
+        }
+        await next()
+      } catch (err) {
+        if (err instanceof HTTPException) throw err
+        logger.error('Instructor check failed', { err: String(err) })
+        throw new HTTPException(StatusCodes.INTERNAL_SERVER_ERROR, {
+          message: 'Authorization check failed',
+        })
+      }
+    })
+  }
+}
+
 /**
  * Require the authenticated user to currently be in the LDAP board group,
  * re-checked per request like requireFieldLeader.

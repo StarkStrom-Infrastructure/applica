@@ -15,6 +15,7 @@ nav:
   - Deployment: 5-deployment.md
   - Membership application (spec): 6-membership-application.md
   - SEPA: 8-sepa.md
+  - Instructions: 9-instructions.md
   - Known issues & TODO: 7-todo.md
 
 theme:

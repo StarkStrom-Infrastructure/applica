@@ -117,6 +117,8 @@
         </div>
       </div>
 
+      <InstructionPaperEntries v-if="userStore.isBoard" :member-id="member.id" />
+
       <!-- Application Data -->
       <div>
         <h3 class="font-semibold text-lg mb-3 border-b border-surface-border pb-2 text-text-color">{{ t('members.form.sections.application') }}</h3>
@@ -188,6 +190,7 @@ import { computed } from 'vue'
 import type { Member } from '~/types/member'
 
 const { t, locale } = useI18n()
+const userStore = useUserStore()
 
 type Props = {
   visible?: boolean

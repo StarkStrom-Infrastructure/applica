@@ -204,6 +204,20 @@
       "when": 1794616695382,
       "tag": "0028_sepa_returns",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1795795644435,
+      "tag": "0029_dunning_manual",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1795803304715,
+      "tag": "0030_instructions",
+      "breakpoints": true
     }
   ]
 }

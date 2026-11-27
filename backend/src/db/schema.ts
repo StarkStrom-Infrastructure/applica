@@ -166,7 +166,8 @@ export const dunningCases = pgTable('dunning_cases', {
   stage: integer('stage').notNull().default(1),
   dueDate: date('due_date').notNull(),
   status: dunningStatus('status').notNull().default('open'),
-  // 'notice': claimed by the board's first notice; 'sepa_return': opened by a returned direct debit (no notice sent yet)
+  // 'notice': claimed by the board's first notice; 'sepa_return': opened by a returned direct debit (no notice sent yet);
+  // 'manual': recorded afterwards for notices sent outside Applica
   origin: varchar('origin', { length: 16 }).notNull().default('notice'),
   recipientEmail: varchar('recipient_email', { length: 255 }).notNull(),
   // The signer and free text of the notice sent last, so its PDF can be downloaded again
@@ -183,6 +184,9 @@ export const dunningCases = pgTable('dunning_cases', {
   secondSentBy: varchar('second_sent_by', { length: 255 }),
   closedAt: timestamp('closed_at'),
   closedBy: varchar('closed_by', { length: 255 }),
+  // Manual cases only: 'email' or 'letter' for the notice sent outside Applica, and the board's note
+  manualChannel: varchar('manual_channel', { length: 16 }),
+  manualNote: varchar('manual_note', { length: 2000 }),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 })
@@ -442,3 +446,81 @@ export const sepaMemberFlags = pgTable('sepa_member_flags', {
   invalidIbanFingerprint: char('invalid_iban_fingerprint', { length: 64 }),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 })
+
+// `instructions` table - club/safety instructions members confirm by signature
+// (configurable: no code change for a new one). A new version of the content
+// requires a new signature; validity_months NULL = once.
+export const instructions = pgTable('instructions', {
+  id: serial('id').primaryKey(),
+  name: varchar('name', { length: 255 }).notNull().unique(),
+  description: text('description').notNull().default(''),
+  version: integer('version').notNull().default(1),
+  validityMonths: integer('validity_months'),
+  appliesToAll: boolean('applies_to_all').notNull().default(false),
+  active: boolean('active').notNull().default(true),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+})
+
+// Areas an instruction applies to automatically
+export const instructionFields = pgTable(
+  'instruction_fields',
+  {
+    instructionId: integer('instruction_id')
+      .notNull()
+      .references(() => instructions.id, { onDelete: 'cascade' }),
+    fieldId: integer('field_id')
+      .notNull()
+      .references(() => fields.id, { onDelete: 'cascade' }),
+  },
+  (t) => ({ pk: primaryKey({ columns: [t.instructionId, t.fieldId] }) })
+)
+
+// Manual assignment of an instruction to a single member by the board
+export const instructionAssignments = pgTable(
+  'instruction_assignments',
+  {
+    instructionId: integer('instruction_id')
+      .notNull()
+      .references(() => instructions.id, { onDelete: 'cascade' }),
+    memberId: integer('member_id')
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    assignedBy: varchar('assigned_by', { length: 255 }).notNull(),
+    assignedAt: timestamp('assigned_at').notNull().defaultNow(),
+  },
+  (t) => ({ pk: primaryKey({ columns: [t.instructionId, t.memberId] }) })
+)
+
+// A member's signature under one version of an instruction; counts only once
+// an instructor or the board confirmed (confirmed_at). Deleted with the member.
+export const instructionAcknowledgements = pgTable(
+  'instruction_acknowledgements',
+  {
+    id: serial('id').primaryKey(),
+    memberId: integer('member_id')
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    instructionId: integer('instruction_id')
+      .notNull()
+      .references(() => instructions.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    signaturePng: text('signature_png'),
+    signedPlace: varchar('signed_place', { length: 255 }),
+    signedAt: timestamp('signed_at').notNull().defaultNow(),
+    confirmedBy: varchar('confirmed_by', { length: 255 }),
+    confirmedAt: timestamp('confirmed_at'),
+    // 'paper': recorded by the board for an instruction signed on paper (signed_at = that day,
+    // no signature image); counts as confirmed at once
+    method: varchar('method', { length: 16 }).notNull().default('signature'),
+    recordedBy: varchar('recorded_by', { length: 255 }),
+    note: varchar('note', { length: 500 }),
+  },
+  (t) => ({
+    byMember: index('instruction_ack_member_idx').on(t.memberId, t.instructionId),
+    onePending: uniqueIndex('instruction_ack_one_pending')
+      .on(t.memberId, t.instructionId, t.version)
+      .where(sql`confirmed_at IS NULL`),
+  })
+)

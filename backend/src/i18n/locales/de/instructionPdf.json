@@ -1,0 +1,17 @@
+{
+  "heading": "Nachweis Unterweisung",
+  "dateLocale": "de-DE",
+  "labels": {
+    "member": "Mitglied",
+    "instruction": "Unterweisung",
+    "version": "Version",
+    "signedOn": "Ort, Datum der Unterschrift",
+    "receivedOn": "Erhalten am (Papier)",
+    "confirmedBy": "Bestätigt durch",
+    "notConfirmed": "noch nicht bestätigt",
+    "note": "Notiz",
+    "content": "Inhalt der Unterweisung",
+    "signature": "Unterschrift",
+    "paperNote": "Auf Papier unterschrieben, vom Vorstand erfasst"
+  }
+}

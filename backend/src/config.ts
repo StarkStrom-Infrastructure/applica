@@ -202,6 +202,7 @@ const schema = z.object({
   LDAP_PEOPLE_OU: withDefault('ou=people'),
   LDAP_DEFAULT_GROUPS: optional,
   LDAP_MEMBER_LIST_GROUPS: optional,
+  INSTRUCTION_CONFIRMER_GROUPS: optional,
   LDAP_OP_TIMEOUT: int(1, 5_000, { zeroIsDefault: true }),
   LDAP_START_TLS: flag(false),
 
@@ -377,6 +378,7 @@ function build(v: Parsed, isProduction: boolean) {
       peopleOu: v.LDAP_PEOPLE_OU,
       defaultGroups: (v.LDAP_DEFAULT_GROUPS ?? '').split(';').map((g) => g.trim()).filter((g) => g.length > 0),
       memberListGroups: (v.LDAP_MEMBER_LIST_GROUPS ?? '').split(';').map((g) => g.trim()).filter((g) => g.length > 0),
+      instructionConfirmerGroups: (v.INSTRUCTION_CONFIRMER_GROUPS ?? '').split(';').map((g) => g.trim()).filter((g) => g.length > 0),
       opTimeout: v.LDAP_OP_TIMEOUT,
       startTls: v.LDAP_START_TLS,
     },
@@ -511,6 +513,13 @@ function crossChecks(v: Parsed, isProduction: boolean, problems: ConfigProblem[]
   if (v.MEMBER_SELF_SERVICE) {
     need('LDAP_MEMBER_GROUP_DN', v.LDAP_MEMBER_GROUP_DN, 'with MEMBER_SELF_SERVICE=true')
     if (v.AUTH_MODE === 'ldap') warnings.push('MEMBER_SELF_SERVICE=true has no use without AUTH_MODE=oidc or both: members log in through SSO only')
+  }
+
+  for (const dn of (v.INSTRUCTION_CONFIRMER_GROUPS ?? '').split(';').map((g) => g.trim()).filter(Boolean)) {
+    if (!/^[A-Za-z][\w-]*=.+/.test(dn)) {
+      problems.push({ name: 'INSTRUCTION_CONFIRMER_GROUPS', message: 'must be semicolon-separated group DNs (cn=...,dc=...)' })
+      break
+    }
   }
 
   if (v.SMTP_USER) need('SMTP_PASS', v.SMTP_PASS, 'when SMTP_USER is set')

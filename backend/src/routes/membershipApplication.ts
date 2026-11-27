@@ -23,6 +23,7 @@ import {
   frontendBaseUrl,
   apiBaseUrl,
 } from '../services/emailService'
+import { requestLocale } from '../common/util'
 import { getConfig } from '../config'
 
 /**
@@ -62,10 +63,6 @@ const challengeRateLimit = rateLimit({
   max: getConfig().rateLimit.captchaChallenge,
   methods: ['GET'],
 })
-
-function requestLocale(c: { req: { header: (name: string) => string | undefined } }): 'en' | 'de' {
-  return c.req.header('x-locale') === 'en' ? 'en' : 'de'
-}
 
 /**
  * The confirmation link in the mail opens a page in the portal that shows a

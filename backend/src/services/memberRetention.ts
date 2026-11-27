@@ -1,7 +1,7 @@
 import { and, eq, isNotNull, isNull, lt, notExists, sql } from 'drizzle-orm'
 import { HTTPException } from 'hono/http-exception'
 import { db } from '../db/index'
-import { dunningCases, members, membershipApplications } from '../db/schema'
+import { dunningCases, instructionAcknowledgements, members, membershipApplications } from '../db/schema'
 import { logger } from '../common/logger'
 import { withLdap } from '../withLdap'
 import { assertLdapTargetAllowed } from './ldapGuard'
@@ -126,6 +126,11 @@ async function minimiseMembers(months: number, dryRun: boolean): Promise<number>
           updatedAt: new Date(),
         })
         .where(eq(membershipApplications.memberId, id))
+      // Instruction signatures too; the confirmed fact (who, when, version) stays
+      await tx
+        .update(instructionAcknowledgements)
+        .set({ signaturePng: null, signedPlace: null, note: null })
+        .where(eq(instructionAcknowledgements.memberId, id))
     }
     return ids.length
   })

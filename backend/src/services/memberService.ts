@@ -97,7 +97,7 @@ export function withEncryptedBankDetails<T extends Record<string, unknown>>(data
 }
 
 /** Active: no end date, or one that is still ahead (ends after today) */
-function activeMemberCondition(): SQL {
+export function activeMemberCondition(): SQL {
   return sql`(${members.membershipEndDate} IS NULL OR ${members.membershipEndDate} > current_date)`
 }
 
@@ -313,7 +313,7 @@ export class PublicationTextMissingError extends Error {
 }
 
 /** The member's own row, found only through the LDAP uid of the token */
-async function findOwnRow(ldapUid: string): Promise<RawMember | null | 'ambiguous' | 'mismatch'> {
+export async function findOwnRow(ldapUid: string): Promise<RawMember | null | 'ambiguous' | 'mismatch'> {
   // Two hits are enough to know: several records on one uid (the column has
   // no unique index yet, docs/7-todo.md) must never hand out an arbitrary one
   let rows

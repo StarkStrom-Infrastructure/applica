@@ -113,20 +113,6 @@ const DEFAULT_DUE_DAYS = 14
 const isoDay = (date: Date): string => date.toLocaleDateString('sv-SE')
 const inDays = (days: number): string => isoDay(new Date(Date.now() + days * 86_400_000))
 
-function recentSemesters(now = new Date()): string[] {
-  const month = now.getMonth() + 1
-  let year = now.getFullYear()
-  let summer = month >= 4 && month <= 9
-  if (month < 4) year -= 1
-  const result: string[] = []
-  for (let i = 0; i < 8; i++) {
-    result.push(summer ? `SS ${year}` : `WS ${year}/${String((year + 1) % 100).padStart(2, '0')}`)
-    if (summer) year -= 1
-    summer = !summer
-  }
-  return result
-}
-
 const semesterOptions = recentSemesters()
 const semesters = ref<string[]>([])
 const chargebackFee = ref(0)

@@ -98,6 +98,7 @@ export default defineNuxtConfig({
           'en/auditLog.json',
           'en/slack.json',
           'en/sepa.json',
+          'en/instructions.json',
         ],
       },
       {
@@ -119,6 +120,7 @@ export default defineNuxtConfig({
           'de/auditLog.json',
           'de/slack.json',
           'de/sepa.json',
+          'de/instructions.json',
         ],
       },
     ],

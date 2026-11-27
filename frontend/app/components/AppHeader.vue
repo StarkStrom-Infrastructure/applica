@@ -25,6 +25,7 @@ const applicationsStore = useMembershipApplicationsStore()
 const dunningStore = useDunningStore()
 
 const myDataStore = useMyDataStore()
+const instructionsStore = useInstructionsStore()
 
 // Members see no portal navigation, only their own data
 const navItems = computed(() =>
@@ -38,6 +39,7 @@ const navItems = computed(() =>
         ...(userStore.isBoard ? [{ path: '/sepa', label: t('header.nav.sepa') }] : []),
         ...(userStore.isBoard && settings.value.slackEnabled ? [{ path: '/slack', label: t('header.nav.slack') }] : []),
         ...(userStore.isBoard ? [{ path: '/audit-log', label: t('header.nav.auditLog') }] : []),
+        ...(userStore.isBoard || instructionsStore.access.instructor || instructionsStore.access.viewer ? [{ path: '/instructions', label: t('header.nav.instructions') }] : []),
         // Portal users who are members too: only with a linked record
         ...(myDataStore.data ? [{ path: MY_DATA_PATH, label: t('header.nav.myData') }] : []),
       ]
@@ -49,6 +51,7 @@ onMounted(() => {
   if (userStore.isLoggedIn && !userStore.isMember) {
     applicationsStore.fetchPendingCount()
     dunningStore.fetchAccess()
+    instructionsStore.fetchAccess()
     // Only when the backend has self-service switched on
     useNuxtApp()
       .$api<{ memberSelfService?: boolean }>('/auth/methods')

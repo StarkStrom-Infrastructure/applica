@@ -10,6 +10,9 @@ import deTermination from '../i18n/locales/de/termination.json'
 import enTermination from '../i18n/locales/en/termination.json'
 import deApplicationPdf from '../i18n/locales/de/applicationPdf.json'
 import enApplicationPdf from '../i18n/locales/en/applicationPdf.json'
+import { getAcknowledgementRecord } from './instructionService'
+import deInstructionPdf from '../i18n/locales/de/instructionPdf.json'
+import enInstructionPdf from '../i18n/locales/en/instructionPdf.json'
 import { getApplicationById } from './membershipApplicationService'
 import {
   declarationSetFor,
@@ -155,6 +158,77 @@ export async function generateTerminationPdf(
  */
 const SIGNATURE_WIDTH = 340
 const SIGNATURE_HEIGHT = 105
+
+/**
+ * The drawn signature (PNG data URL) with a line under it, as on the paper
+ * form; '-' without one. Shared by the application and the instruction record.
+ */
+function drawSignatureImage(doc: PDFKit.PDFDocument, signaturePng: string | null, logContext: Record<string, unknown>): void {
+  if (!signaturePng?.startsWith('data:image/png;base64,')) {
+    doc.font('Helvetica').fontSize(9).text('-', 50)
+    return
+  }
+  try {
+    // Recoloured to black: signatures drawn before the pen colour was
+    // fixed followed the page theme and are white in dark mode
+    const signature = blackenPngInk(Buffer.from(signaturePng.split(',')[1], 'base64'))
+    const top = doc.y + 4
+    doc.image(signature, 50, top, { fit: [SIGNATURE_WIDTH, SIGNATURE_HEIGHT] })
+    const baseline = top + SIGNATURE_HEIGHT + 4
+    doc.moveTo(50, baseline).lineTo(50 + SIGNATURE_WIDTH, baseline).strokeColor('#000000').lineWidth(0.5).stroke()
+    doc.y = baseline + 6
+  } catch (err) {
+    // A broken signature must not cost the whole document
+    logger.warn('Signature could not be embedded', { err: String(err), ...logContext })
+    doc.font('Helvetica').fontSize(9).text('-', 50)
+  }
+}
+
+/**
+ * Record of one instruction acknowledgement for the club's files: who,
+ * which instruction and version, place and date, signature (or "recorded on
+ * paper"), and who confirmed it.
+ */
+export async function generateInstructionRecordPdf(ackId: number, locale: SupportedLocale = 'de'): Promise<{ doc: Uint8Array<ArrayBuffer>; memberId: number; instructionId: number }> {
+  const rec = await getAcknowledgementRecord(ackId)
+  if (!rec) throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Record not found' })
+  const copy = INSTRUCTION_PDF_COPY[locale]
+  const doc = new PDFDocument({ size: 'A4', margin: 50 })
+  const chunks: Buffer[] = []
+  doc.on('data', (c) => chunks.push(c))
+  const done = new Promise<Buffer>((resolve, reject) => {
+    doc.on('end', () => resolve(Buffer.concat(chunks)))
+    doc.on('error', reject)
+  })
+  const date = (v: Date | null): string => (v ? formatDate(v, copy.dateLocale) : '-')
+  const row = (label: string, value: string): void => {
+    const y = doc.y
+    doc.font('Helvetica-Bold').fontSize(10).text(`${label}:`, 50, y, { width: 150 })
+    doc.font('Helvetica').text(value, 210, y, { width: 335 })
+  }
+  drawLetterhead(doc)
+  doc.font('Helvetica-Bold').fontSize(16).text(copy.heading, 50, doc.y)
+  doc.moveDown(0.8)
+  row(copy.labels.member, `${rec.firstName} ${rec.lastName}${rec.membershipNumber ? ` (${rec.membershipNumber})` : ''}`)
+  row(copy.labels.instruction, `${rec.instructionName} (${copy.labels.version} ${rec.version})`)
+  row(rec.method === 'paper' ? copy.labels.receivedOn : copy.labels.signedOn, rec.method === 'paper' ? date(rec.signedAt) : `${rec.signedPlace ?? '-'}, ${date(rec.signedAt)}`)
+  row(copy.labels.confirmedBy, rec.confirmedAt ? `${rec.confirmedBy ?? '-'}, ${date(rec.confirmedAt)}` : copy.labels.notConfirmed)
+  if (rec.note) row(copy.labels.note, rec.note)
+  if (rec.description) {
+    doc.moveDown(0.8)
+    doc.font('Helvetica-Bold').fontSize(11).text(copy.labels.content, 50)
+    doc.font('Helvetica').fontSize(9).text(rec.description, 50, doc.y, { width: 495, align: 'justify' })
+  }
+  doc.moveDown(1.2)
+  if (doc.y + SIGNATURE_HEIGHT + 60 > doc.page.height - doc.page.margins.bottom) doc.addPage()
+  doc.font('Helvetica-Bold').fontSize(10).text(`${rec.method === 'paper' ? copy.labels.paperNote : copy.labels.signature}:`, 50, doc.y, { width: 495 })
+  if (rec.method === 'paper') doc.font('Helvetica').fontSize(9).text('-', 50)
+  else drawSignatureImage(doc, rec.signaturePng, { ackId })
+  doc.end()
+  return { doc: new Uint8Array(await done), memberId: rec.memberId, instructionId: rec.instructionId }
+}
+
+const INSTRUCTION_PDF_COPY: Record<SupportedLocale, typeof deInstructionPdf> = { de: deInstructionPdf, en: enInstructionPdf }
 
 const APPLICATION_PDF_COPY: Record<SupportedLocale, typeof deApplicationPdf> = {
   de: deApplicationPdf,
@@ -322,35 +396,7 @@ export async function generateApplicationPdf(
     doc.moveDown(0.5)
     doc.font('Helvetica-Bold').fontSize(10).text(`${l.signature}:`, 50, doc.y, { width: 495 })
 
-    if (application.signaturePng?.startsWith('data:image/png;base64,')) {
-      try {
-        // Recoloured to black: signatures drawn before the pen colour was
-        // fixed followed the page theme and are white in dark mode
-        const signature = blackenPngInk(
-          Buffer.from(application.signaturePng.split(',')[1], 'base64')
-        )
-        const top = doc.y + 4
-        doc.image(signature, 50, top, { fit: [SIGNATURE_WIDTH, SIGNATURE_HEIGHT] })
-        // A line under it, as on the paper form
-        const baseline = top + SIGNATURE_HEIGHT + 4
-        doc
-          .moveTo(50, baseline)
-          .lineTo(50 + SIGNATURE_WIDTH, baseline)
-          .strokeColor('#000000')
-          .lineWidth(0.5)
-          .stroke()
-        doc.y = baseline + 6
-      } catch (err) {
-        // A broken signature must not cost the whole document
-        logger.warn('Signature of the application could not be embedded', {
-          err: String(err),
-          applicationId,
-        })
-        doc.font('Helvetica').fontSize(9).text('-', 50)
-      }
-    } else {
-      doc.font('Helvetica').fontSize(9).text('-', 50)
-    }
+    drawSignatureImage(doc, application.signaturePng, { applicationId })
 
     doc.moveDown(1)
     ensureSpace(40)

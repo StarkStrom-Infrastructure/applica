@@ -12,6 +12,7 @@ and manage the members' LDAP accounts.
 - Bulk termination and deletion, with safeguards against accidents
 - Create, link and unlink LDAP accounts; manage all LDAP users
 - CSV import with automatic LDAP matching, CSV and SEPA direct debit export
+- Instructions (Unterweisungen): members sign on "My data", instructors confirm, validity and versions, paper entries by the board
 - Login restricted to the LDAP field leader group, audit log of all changes
 - German and English, light and dark mode, WCAG 2.1 AA colors
 
@@ -26,6 +27,7 @@ and manage the members' LDAP accounts.
 - [Configuration](docs/4-configuration.md)
 - [Deployment](docs/5-deployment.md)
 - [Membership application (spec)](docs/6-membership-application.md)
+- [Instructions](docs/9-instructions.md)
 - [Known issues & TODO](docs/7-todo.md)
 
 ## Quick start

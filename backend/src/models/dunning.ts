@@ -36,12 +36,14 @@ const NoticeOptions = z.object({
   freeText: FreeText.optional(),
 })
 
+const Semesters = z
+  .array(z.string().regex(SEMESTER_PATTERN).refine(isConsistentSemester))
+  .min(1)
+  .max(12)
+  .refine((list) => new Set(list).size === list.length, { message: 'Duplicate semester' })
+
 const Claim = NoticeOptions.extend({
-  semesters: z
-    .array(z.string().regex(SEMESTER_PATTERN).refine(isConsistentSemester))
-    .min(1)
-    .max(12)
-    .refine((list) => new Set(list).size === list.length, { message: 'Duplicate semester' }),
+  semesters: Semesters,
   chargebackFeeCents: z.number().int().min(0).max(100_000).default(0),
   /** Send even to a member whose notice for the semester was already paid */
   overridePaid: z.boolean().default(false),
@@ -53,6 +55,39 @@ export const DunningDryRun = Claim.extend({
 })
 /** confirmHash is the answer of the dry run for exactly this selection and claim */
 export const DunningSend = DunningDryRun.extend({ confirmHash: z.string().regex(/^[0-9a-f]{64}$/) })
+
+/**
+ * A notice sent outside Applica, recorded afterwards. Stage 2 needs the date
+ * and due date of both notices; `dueDate` is the due date of the last one.
+ */
+const ManualFields = z.object({
+  semesters: Semesters,
+  amountCents: z.number().int().min(1).max(10_000_000),
+  stage: z.union([z.literal(1), z.literal(2)]),
+  firstSentOn: IsoDate,
+  firstDueDate: IsoDate,
+  secondSentOn: IsoDate.optional(),
+  secondDueDate: IsoDate.optional(),
+  channel: z.enum(['email', 'letter']),
+  note: FreeText.optional(),
+})
+type ManualInput = z.infer<typeof ManualFields>
+
+/** Dates in order, sent dates not in the future; the stage-2 fields only with stage 2 */
+export const manualIssues = (v: ManualInput, today: string): string | null => {
+  if (v.firstSentOn > today) return 'The date of the first notice is in the future'
+  if (v.firstDueDate < v.firstSentOn) return 'The due date is before the date of the first notice'
+  if (v.stage === 1) return v.secondSentOn || v.secondDueDate ? 'Stage 1 has no second notice' : null
+  if (!v.secondSentOn || !v.secondDueDate) return 'Stage 2 needs the date and the due date of the second notice'
+  if (v.secondSentOn > today) return 'The date of the second notice is in the future'
+  if (v.secondSentOn < v.firstSentOn) return 'The second notice is dated before the first'
+  if (v.secondDueDate < v.secondSentOn) return 'The due date is before the date of the second notice'
+  return null
+}
+
+export const DunningManualUpdate = ManualFields
+export const DunningManual = ManualFields.extend({ memberId: z.number().int().positive().max(2_147_483_647) })
+
 export const DunningSecondNotice = NoticeOptions
 export const DunningStatusUpdate = z.object({
   status: z.enum(['open', 'paid', 'cancelled']),
@@ -61,6 +96,7 @@ export const DunningStatusUpdate = z.object({
 })
 export const DunningFilter = z.object({ status: z.enum(['open', 'paid', 'cancelled']).optional() })
 
+export type DunningManualInput = ManualInput
 export type DunningClaim = z.infer<typeof Claim>
 export type DunningNoticeOptions = z.infer<typeof NoticeOptions>
 export type DunningSkipReason =

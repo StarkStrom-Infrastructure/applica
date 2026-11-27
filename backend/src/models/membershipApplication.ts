@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { isValidIBAN } from 'ibantools'
 import { membershipApplications } from '../db/schema'
 import { isValidPhone, PHONE_FORMAT_MESSAGE } from '../common/phone'
-import { isAcceptablePng } from '../common/pngInk'
+import { signatureDataUrl, signedPlace } from '../common/signature'
 
 /**
  * Validation of the public membership application form. Stricter than the
@@ -16,17 +16,6 @@ const phoneValidator = z
   .refine(isValidPhone, { message: PHONE_FORMAT_MESSAGE })
 
 const dateString = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)')
-
-// A drawn signature, as produced by the canvas in the form. Limited so a
-// single application can't fill the database.
-const signatureDataUrl = z
-  .string()
-  .regex(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/, 'Signature must be a PNG data URL')
-  .max(500_000, 'Signature is too large')
-  .refine(
-    (v) => isAcceptablePng(Buffer.from(v.slice('data:image/png;base64,'.length), 'base64')),
-    'Signature is not a valid PNG of acceptable size'
-  )
 
 // Must be true - the form cannot be submitted without these four declarations
 const requiredConsent = z.literal(true, { message: 'Consent is required' })
@@ -77,7 +66,7 @@ export const InsertMembershipApplication = z.object({
 
   // Signature and the four declarations of the paper form
   signaturePng: signatureDataUrl,
-  signedPlace: z.string().trim().min(1, 'Place required').max(255),
+  signedPlace,
   consentStatutes: requiredConsent,
   consentSepa: requiredConsent,
   consentNda: requiredConsent,

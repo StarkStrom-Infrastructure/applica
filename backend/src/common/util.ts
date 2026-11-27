@@ -49,3 +49,8 @@ export function normalizeSpecialCharacters(input: string): string {
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
 }
+
+/** Language of a document or mail, from the frontend's x-locale header */
+export function requestLocale(c: { req: { header: (name: string) => string | undefined } }): 'en' | 'de' {
+  return c.req.header('x-locale') === 'en' ? 'en' : 'de'
+}

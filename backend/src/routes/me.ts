@@ -3,10 +3,13 @@ import type { Context } from 'hono'
 import { StatusCodes } from 'http-status-codes'
 import { zValidator } from '@hono/zod-validator'
 import { getOperatorUid, requireMember } from '../middleware/auth'
-import { getOwnMember, updateOwnMember, setOwnPublicationConsent, PublicationTextMissingError } from '../services/memberService'
+import { findOwnRow, getOwnMember, updateOwnMember, setOwnPublicationConsent, PublicationTextMissingError } from '../services/memberService'
 import { useAuditLog } from '../services/auditLog'
 import { UpdateOwnMember, OwnPublicationConsent } from '../models/member'
 import { currentLegalTexts } from '../common/declarations'
+import * as instructionService from '../services/instructionService'
+import { instructionFailure } from './instruction'
+import { SignInstruction } from '../models/instruction'
 import { HTTPException } from 'hono/http-exception'
 
 export const app = new Hono().basePath('/me')
@@ -107,4 +110,27 @@ app.put('/consent/publication', zValidator('json', OwnPublicationConsent), async
   if (unchanged) return c.json(member, StatusCodes.OK)
   useAuditLog().logPublicationConsentChanged(id, given, version, uid)
   return c.json(member, StatusCodes.OK)
+})
+
+/** GET /me/instructions - the instructions that apply to the caller, with their status */
+app.get('/instructions', async (c) => {
+  const row = await findOwnRow(getOperatorUid(c))
+  if (!row || typeof row === 'string') return lookupFailure(c, row)!
+  return c.json(await instructionService.listOwnInstructions(row.id), StatusCodes.OK)
+})
+
+/** POST /me/instructions/:id/sign - sign like the application: signature pad PNG and place; counts once confirmed */
+app.post('/instructions/:id/sign', zValidator('json', SignInstruction), async (c) => {
+  const uid = getOperatorUid(c)
+  const row = await findOwnRow(uid)
+  if (!row || typeof row === 'string') return lookupFailure(c, row)!
+  const instructionId = Number(c.req.param('id'))
+  if (!Number.isInteger(instructionId) || instructionId <= 0) return c.json({ message: 'Invalid id' }, StatusCodes.BAD_REQUEST)
+  try {
+    const { version } = await instructionService.signInstruction(row.id, instructionId, c.req.valid('json'))
+    useAuditLog().logInstruction('INSTRUCTION_SIGNED', instructionId, { memberId: row.id, version }, uid)
+    return c.json({ ok: true }, StatusCodes.CREATED)
+  } catch (err) {
+    return instructionFailure(c, err)
+  }
 })

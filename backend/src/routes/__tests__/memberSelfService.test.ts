@@ -178,6 +178,8 @@ const OPEN = new Set([
   'GET /api/me',
   'PATCH /api/me', // own record, allowlisted fields
   'GET /api/me/consent/publication/text',
+  'GET /api/me/instructions', // own instructions
+  'POST /api/me/instructions/:id/sign', // signs only for the token's own record
   'PUT /api/me/consent/publication',
   'GET /api/auth/verify', // behind requireAuth({ allowMember }): reports the token's own claims
   'GET /api/auth/methods',

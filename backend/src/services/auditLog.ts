@@ -29,8 +29,22 @@ export const AUDIT_ACTIONS = [
   'AUTH_FAILED',
   // Historic: written by the removed member IBAN export; old rows stay readable
   'BANK_DETAILS_EXPORTED',
+  'DUNNING_MANUAL_DELETED',
+  'DUNNING_MANUAL_RECORDED',
+  'DUNNING_MANUAL_UPDATED',
   'DUNNING_SENT',
   'DUNNING_STATUS_CHANGED',
+  'INSTRUCTION_ASSIGNED',
+  'INSTRUCTION_CONFIRMED',
+  'INSTRUCTION_CREATED',
+  'INSTRUCTION_PAPER_DELETED',
+  'INSTRUCTION_PAPER_RECORDED',
+  'INSTRUCTION_PAPER_UPDATED',
+  'INSTRUCTION_RECORD_READ',
+  'INSTRUCTION_REJECTED',
+  'INSTRUCTION_SIGNED',
+  'INSTRUCTION_UNASSIGNED',
+  'INSTRUCTION_UPDATED',
   'LDAP_USER_CREATED',
   'LDAP_USER_DELETED',
   'LDAP_USER_MEMBER_GROUP_REMOVED',
@@ -119,6 +133,12 @@ export const useAuditLog = (): {
   logPasswordChanged: (username: string, operatorUid?: string) => void
   logAccessDenied: (username: string, resource: string, reason: string, ip?: string) => void
   logDunningSent: (caseId: number, memberId: number, stage: number, operatorUid?: string) => void
+  logDunningManual: (
+    action: Extract<AuditAction, `DUNNING_MANUAL_${string}`>,
+    caseId: number,
+    details: { memberId: number; stage: number; channel: string | null; warnings?: string[] },
+    operatorUid?: string
+  ) => void
   logDunningStatusChanged: (caseId: number, status: string, operatorUid?: string, reason?: string) => void
   logMembershipApplicationSubmitted: (applicationId: number, anonymizedIp: string) => void
   logMembershipApplicationConfirmed: (applicationId: number) => void
@@ -133,7 +153,24 @@ export const useAuditLog = (): {
     operatorUid?: string
   ) => void
   logApplicationBankDetailsRead: (applicationId: number, operatorUid?: string) => void
+  logInstruction: (
+    action: Extract<AuditAction, `INSTRUCTION_${string}`>,
+    instructionId: number,
+    details: { memberId?: number; version?: number; changed?: string[]; recordId?: number },
+    operatorUid: string
+  ) => void
 } => {
+  /** Instruction events: ids, version and field names only; never names, notes or signatures */
+  const logInstruction = (
+    action: Extract<AuditAction, `INSTRUCTION_${string}`>,
+    instructionId: number,
+    details: { memberId?: number; version?: number; changed?: string[]; recordId?: number },
+    operatorUid: string
+  ): void => {
+    logger.info('AUDIT: Instruction event', { action, instructionId, ...details, operator: operatorUid })
+    persist({ action, actorUid: operatorUid, targetType: 'instruction', targetIds: [instructionId], details })
+  }
+
   /**
    * Log successful member creation
    */
@@ -467,6 +504,22 @@ export const useAuditLog = (): {
     persist({ action: 'DUNNING_SENT', actorUid: operatorUid || 'unknown', targetType: 'dunning_case', targetIds: [caseId], details: { memberId, stage } })
   }
 
+  const logDunningManual = (
+    action: Extract<AuditAction, `DUNNING_MANUAL_${string}`>,
+    caseId: number,
+    details: { memberId: number; stage: number; channel: string | null; warnings?: string[] },
+    operatorUid?: string
+  ): void => {
+    logger.info('AUDIT: Dunning notice recorded manually', {
+      action,
+      caseId,
+      ...details,
+      operatorUid: operatorUid || 'unknown',
+      timestamp: new Date().toISOString(),
+    })
+    persist({ action, actorUid: operatorUid || 'unknown', targetType: 'dunning_case', targetIds: [caseId], details })
+  }
+
   const logDunningStatusChanged = (caseId: number, status: string, operatorUid?: string, reason?: string): void => {
     logger.info('AUDIT: Dunning status changed', {
       action: 'DUNNING_STATUS_CHANGED',
@@ -531,6 +584,7 @@ export const useAuditLog = (): {
     logMemberCreated,
     logMemberUpdated,
     logMemberDeleted,
+    logInstruction,
     logMemberSelfUpdated,
     logMembersImported,
     logPublicationConsentChanged,
@@ -546,6 +600,7 @@ export const useAuditLog = (): {
     logPasswordChanged,
     logAccessDenied,
     logDunningSent,
+    logDunningManual,
     logDunningStatusChanged,
     logSepaRun,
   }

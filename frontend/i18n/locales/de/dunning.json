@@ -18,7 +18,9 @@
       "paid": "Als bezahlt markieren",
       "cancel": "Stornieren",
       "reopen": "Wieder öffnen",
-      "returnNotice": "Rücklastschrift-Info senden"
+      "returnNotice": "Rücklastschrift-Info senden",
+      "editManual": "Nachtrag bearbeiten",
+      "deleteManual": "Nachtrag löschen"
     },
     "dialog": {
       "firstTitle": "Mahnung senden",
@@ -75,7 +77,35 @@
         "actions": "Aktionen"
       },
       "sepaReturn": "Rücklastschrift",
-      "returnNoticePending": "Info offen"
+      "returnNoticePending": "Info offen",
+      "manual": "nachgetragen",
+      "sentManually": "Manuell versandt (kein PDF)"
+    },
+    "manual": {
+      "title": "Mahnung nachtragen",
+      "editTitle": "Nachgetragene Mahnung bearbeiten",
+      "hint": "Für Mahnungen, die außerhalb von Applica versandt wurden. Es wird nichts gesendet und kein PDF erzeugt.",
+      "memberSearch": "Mitglied suchen (mind. 2 Zeichen)",
+      "stage": "Erreichte Stufe",
+      "stage1": "1. Mahnung",
+      "stage2": "2. Mahnung",
+      "firstSentOn": "1. Mahnung versandt am",
+      "firstDueDate": "Zahlungsziel der 1. Mahnung",
+      "secondSentOn": "2. Mahnung versandt am",
+      "secondDueDate": "Zahlungsziel der 2. Mahnung",
+      "channel": "Versandweg",
+      "channelEmail": "E-Mail",
+      "channelLetter": "Brief",
+      "note": "Notiz (optional)",
+      "save": "Nachtragen",
+      "saved": "Mahnung gespeichert",
+      "deleteConfirm": "Den Nachtrag löschen? Das Mitglied hat danach keine Mahnung für diese Semester mehr.",
+      "warnings": "Gespeichert, aber ungewöhnlich: {details}",
+      "warning": {
+        "honorary": "Ehrenmitglied",
+        "notMember": "Mitgliedschaft deckt nicht alle Semester",
+        "exempt": "vom Beitrag befreit"
+      }
     }
   }
 }

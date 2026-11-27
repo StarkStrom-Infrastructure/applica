@@ -1,0 +1,17 @@
+{
+  "heading": "Instruction record",
+  "dateLocale": "en-GB",
+  "labels": {
+    "member": "Member",
+    "instruction": "Instruction",
+    "version": "version",
+    "signedOn": "Place, date of signature",
+    "receivedOn": "Received on (paper)",
+    "confirmedBy": "Confirmed by",
+    "notConfirmed": "not confirmed yet",
+    "note": "Note",
+    "content": "Content of the instruction",
+    "signature": "Signature",
+    "paperNote": "Signed on paper, recorded by the board"
+  }
+}

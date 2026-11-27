@@ -7,6 +7,7 @@
       "dunning": "Reminders",
       "sepa": "SEPA",
       "slack": "Slack",
+      "instructions": "Instructions",
       "auditLog": "Audit log",
       "myData": "My data"
     },
