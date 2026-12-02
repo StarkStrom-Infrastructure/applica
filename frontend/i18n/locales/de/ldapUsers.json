@@ -56,7 +56,10 @@
       "deleteTitle": "Bestätigung",
       "deleteMessage": "Bist du sicher, dass du Benutzer {uid} löschen möchtest?",
       "removeMemberGroupTitle": "Bestätigung",
-      "removeMemberGroupMessage": "{count} Benutzer aus der Gruppe „Mitglied“ entfernen? Die Konten bleiben bestehen."
+      "removeMemberGroupMessage": "{count} Benutzer aus der Gruppe „Mitglied“ entfernen? Die Konten bleiben bestehen.",
+      "mailboxMailTitle": "Postfach-Konto",
+      "mailboxMailMessage": "{uid} hat ein Postfach: die Mail ist die Anmeldung am Mailserver. Trotzdem ändern?",
+      "mailboxMailButton": "Mail ändern"
     },
     "editDialog": {
       "title": "Benutzer bearbeiten",

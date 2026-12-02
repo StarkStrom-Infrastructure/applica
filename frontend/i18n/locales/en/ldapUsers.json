@@ -56,7 +56,10 @@
       "deleteTitle": "Confirmation",
       "deleteMessage": "Are you sure you want to delete user {uid}?",
       "removeMemberGroupTitle": "Confirmation",
-      "removeMemberGroupMessage": "Remove {count} users from the member group? The accounts are kept."
+      "removeMemberGroupMessage": "Remove {count} users from the member group? The accounts are kept.",
+      "mailboxMailTitle": "Mailbox account",
+      "mailboxMailMessage": "{uid} has a mailbox: the mail is the login at the mail server. Change it anyway?",
+      "mailboxMailButton": "Change mail"
     },
     "editDialog": {
       "title": "Edit User",

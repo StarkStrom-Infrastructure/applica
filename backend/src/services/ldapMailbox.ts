@@ -1,4 +1,7 @@
 import type { LdapUser } from '../models/ldapUser'
+import { logger } from '../common/logger'
+
+let warnedInactive = false
 
 /**
  * A mailbox account logs in at the mail server with its LDAP `mail`
@@ -7,6 +10,11 @@ import type { LdapUser } from '../models/ldapUser'
  */
 export function isMailboxAccount(user: Pick<LdapUser, 'mail' | 'mailEnabled'>, mailDomain?: string): boolean {
   if (user.mailEnabled === true) return true
-  if (!mailDomain || !user.mail) return false
-  return user.mail.toLowerCase().endsWith(`@${mailDomain.toLowerCase()}`)
+  if (user.mailEnabled === undefined && !mailDomain && !warnedInactive) {
+    warnedInactive = true
+    logger.warn('Mailbox protection inactive: no mailEnabled in LDAP and ORG_MAIL_DOMAIN not set')
+  }
+  const mail = user.mail?.trim()
+  if (!mailDomain || !mail) return false
+  return mail.toLowerCase().endsWith(`@${mailDomain.toLowerCase()}`)
 }

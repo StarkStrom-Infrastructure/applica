@@ -8,6 +8,7 @@ export type LdapUserUpdate = {
   sn: string
   mobile?: string | null
   mailEnabled?: boolean
+  confirmMailboxMail?: boolean
 }
 
 export type LdapUserFilter = {

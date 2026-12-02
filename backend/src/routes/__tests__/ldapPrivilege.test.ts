@@ -169,6 +169,27 @@ describe('PUT /ldap/users/:uid', () => {
     expect((await call('PUT', '/api/ldap/users/lead2', 'boss', edit)).status).toBe(200)
   })
 
+  test('changing the mail of a mailbox account needs confirmMailboxMail', async () => {
+    people['anna'] = { ...people['anna']!, mailEnabled: 'TRUE' }
+    const refused = await call('PUT', '/api/ldap/users/anna', 'boss', edit)
+    expect(refused.status).toBe(409)
+    expect(modified).toEqual([])
+    const confirmed = await call('PUT', '/api/ldap/users/anna', 'boss', { ...edit, confirmMailboxMail: true })
+    expect(confirmed.status).toBe(200)
+    expect(modified).toEqual([people['anna']?.dn])
+  })
+
+  test('a mailbox account is edited without the flag when its mail stays', async () => {
+    people['anna'] = { ...people['anna']!, mailEnabled: 'TRUE' }
+    const res = await call('PUT', '/api/ldap/users/anna', 'lead', { ...edit, mail: ' Anna@Example.org ' })
+    expect(res.status).toBe(200)
+  })
+
+  test('a leader gets 403 before the mailbox conflict', async () => {
+    people['anna'] = { ...people['anna']!, mailEnabled: 'TRUE' }
+    expect((await call('PUT', '/api/ldap/users/anna', 'lead', edit)).status).toBe(403)
+  })
+
   test('a password in the body is dropped, never written', async () => {
     const res = await call('PUT', '/api/ldap/users/anna', 'lead', {
       ...edit,

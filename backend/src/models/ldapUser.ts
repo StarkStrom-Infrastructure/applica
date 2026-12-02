@@ -33,6 +33,8 @@ export const LdapUserUpdateSchema = z.object({
   sn: z.string().min(1, 'Last name required'),
   mobile: z.string().optional().nullable(),
   mailEnabled: z.boolean().optional(),
+  /** Needed to change the mail of a mailbox account (its mail server login) */
+  confirmMailboxMail: z.boolean().optional(),
 })
 
 export type LdapUserUpdate = z.infer<typeof LdapUserUpdateSchema>

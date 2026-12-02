@@ -8,6 +8,7 @@ import { logger } from '../common/logger'
 import { getConfig } from '../config'
 import { setLdapUserPassword } from '../services/ldapPassword'
 import { useAuditLog } from '../services/auditLog'
+import { isMailboxAccount } from '../services/ldapMailbox'
 import { assertLdapTargetAllowed, assertOperatorIsBoard } from '../services/ldapGuard'
 import { requireFieldLeader, getOperatorUid, isFieldLeader, isBoardMember } from '../middleware/auth'
 import { rateLimit } from '../middleware/rateLimit'
@@ -129,7 +130,7 @@ app.put('/:uid', zValidator('json', LdapUserUpdateSchema), async (c) => {
   try {
     return await withLdap(async (ldapClient) => {
       const uid = c.req.param('uid')
-      const update = c.req.valid('json')
+      const { confirmMailboxMail, ...update } = c.req.valid('json')
       const operatorUid = getOperatorUid(c)
 
       // Leader and board accounts are off limits; a new mail address (it takes
@@ -137,6 +138,17 @@ app.put('/:uid', zValidator('json', LdapUserUpdateSchema), async (c) => {
       const target = await assertLdapTargetAllowed(ldapClient, uid, operatorUid)
       if (update.mail.trim().toLowerCase() !== target.mail.trim().toLowerCase()) {
         await assertOperatorIsBoard(operatorUid)
+      }
+
+      // A mailbox account's mail is its mail server login: change it only on purpose
+      if (
+        !confirmMailboxMail &&
+        update.mail.trim().toLowerCase() !== target.mail.trim().toLowerCase() &&
+        isMailboxAccount(target, getConfig().org.mailDomain)
+      ) {
+        throw new HTTPException(StatusCodes.CONFLICT, {
+          message: `User ${uid} has a mailbox: changing the mail needs confirmMailboxMail`,
+        })
       }
 
       const updatedUser = await updateLdapUser(ldapClient, uid, update)

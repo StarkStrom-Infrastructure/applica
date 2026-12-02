@@ -222,7 +222,7 @@ export async function updateLdapUser(
     // The member form must not move a mailbox account off its login address
     if (
       options.keepMailboxMail &&
-      update.mail.toLowerCase() !== user.mail.toLowerCase() &&
+      update.mail.trim().toLowerCase() !== user.mail.trim().toLowerCase() &&
       isMailboxAccount(user, getConfig().org.mailDomain)
     ) {
       logger.info('LDAP mail kept: mailbox account', { uid })

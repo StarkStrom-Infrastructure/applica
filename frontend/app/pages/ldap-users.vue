@@ -319,16 +319,26 @@ const editUser = (user: LdapUser): void => {
   editDialogVisible.value = true
 }
 
-const saveUser = async (update: LdapUserUpdate): Promise<void> => {
+const saveUser = async (update: LdapUserUpdate, confirmed = false): Promise<void> => {
   if (!editingUser.value) return
+  const uid = editingUser.value.uid
 
   try {
-    await store.updateUser(editingUser.value.uid, update)
+    await store.updateUser(uid, confirmed ? { ...update, confirmMailboxMail: true } : update)
     editDialogVisible.value = false
-    const uid = editingUser.value.uid
     editingUser.value = null
     notify.success(t('ldapUsers.notify.userUpdated', { uid }))
-  } catch {
+  } catch (err) {
+    const status = (err as { statusCode?: number; status?: number })?.statusCode ?? (err as { status?: number })?.status
+    if (status === 409 && !confirmed) {
+      // Mailbox account: the mail is its mail server login
+      confirm(
+        t('ldapUsers.confirm.mailboxMailMessage', { uid }),
+        t('ldapUsers.confirm.mailboxMailTitle'),
+        { type: 'warning', confirmButtonText: t('ldapUsers.confirm.mailboxMailButton') }
+      ).then(() => saveUser(update, true)).catch(() => {})
+      return
+    }
     notify.error(t('ldapUsers.notify.updateFailed'))
   }
 }
