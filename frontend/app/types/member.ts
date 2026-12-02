@@ -4,6 +4,7 @@ export type PaymentMethod = 'direct_debit' | 'transfer'
 export type Member = {
   /** Set by the update route: false = the LDAP mail was left alone (not board) */
   ldapMailSynced?: boolean
+  ldapMailKept?: boolean
   id: number
   membershipNumber: string | null
   firstName: string

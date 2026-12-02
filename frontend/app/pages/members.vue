@@ -723,7 +723,8 @@ const saveMember = async (data: MemberCreate | MemberUpdate): Promise<void> => {
   try {
     const updated = await store.updateMember(selectedMember.value.id, data as MemberUpdate)
     notify.success(t('members.page.notify.memberUpdated'))
-    if (updated.ldapMailSynced === false) notify.warn(t('members.page.notify.ldapMailBoardOnly'))
+    if (updated.ldapMailKept) notify.warn(t('members.page.notify.ldapMailboxKept'))
+    else if (updated.ldapMailSynced === false) notify.warn(t('members.page.notify.ldapMailBoardOnly'))
     editDialogVisible.value = false
     await reloadAfterSave()
   } catch (err: any) {

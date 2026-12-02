@@ -32,7 +32,7 @@ resetConfig()
 const SECRET = process.env['JWT_SECRET'] as string
 
 const groups: Record<string, string[]> = {}
-const people: Record<string, { dn: string; mail: string }> = {}
+const people: Record<string, { dn: string; mail: string; mailEnabled?: string }> = {}
 const modified: string[] = []
 const deleted: string[] = []
 
@@ -45,7 +45,9 @@ const fakeClient = {
     const uid = Object.keys(people).find((k) => k.toLowerCase() === asked) ?? ''
     const p = people[uid]
     return {
-      searchEntries: p ? [{ dn: p.dn, uid, mail: p.mail, givenName: 'G', sn: 'S', cn: 'G S', objectClass: ['inetOrgPerson'] }] : [],
+      searchEntries: p
+        ? [{ dn: p.dn, uid, mail: p.mail, mailEnabled: p.mailEnabled, givenName: 'G', sn: 'S', cn: 'G S', objectClass: ['inetOrgPerson'] }]
+        : [],
     }
   },
   modify: async (dn: string): Promise<void> => {
@@ -236,6 +238,17 @@ describe('member mail and the LDAP mail', () => {
     expect(res.status).toBe(200)
     expect(((await res.json()) as { ldapMailSynced?: boolean }).ldapMailSynced).toBeUndefined()
     expect(modified).toEqual([people['boss']?.dn])
+  })
+
+  test('the board does not move a mailbox account off its mail, and is told', async () => {
+    selectRows = [row]
+    people['boss'] = { ...people['boss']!, mailEnabled: 'TRUE' }
+    const res = await call('PUT', '/api/members/5', 'boss', { emailPrivate: 'new@example.org' })
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as { ldapMailSynced?: boolean; ldapMailKept?: boolean }
+    expect(body.ldapMailSynced).toBe(false)
+    expect(body.ldapMailKept).toBe(true)
+    expect(modified).toEqual([])
   })
 })
 

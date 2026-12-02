@@ -345,6 +345,7 @@
         "memberCreatedTitle": "Member Created",
         "memberUpdated": "Member updated successfully",
         "ldapMailBoardOnly": "The LDAP mail was not changed: only the board changes it",
+        "ldapMailboxKept": "The LDAP mail was kept: the account has a mailbox",
         "exportFailed": "Failed to export members",
         "importedCount": "{count} member(s) imported successfully",
         "importedLinkedFragment": ", {count} automatically linked to LDAP",

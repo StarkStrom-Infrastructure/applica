@@ -762,8 +762,9 @@ export async function updateMember(
   id: number,
   data: UpdateMemberType,
   options: { syncLdapMail?: boolean } = {}
-): Promise<MemberWithMaskedBank> {
+): Promise<MemberWithMaskedBank & { ldapMailKept?: true }> {
   const syncLdapMail = options.syncLdapMail ?? true
+  let ldapMailKept = false
   let client
   try {
     const existing = await db
@@ -808,7 +809,10 @@ export async function updateMember(
       if (Object.keys(ldapUpdate).length > 0) {
         client = await getLdapClient()
         try {
-          await ldapUserService.updateLdapUser(client, currentMember.ldapUid, ldapUpdate)
+          const updated = await ldapUserService.updateLdapUser(client, currentMember.ldapUid, ldapUpdate, {
+            keepMailboxMail: true,
+          })
+          ldapMailKept = updated.mailKept === true
           logger.info('LDAP user synced from member update', {
             id,
             ldapUid: currentMember.ldapUid,
@@ -858,7 +862,8 @@ export async function updateMember(
     }
 
     logger.info('Member updated', { id, data })
-    return toMaskedMember(result[0])
+    const masked = toMaskedMember(result[0])
+    return ldapMailKept ? { ...masked, ldapMailKept: true } : masked
   } catch (err) {
     logger.error('Failed to update member', { err, id, data })
     if (err instanceof HTTPException) {

@@ -431,13 +431,17 @@ app.put(
     // Log member update for audit trail
     const { logMemberUpdated, logLdapUserUpdated } = useAuditLog()
     if (before?.ldapUid && (touchesLdapIdentity || (touchesLdapMail && syncLdapMail))) {
-      logLdapUserUpdated(before.ldapUid, [...(touchesLdapMail && syncLdapMail ? ['mail'] : []), ...(touchesLdapIdentity ? ['name/phone'] : [])], operatorUid)
+      const mailWritten = touchesLdapMail && syncLdapMail && !member.ldapMailKept
+      const fields = [...(mailWritten ? ['mail'] : []), ...(touchesLdapIdentity ? ['name/phone'] : [])]
+      if (fields.length > 0) logLdapUserUpdated(before.ldapUid, fields, operatorUid)
     }
     const changedFields = Object.keys(data)
     logMemberUpdated(id, member.membershipNumber || '', changedFields, operatorUid)
     
-    const shown = await forOperator(operatorUid, member)
-    return c.json(touchesLdapMail && !syncLdapMail ? { ...shown, ldapMailSynced: false } : shown, StatusCodes.OK)
+    const { ldapMailKept, ...updated } = member
+    const shown = await forOperator(operatorUid, updated)
+    const notSynced = touchesLdapMail && !syncLdapMail
+    return c.json(notSynced || ldapMailKept ? { ...shown, ldapMailSynced: false, ...(ldapMailKept ? { ldapMailKept } : {}) } : shown, StatusCodes.OK)
   }
 )
 

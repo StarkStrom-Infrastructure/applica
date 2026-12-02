@@ -345,6 +345,7 @@
         "memberCreatedTitle": "Mitglied erstellt",
         "memberUpdated": "Mitglied erfolgreich aktualisiert",
         "ldapMailBoardOnly": "LDAP-Mail ändert nur der Vorstand",
+        "ldapMailboxKept": "LDAP-Mail bleibt: Konto mit Postfach",
         "exportFailed": "Mitglieder konnten nicht exportiert werden",
         "importedCount": "{count} Mitglied(er) erfolgreich importiert",
         "importedLinkedFragment": ", {count} automatisch mit LDAP verknüpft",

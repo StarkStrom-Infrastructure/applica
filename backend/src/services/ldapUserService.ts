@@ -8,6 +8,8 @@ import { db } from '../db/db'
 import { members } from '../db/schema'
 import { isNotNull, sql } from 'drizzle-orm'
 import { berlinDay } from './sepaMandate'
+import { isMailboxAccount } from './ldapMailbox'
+import { getConfig } from '../config'
 
 const PEOPLE_OU = `${ldapConfig.peopleOu},${ldapConfig.baseDn}`
 
@@ -184,8 +186,9 @@ export async function getLdapEntryUuid(client: Client, uid: string): Promise<str
 export async function updateLdapUser(
   client: Client,
   uid: string,
-  update: Partial<LdapUserUpdate>
-): Promise<LdapUser> {
+  update: Partial<LdapUserUpdate>,
+  options: { keepMailboxMail?: boolean } = {}
+): Promise<LdapUser & { mailKept?: true }> {
   // First get the user to verify they exist
   const user = await getLdapUserByUid(client, uid)
   if (!user) {
@@ -193,6 +196,7 @@ export async function updateLdapUser(
   }
 
   const changes: Change[] = []
+  let mailKept = false
 
   const toValues = (value: any): any[] => (Array.isArray(value) ? value : [value])
 
@@ -215,7 +219,17 @@ export async function updateLdapUser(
   }
 
   if (update.mail) {
-    addReplace('mail', update.mail)
+    // The member form must not move a mailbox account off its login address
+    if (
+      options.keepMailboxMail &&
+      update.mail.toLowerCase() !== user.mail.toLowerCase() &&
+      isMailboxAccount(user, getConfig().org.mailDomain)
+    ) {
+      logger.info('LDAP mail kept: mailbox account', { uid })
+      mailKept = true
+    } else {
+      addReplace('mail', update.mail)
+    }
   }
 
   if (update.givenName) {
@@ -286,7 +300,7 @@ export async function updateLdapUser(
     throw new Error(`Failed to fetch updated user ${uid}`)
   }
 
-  return updatedUser
+  return mailKept ? { ...updatedUser, mailKept: true } : updatedUser
 }
 /**
  * Delete LDAP user by UID and clean up database records
