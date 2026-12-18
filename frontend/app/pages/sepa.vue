@@ -8,7 +8,7 @@
         <el-alert v-if="settings && !settings.configured" type="warning" :title="t('sepa.notConfigured')" :closable="false" show-icon class="mb-4" />
 
         <h2 class="text-lg font-semibold">{{ t('sepa.create.title') }}</h2>
-        <el-form :model="form" inline @submit.prevent="createRun">
+        <el-form :model="form" inline novalidate @submit.prevent="createRun">
           <el-form-item :label="t('sepa.create.collectionDate')">
             <el-date-picker v-model="form.collectionDate" type="date" value-format="YYYY-MM-DD" :disabled-date="disabledDate" />
           </el-form-item>
@@ -61,7 +61,7 @@
             </div>
           </div>
 
-          <el-form v-if="editable" :model="edit" inline @submit.prevent="save">
+          <el-form v-if="editable" :model="edit" inline novalidate @submit.prevent="save">
             <el-form-item :label="t('sepa.create.collectionDate')">
               <el-date-picker v-model="edit.collectionDate" type="date" value-format="YYYY-MM-DD" :disabled-date="disabledDate" />
             </el-form-item>

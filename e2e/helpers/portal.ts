@@ -62,3 +62,36 @@ export function failOnConsoleErrors(page: Page): string[] {
 export function expectNoConsoleErrors(errors: string[]): void {
   expect(errors, `console errors: ${errors.join(' | ')}`).toHaveLength(0)
 }
+
+/** A TARGET business day for a SEPA run: Tuesday to Thursday (never Easter), no fixed holiday, 3 weeks out or more */
+export function collectionDate(offsetWeeks = 0): string {
+  const day = new Date()
+  day.setUTCHours(12, 0, 0, 0)
+  day.setUTCDate(day.getUTCDate() + 21 + offsetWeeks * 7)
+  for (;;) {
+    const weekday = day.getUTCDay()
+    const monthDay = `${day.getUTCMonth() + 1}-${day.getUTCDate()}`
+    if (weekday >= 2 && weekday <= 4 && !['1-1', '5-1', '12-25', '12-26'].includes(monthDay)) {
+      return day.toISOString().slice(0, 10)
+    }
+    day.setUTCDate(day.getUTCDate() + 1)
+  }
+}
+
+/** Opens the SEPA page and creates a draft run for the date; the draft opens below the form */
+export async function createSepaRun(page: Page, date: string): Promise<void> {
+  await page.getByRole('button', { name: 'SEPA', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'SEPA-Lastschriften' })).toBeVisible()
+  const picker = page.locator('.el-date-editor input').first()
+  await picker.fill(date)
+  await picker.press('Enter')
+  await page.getByRole('button', { name: 'Entwurf anlegen' }).click()
+  await expect(page.getByRole('heading', { name: /^Lauf \d+/ })).toBeVisible({ timeout: 20_000 })
+}
+
+/** Cancels the open draft so no run stays behind for the next one */
+export async function cancelSepaRun(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Lauf abbrechen' }).click()
+  await page.locator('.el-message-box__btns .el-button--primary').click()
+  await expect(page.locator('.el-tag', { hasText: 'Abgebrochen' }).first()).toBeVisible()
+}

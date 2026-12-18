@@ -29,6 +29,8 @@ export type FixtureMember = {
   membershipStartDate: string
   iban: string
   bic: string
+  /** Without a mandate date a direct debit member cannot go into a run */
+  sepaMandateSignedOn?: string
 }
 
 /**
@@ -63,7 +65,7 @@ export async function ensureMember(request: APIRequestContext, member: FixtureMe
   }
 }
 
-/** One member before the recurring-debit cutoff, one after it */
+/** Two members paying by direct debit, one before and one after the 2026 cut-off */
 export const EXPORT_FIXTURES: FixtureMember[] = [
   {
     membershipNumber: 'E2E-FOLGE',
@@ -72,6 +74,7 @@ export const EXPORT_FIXTURES: FixtureMember[] = [
     membershipStartDate: '2020-01-01',
     iban: 'DE89370400440532013000',
     bic: 'COBADEFFXXX',
+    sepaMandateSignedOn: '2020-01-01',
   },
   {
     membershipNumber: 'E2E-ERST',

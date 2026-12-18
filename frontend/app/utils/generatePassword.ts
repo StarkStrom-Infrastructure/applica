@@ -1,4 +1,4 @@
-// No look-alikes (0/O, 1/l/I); 56 symbols, 20 chars ~ 116 bits
+// No lookalike characters (0/O, 1/l/I); 56 symbols, 20 chars ~ 116 bits
 const ALPHABET = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 /** Random password from the Web Crypto API, rejection sampling keeps it unbiased */

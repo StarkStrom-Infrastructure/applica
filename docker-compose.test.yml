@@ -74,6 +74,8 @@ services:
       - ORG_SHORT_NAME=Testverein
       - ORG_MAIL_DOMAIN=example.org
       - SEPA_CREDITOR_ID=DE98ZZZ09999999999
+      - SEPA_CREDITOR_IBAN=DE89370400440532013000
+      - SEPA_CREDITOR_BIC=COBADEFFXXX
       - STATUTES_URL=https://example.org/satzung
     depends_on:
       postgres:
