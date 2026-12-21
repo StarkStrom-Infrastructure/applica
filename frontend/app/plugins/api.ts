@@ -49,9 +49,15 @@ export default defineNuxtPlugin((nuxtApp) => {
       // GET /me: "not linked" (404) and "ambiguous" (409) are shown by the
       // page / simply hide the header link, not as an error toast
       const quietMe = String(request).endsWith('/me') && [404, 409].includes(response.status)
-      if (response.status !== 400 && !quietMe) {
-        const { $i18n } = useNuxtApp()
-        useNotification().error($i18n.t('notify.api.genericError', { status: response.statusText || 'Unknown error' }))
+      // LDAP user edit: 409 asks for a confirmation (mailbox account), see ldap-users.vue
+      const quietMailbox =
+        options.method === 'PUT' && response.status === 409 && /\/ldap\/users\/[^/]+$/.test(path ?? '')
+      if (response.status !== 400 && !quietMe && !quietMailbox) {
+        // A throw in this hook would replace the FetchError and hide the status from the caller
+        nuxtApp.runWithContext(() => {
+          const { $i18n } = useNuxtApp()
+          useNotification().error($i18n.t('notify.api.genericError', { status: response.statusText || 'Unknown error' }))
+        })
       }
     },
   })

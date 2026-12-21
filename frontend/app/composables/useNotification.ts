@@ -25,7 +25,8 @@ type Notify = (message: string, options?: NotificationOptions) => void
 
 export const useNotification = (): { success: Notify; error: Notify; warn: Notify; info: Notify } => {
   const logger = useLogger('Notification')
-  const { t } = useI18n()
+  // Not useI18n(): it throws outside a component's setup, e.g. in the API plugin's error hook
+  const { t } = useNuxtApp().$i18n
 
   const success: Notify = (message, options) => {
     logger.info(`SUCCESS: ${message}`, options?.data)

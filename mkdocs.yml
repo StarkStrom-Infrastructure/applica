@@ -25,6 +25,8 @@ nav:
 
 theme:
   name: material
+  # System fonts instead of loading them from Google
+  font: false
   icon:
     logo: material/account-group-outline
   features:
