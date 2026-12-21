@@ -164,6 +164,7 @@ a form nobody can submit.
 | `OIDC_SCOPE` | `openid profile email` | Requested scopes |
 | `OIDC_USERNAME_CLAIM` | `preferred_username` | The claim that holds the LDAP username. It has to match the uid, because the field leader group is still checked in LDAP. |
 | `OIDC_ALLOW_INSECURE` | `false` | Allows `http` to the provider. Only for the test stack. |
+| `OIDC_BUTTON_LABEL` | (empty) | Text of the single sign-on button, e.g. the name of your login. Empty shows the translated default ("Mit SSO anmelden" / "Sign in with SSO"). |
 | `COOKIE_DOMAIN` | unset | Domain for the login cookie the backend sets after an SSO login. Needed when the portal and the API run on different subdomains, e.g. `.example.org`. |
 
 ### Member self-service

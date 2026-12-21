@@ -19,8 +19,8 @@ const config = useRuntimeConfig();
  * If it can't be reached, fall back to the password form.
  */
 const { data: methods } = await useAsyncData('auth-methods', () =>
-  $api<{ password: boolean; oidc: boolean }>('/auth/methods'), {
-  default: () => ({ password: true, oidc: false }),
+  $api<{ password: boolean; oidc: boolean; oidcLabel?: string | null }>('/auth/methods'), {
+  default: () => ({ password: true, oidc: false, oidcLabel: null }),
 });
 
 // The OIDC flow redirects back here with ?error=... when something fails
@@ -74,7 +74,7 @@ const onSubmit = handleSubmit(async (values) => {
       <!-- Single sign-on: two-factor authentication and recovery live in the
            identity provider, this app never sees a password -->
       <a v-if="methods.oidc" :href="ssoUrl" class="block mt-4 no-underline">
-        <el-button type="primary" class="w-full">{{ t('login.sso') }}</el-button>
+        <el-button type="primary" class="w-full">{{ methods.oidcLabel || t('login.sso') }}</el-button>
       </a>
 
       <el-divider v-if="methods.oidc && methods.password" class="my-4">

@@ -49,7 +49,12 @@ app.use(
 /** What the login page needs to know before showing anything */
 app.get('/methods', (c) =>
   c.json(
-    { password: ldapLoginEnabled(), oidc: oidcEnabled(), memberSelfService: memberSelfServiceEnabled() },
+    {
+      password: ldapLoginEnabled(),
+      oidc: oidcEnabled(),
+      oidcLabel: (oidcEnabled() && getConfig().auth.oidc?.buttonLabel) || null,
+      memberSelfService: memberSelfServiceEnabled(),
+    },
     StatusCodes.OK
   )
 )

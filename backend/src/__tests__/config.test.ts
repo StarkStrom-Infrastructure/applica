@@ -116,6 +116,12 @@ describe('loadConfig', () => {
       expect(refused({ ...base, AUTH_MODE: 'sso' })).toEqual(['AUTH_MODE'])
     })
 
+    test('the SSO button label is optional and trimmed', () => {
+      expect(loadConfig({ ...base, AUTH_MODE: 'oidc', ...oidc }).auth.oidc?.buttonLabel).toBeUndefined()
+      expect(loadConfig({ ...base, AUTH_MODE: 'oidc', ...oidc, OIDC_BUTTON_LABEL: '  Club Login ' }).auth.oidc?.buttonLabel).toBe('Club Login')
+      expect(loadConfig({ ...base, AUTH_MODE: 'oidc', ...oidc, OIDC_BUTTON_LABEL: '   ' }).auth.oidc?.buttonLabel).toBeUndefined()
+    })
+
     test('member self-service needs the member group', () => {
       expect(refused({ ...base, AUTH_MODE: 'both', ...oidc, MEMBER_SELF_SERVICE: 'true' })).toEqual(['LDAP_MEMBER_GROUP_DN'])
       const ok = loadConfigWithWarnings({ ...base, MEMBER_SELF_SERVICE: 'true', LDAP_MEMBER_GROUP_DN: 'cn=m,dc=example,dc=org' })

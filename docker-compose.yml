@@ -89,6 +89,7 @@ services:
       - OIDC_SCOPE=${OIDC_SCOPE:-}
       - OIDC_USERNAME_CLAIM=${OIDC_USERNAME_CLAIM:-}
       - OIDC_ALLOW_INSECURE=${OIDC_ALLOW_INSECURE:-false}
+      - OIDC_BUTTON_LABEL=${OIDC_BUTTON_LABEL:-}
       - COOKIE_DOMAIN=${COOKIE_DOMAIN:-}
       - DATA_ENCRYPTION_KEY=${DATA_ENCRYPTION_KEY}
       # The club's declaration texts, mounted below (docs/6-membership-application.md)

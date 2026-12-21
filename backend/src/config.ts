@@ -247,6 +247,7 @@ const schema = z.object({
   OIDC_SCOPE: withDefault('openid profile email'),
   OIDC_USERNAME_CLAIM: withDefault('preferred_username'),
   OIDC_ALLOW_INSECURE: flag(false),
+  OIDC_BUTTON_LABEL: optionalTrimmed,
   MEMBER_SELF_SERVICE: flag(false),
   MEMBER_REQUIRE_MFA: flag(false),
 
@@ -428,6 +429,8 @@ function build(v: Parsed, isProduction: boolean) {
             scope: v.OIDC_SCOPE,
             usernameClaim: v.OIDC_USERNAME_CLAIM,
             allowInsecure: v.OIDC_ALLOW_INSECURE,
+            /** Text of the SSO button; unset shows the translated default */
+            buttonLabel: v.OIDC_BUTTON_LABEL,
           }
         : null,
       /** Where the welcome mail sends new users to set a password; none when neither is configured */
