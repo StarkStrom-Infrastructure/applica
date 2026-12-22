@@ -57,7 +57,8 @@ The LDAP users page lists accounts that are still in the member group (`LDAP_MEM
 - the end date is older than the window and not before the start date
 - the lifecycle job locked the account after that date and it was not unlocked since; the latest such lock is long enough ago
 - it is not in the member group, and the authentik user exists and is inactive
-- the LDAP entry is older than the end date and has the `entryUUID` stored at link time (a record without one is `unclear`)
+- the LDAP entry is older than the end date and has the `entryUUID` stored at link time (a record without one is `unclear`;
+  `bun run db:entry-uuid-backfill report|run` stores missing ones where mail address or name match)
 - no open dunning case, and no running membership or open application with the same mail address or uid
 - not board, field leader, on the keep list or superuser
 

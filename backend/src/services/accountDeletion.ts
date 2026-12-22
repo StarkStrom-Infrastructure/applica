@@ -100,7 +100,7 @@ const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
 const daysBefore = (day: string, days: number): string => new Date(Date.parse(`${day}T00:00:00Z`) - days * DAY_MS).toISOString().slice(0, 10)
 
 /** LDAP generalized time (or a Date from the client library) as a Berlin day, null when unreadable */
-function ldapDay(value: unknown): string | null {
+export function ldapDay(value: unknown): string | null {
   const v = Array.isArray(value) ? value[0] : value
   if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : berlinDay(v)
   const m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/.exec(String(v ?? ''))
@@ -108,7 +108,7 @@ function ldapDay(value: unknown): string | null {
   return berlinDay(new Date(Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!, +m[6]!)))
 }
 
-const emailsOf = (...values: Array<string | null | undefined>): string[] =>
+export const emailsOf = (...values: Array<string | null | undefined>): string[] =>
   values.map((v) => v?.trim().toLowerCase()).filter((v): v is string => !!v)
 
 type Reader = Pick<typeof db, 'select'>

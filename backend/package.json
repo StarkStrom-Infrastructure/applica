@@ -9,6 +9,7 @@
     "db:seed": "bun ./src/db/scripts/seed.ts",
     "db:account-lifecycle": "bun ./src/db/scripts/accountLifecycle.ts",
     "db:duplicate-ldap-uids": "bun ./src/db/scripts/duplicateLdapUids.ts",
+    "db:entry-uuid-backfill": "bun ./src/db/scripts/entryUuidBackfill.ts",
     "db:normalise-phones": "bun ./src/db/scripts/normalisePhones.ts",
     "lint": "eslint .",
     "test": "bun test",
