@@ -5,6 +5,7 @@ import { logger } from '../common/logger'
 import { deleteExpiredChallenges } from '../common/captchaReplay'
 import { runMemberRetention } from './memberRetention'
 import { runAccountLifecycle } from './accountLifecycle'
+import { runAccountDeletion } from './accountDeletion'
 import { runSepaMaintenance } from './sepaRuns'
 import { deleteAuditLogOlderThan } from './auditLog'
 import { getConfig } from '../config'
@@ -64,6 +65,8 @@ export async function runRetention(): Promise<{ unconfirmed: number; rejected: n
   await runMemberRetention().catch((err) => logger.error('Member retention failed', { err: String(err) }))
   // Accounts of former members, off unless configured (services/accountLifecycle.ts)
   await runAccountLifecycle().catch((err) => logger.error('Account lifecycle failed', { err: String(err) }))
+  // Deleting their LDAP accounts, separate switch (services/accountDeletion.ts). Error name only: no personal data
+  await runAccountDeletion().catch((err) => logger.error('Account deletion failed', { err: err instanceof Error ? err.name : 'error' }))
   // SEPA runs: stale mail claims and locks of a crashed process, stored XML after 14 months
   await runSepaMaintenance().catch((err) => logger.error('SEPA maintenance failed', { err: String(err) }))
   await deleteAuditLogOlderThan(getConfig().retention.auditLogMonths).catch((err) => logger.error('Audit log retention failed', { err: String(err) }))

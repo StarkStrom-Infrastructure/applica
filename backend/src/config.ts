@@ -271,6 +271,10 @@ const schema = z.object({
   ACCOUNT_LIFECYCLE_MODE: oneOf(['off', 'report', 'enforce'], 'off'),
   ACCOUNT_LIFECYCLE_GRACE_DAYS: int(0, 30),
   ACCOUNT_LIFECYCLE_DORMANT_MONTHS: int(1, 12),
+  ACCOUNT_DELETE_MODE: oneOf(['off', 'report', 'enforce'], 'off'),
+  ACCOUNT_DELETE_AFTER_DAYS: optionalInt(90),
+  ACCOUNT_DELETE_MIN_LOCKED_DAYS: int(14, 30),
+  ACCOUNT_DELETE_MAX_PER_RUN: int(1, 5).pipe(z.number().max(25, 'must be at most 25')),
 
   LEGAL_TEXTS_DIR: optionalTrimmed,
 
@@ -457,6 +461,12 @@ function build(v: Parsed, isProduction: boolean) {
       graceDays: v.ACCOUNT_LIFECYCLE_GRACE_DAYS,
       dormantMonths: v.ACCOUNT_LIFECYCLE_DORMANT_MONTHS,
     },
+    accountDeletion: {
+      mode: v.ACCOUNT_DELETE_MODE,
+      afterDays: v.ACCOUNT_DELETE_AFTER_DAYS ?? null,
+      minLockedDays: v.ACCOUNT_DELETE_MIN_LOCKED_DAYS,
+      maxPerRun: v.ACCOUNT_DELETE_MAX_PER_RUN,
+    },
     retention: {
       applicationUnconfirmedDays: v.APPLICATION_UNCONFIRMED_DAYS,
       applicationRejectedDays: v.APPLICATION_REJECTED_DAYS,
@@ -561,6 +571,18 @@ function crossChecks(v: Parsed, isProduction: boolean, problems: ConfigProblem[]
   }
   if (v.AUTHENTIK_DELETE_USERS && !(v.AUTHENTIK_URL && v.AUTHENTIK_TOKEN)) {
     problems.push({ name: 'AUTHENTIK_DELETE_USERS', message: 'needs AUTHENTIK_URL and AUTHENTIK_TOKEN' })
+  }
+
+  // Deleting accounts: only with a decided window, a member group to check the lock against, and authentik
+  if (v.ACCOUNT_DELETE_MODE === 'enforce') {
+    const why = 'with ACCOUNT_DELETE_MODE=enforce'
+    need('ACCOUNT_DELETE_AFTER_DAYS', v.ACCOUNT_DELETE_AFTER_DAYS, why)
+    need('LDAP_MEMBER_GROUP_DN', v.LDAP_MEMBER_GROUP_DN, why)
+    need('LDAP_BOARD_DN', v.LDAP_BOARD_DN, why)
+    need('AUTHENTIK_URL', v.AUTHENTIK_URL, why)
+    if (v.ACCOUNT_DELETE_AFTER_DAYS !== undefined && v.ACCOUNT_DELETE_AFTER_DAYS <= v.ACCOUNT_LIFECYCLE_GRACE_DAYS) {
+      problems.push({ name: 'ACCOUNT_DELETE_AFTER_DAYS', message: 'must be longer than ACCOUNT_LIFECYCLE_GRACE_DAYS' })
+    }
   }
 
   if (v.SLACK_BOT_TOKEN && !v.SLACK_BOT_TOKEN.startsWith('xoxb-')) {

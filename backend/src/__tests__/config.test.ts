@@ -382,3 +382,29 @@ describe('WELCOME_MAIL_LINKS', () => {
     expect(refused({ ...base, WELCOME_MAIL_LINKS: eleven.slice(0, 10).join(';') })).toEqual([])
   })
 })
+
+describe('account deletion', () => {
+  const enforce = {
+    ...base,
+    ACCOUNT_DELETE_MODE: 'enforce',
+    ACCOUNT_DELETE_AFTER_DAYS: '180',
+    LDAP_MEMBER_GROUP_DN: 'cn=m,dc=example,dc=org',
+    LDAP_BOARD_DN: 'cn=b,dc=example,dc=org',
+    AUTHENTIK_URL: 'https://idp.example.org',
+    AUTHENTIK_TOKEN: 'not-a-real-token',
+  }
+
+  test('enforce needs the board group', () => {
+    expect(refused(enforce)).toEqual([])
+    expect(refused({ ...enforce, LDAP_BOARD_DN: undefined })).toEqual(['LDAP_BOARD_DN'])
+  })
+
+  test.each([
+    ['ACCOUNT_DELETE_AFTER_DAYS', '89', '90'],
+    ['ACCOUNT_DELETE_MIN_LOCKED_DAYS', '13', '14'],
+    ['ACCOUNT_DELETE_MAX_PER_RUN', '26', '25'],
+  ])('%s is bounded', (name, outside, edge) => {
+    expect(refused({ ...enforce, [name]: outside })).toEqual([name])
+    expect(refused({ ...enforce, [name]: edge })).toEqual([])
+  })
+})

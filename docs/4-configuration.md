@@ -50,6 +50,29 @@ mode is on.
 
 The LDAP users page lists accounts that are still in the member group (`LDAP_MEMBER_GROUP_DN`) although the membership has ended (`exited`, end date before today in Europe/Berlin) or no member is linked (`orphan`). If the group has no `memberUid` (wrong DN, or the bind account has no read access: check the LDAP ACL for `memberUid`) the list is empty and the page shows a warning. Uids are compared case-insensitively. Board and field leader group members and `LDAP_MEMBER_GROUP_KEEP_UIDS` are never orphans; an orphan must be a person in the people OU. The board can remove the selected uids from that group (`POST /ldap/users/batch/remove-member-group`); the server re-checks every uid, only `memberUid` of this one group is deleted, and the member row is read again right before each removal, uids no longer in the group are reported as `alreadyRemoved`, and each removal is written to the audit log. Needs `LDAP_MEMBER_GROUP_DN` and an LDAP ACL that lets the bind account (`LDAP_ADMIN_DN`) delete `memberUid` on that group.
 
+#### Deleting accounts of former members
+
+`ACCOUNT_DELETE_MODE=enforce` deletes an account only if all of this is positively known; anything unclear keeps it:
+
+- the end date is older than the window and not before the start date
+- the lifecycle job locked the account after that date and it was not unlocked since; the latest such lock is long enough ago
+- it is not in the member group, and the authentik user exists and is inactive
+- the LDAP entry is older than the end date and has the `entryUUID` stored at link time (a record without one is `unclear`)
+- no open dunning case, and no running membership or open application with the same mail address or uid
+- not board, field leader, on the keep list or superuser
+
+`enforce` needs `LDAP_BOARD_DN`; an empty or unreadable member, board or leader group ends the run. All of this is read
+again right before each deletion. A failed account does not stop the others; a run gives up after three failures.
+
+The bind account needs to delete entries in the people OU and to delete `memberUid` on **every** group under the base DN
+(only `memberUid` groups are cleaned, not `member`/`uniqueMember`). Check this with a test account before `enforce`.
+
+Applica cannot undo a deletion: restore the entry from an LDAP backup. The deactivated authentik user stays and has to be
+cleaned up separately; with the uid cleared, the later deletion of the member record does not remove it.
+
+`db:account-lifecycle rollback <uid>` is not permanent: the lifecycle job locks the account again on its next run. To keep
+an account, add it to `LDAP_MEMBER_GROUP_KEEP_UIDS`. By hand: `bun run db:account-lifecycle delete-report`.
+
 ### Membership applications
 
 | Variable | Default | Description |
@@ -69,6 +92,10 @@ The LDAP users page lists accounts that are still in the member group (`LDAP_MEM
 | `ACCOUNT_LIFECYCLE_MODE` | `off` | Accounts of former members. `report`: the daily job logs counts only (left members with a member-group entry or an active authentik user, dormant authentik users) and writes nothing. `enforce`: locks accounts of members who left more than `ACCOUNT_LIFECYCLE_GRACE_DAYS` ago (removed from the member group, authentik user set inactive; at most 25 per run; board, field leaders and `LDAP_MEMBER_GROUP_KEEP_UIDS` are skipped; nothing is deleted). Needs `AUTHENTIK_URL`/`AUTHENTIK_TOKEN` with `view_user` + `change_user` for the authentik part. Rollback: `bun run db:account-lifecycle rollback <uid>` |
 | `ACCOUNT_LIFECYCLE_GRACE_DAYS` | `30` | Days after the end of the membership before the account is locked |
 | `ACCOUNT_LIFECYCLE_DORMANT_MONTHS` | `12` | Dormant = active in authentik, no active membership, never logged in (or last login) longer ago than this; counted in the report only |
+| `ACCOUNT_DELETE_MODE` | `off` | Deleting the LDAP account of former members, separate from `ACCOUNT_LIFECYCLE_MODE`. `report`: the daily job logs counts per reason why an account stays and writes nothing. `enforce`: deletes the LDAP entry (and its remaining `memberUid` entries), keeps the member record and clears only its `ldap_uid`, keeps the authentik user inactive. Only for accounts the lifecycle job locked before; see below |
+| `ACCOUNT_DELETE_AFTER_DAYS` | unset | Hand-over window: days after the end of the membership, at least `90`. Required for `enforce` (`report` assumes 180 while unset) |
+| `ACCOUNT_DELETE_MIN_LOCKED_DAYS` | `30` | Days the account must have been locked by the lifecycle job (audit log) before it may be deleted, at least `14` |
+| `ACCOUNT_DELETE_MAX_PER_RUN` | `5` | Deletions in any 24 hours, counted from the audit log over all runs (restarts, by hand), at most `25` |
 | `AUDIT_LOG_RETENTION_MONTHS` | `24` | Months after which entries of the persistent audit log (`audit_log` table) are deleted by the daily retention job. At least `1` |
 | `LEGAL_TEXTS_DIR` | built-in samples (development only) | Directory with the club's legal declaration texts: `declarations.json` (current version, contains its `version`) and `declarations-archive/<version>.json` for every earlier version. Read and validated once at startup. **Required in production**: the built-in texts are samples for a fictional club and the backend refuses to start with them. The bundled compose file mounts `LEGAL_TEXTS_HOST_DIR` (default `./legal-texts`) at `/legal-texts`. See [The declarations](6-membership-application.md#the-declarations) |
 

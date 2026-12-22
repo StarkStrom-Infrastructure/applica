@@ -109,3 +109,32 @@ export async function setAuthentikActive(
     return 'error'
   }
 }
+
+/** Read only: state of the user with this exact username; null when not known (failed call) */
+export async function getAuthentikState(
+  username: string,
+  fetchFn: Fetch = fetch
+): Promise<'active' | 'inactive' | 'superuser' | 'not_found' | null> {
+  const cfg = authentikConfig()
+  if (!cfg) return null
+  try {
+    const res = await fetchFn(`${cfg.baseUrl}/api/v3/core/users/?username=${encodeURIComponent(username)}`, {
+      method: 'GET',
+      headers: headers(cfg.token),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    })
+    if (!res.ok) return null
+    const data = (await res.json().catch(() => null)) as {
+      results?: { username: string; is_active?: unknown; is_superuser?: unknown }[]
+    } | null
+    if (!data?.results) return null
+    const user = data.results.find((u) => u.username.toLowerCase() === username.toLowerCase())
+    if (!user) return 'not_found'
+    if (user.is_superuser === true) return 'superuser'
+    if (typeof user.is_active !== 'boolean') return null
+    return user.is_active ? 'active' : 'inactive'
+  } catch {
+    logger.warn('authentik user not read: authentik unreachable')
+    return null
+  }
+}

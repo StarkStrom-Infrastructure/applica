@@ -23,6 +23,7 @@ import { auditLog } from '../db/schema'
 /** Every action that is stored in audit_log (the list filter accepts only these) */
 export const AUDIT_ACTIONS = [
   'ACCESS_DENIED',
+  'ACCOUNT_LIFECYCLE_DELETED',
   'ACCOUNT_LIFECYCLE_LOCKED',
   'ACCOUNT_LIFECYCLE_UNLOCKED',
   'APPLICATION_BANK_DETAILS_READ',
@@ -112,6 +113,28 @@ function persist(entry: AuditEntry): void {
     )
     .finally(() => pending.delete(write))
   pending.add(write)
+}
+
+/**
+ * Account lifecycle: the LDAP account of a former member is deleted. Member id
+ * only, no uid. Awaited and in the caller's transaction, unlike the other
+ * entries: no deletion without its record (it also counts towards the limit).
+ */
+export async function storeAccountDeleted(
+  exec: Pick<typeof db, 'insert'>,
+  memberId: number,
+  details: { groups: number },
+  createdAt: Date
+): Promise<void> {
+  await exec.insert(auditLog).values({
+    action: 'ACCOUNT_LIFECYCLE_DELETED',
+    actorUid: 'system',
+    targetType: 'member',
+    targetIds: [memberId],
+    details,
+    createdAt,
+    requestId: currentRequestId()?.slice(0, 64) ?? null,
+  })
 }
 
 export const useAuditLog = (): {
