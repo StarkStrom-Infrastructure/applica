@@ -18,6 +18,7 @@ export type MembershipApplication = {
   emailUniversity: string | null
   emailPrivate: string
   courseId: number | null
+  courseOther: string | null
   degree: string | null
   semester: number | null
   emergencyContactName: string | null

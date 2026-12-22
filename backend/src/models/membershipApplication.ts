@@ -42,6 +42,8 @@ export const InsertMembershipApplication = z.object({
 
   // Studies
   courseId: z.number().int().positive().optional(),
+  // Free text for a course that isn't in the list
+  courseOther: z.string().trim().max(255).optional(),
   degree: z.union([z.string().trim().max(50), z.null()]).optional(),
   semester: z.number().int().min(1).max(30).optional(),
   fields: z.array(z.number().int().positive()).max(20).optional(),

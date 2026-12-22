@@ -66,6 +66,7 @@ export async function createApplication(
       .insert(membershipApplications)
       .values({
         ...rest,
+        courseOther: (!rest.courseId && rest.courseOther) || null,
         phoneLandline: rest.phoneLandline || null,
         emailUniversity: rest.emailUniversity || null,
         emergencyContactName: rest.emergencyContactName || null,
@@ -269,7 +270,7 @@ export async function countOpenApplicationsForEmail(email: string): Promise<numb
  * later prints, from one source.
  */
 export async function getFormMetadata(): Promise<{
-  courses: Array<{ id: number; name: string }>
+  courses: Array<{ id: number; name: string; university: string | null }>
   fields: Array<{ id: number; name: string }>
   declarations: {
     version: string
@@ -278,7 +279,11 @@ export async function getFormMetadata(): Promise<{
   }
 }> {
   const [courseRows, fieldRows] = await Promise.all([
-    db.select({ id: courses.id, name: courses.name }).from(courses).orderBy(courses.name),
+    db
+      .select({ id: courses.id, name: courses.name, university: courses.university })
+      .from(courses)
+      .where(eq(courses.active, true))
+      .orderBy(courses.university, courses.name),
     db.select({ id: fields.id, name: fields.name }).from(fields).orderBy(fields.name),
   ])
 
@@ -447,6 +452,7 @@ export async function acceptApplication(
       iban: application.iban,
       bic: application.bic,
       courseId: application.courseId ?? undefined,
+      courseOther: application.courseOther,
       degree: application.degree,
       semester: application.semester ?? undefined,
       fields: application.fieldIds,

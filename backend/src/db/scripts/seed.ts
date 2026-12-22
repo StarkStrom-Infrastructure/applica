@@ -1,40 +1,9 @@
 import { db } from '../db'
 import { courses, fields, members, memberFields, instructions, instructionFields } from '../schema'
 import { logger } from '../../common/logger'
-import { inArray } from 'drizzle-orm'
-
-const COURSE_NAMES = [
-  'Informatik (B.Sc.)',
-  'Wirtschaftsinformatik (B.Sc.)',
-  'Interaktive Medien (B.A.)',
-  'Maschinenbau (B.Eng.)',
-  'Mechatronik (B.Eng.)',
-  'Elektrotechnik (B.Eng.)',
-  'Wirtschaftsingenieurwesen (B.Eng.)',
-  'Bauingenieurwesen (B.Eng.)',
-  'Architektur (B.A.)',
-  'Betriebswirtschaft (B.A.)',
-  'Internationale Betriebswirtschaft (B.A.)',
-  'Wirtschaftsrecht (LL.B.)',
-  'Umwelt- und Verfahrenstechnik (B.Eng.)',
-  'Energieeffizientes Planen und Bauen (B.Eng.)',
-  'Biomedizinische Technik (B.Eng.)',
-  'Leichtbau und Simulation (B.Eng.)',
-  'Data Science (B.Sc.)',
-  'Informatik (M.Sc.)',
-  'Interaktive Mediensysteme (M.A.)',
-  'Maschinenbau (M.Eng.)',
-  'Wirtschaftsingenieurwesen (M.Eng.)',
-  'Elektrotechnik (M.Eng.)',
-  'Architektur (M.A.)',
-  'Bauingenieurwesen (M.Eng.)',
-  'Technologie-Management (MBA)',
-  'Leichtbau und Faserverbundtechnologie (M.Eng.)',
-  'Umwelt- und Verfahrenstechnik (M.Eng.)',
-  'Systems Engineering (M.Eng.)',
-  'Startfenster',
-  'Startklar',
-]
+import { eq, inArray } from 'drizzle-orm'
+import { planImport } from '../studyProgrammes'
+import augsburg from '../../../data/study-programmes/augsburg.json'
 
 // Starting set of instructions (the board edits them in the app afterwards);
 // fields: areas it applies to automatically, HV is assigned by hand only
@@ -53,16 +22,11 @@ async function seedDatabase(): Promise<void> {
     logger.info('seeding database...')
 
     await db.transaction(async (tx) => {
-      const existingCourses = await tx
-        .select({ name: courses.name })
-        .from(courses)
-        .where(inArray(courses.name, COURSE_NAMES))
-      const existingCourseNames = new Set(existingCourses.map((course) => course.name))
-      const missingCourseNames = COURSE_NAMES.filter((name) => !existingCourseNames.has(name))
-
-      if (missingCourseNames.length > 0) {
-        await tx.insert(courses).values(missingCourseNames.map((name) => ({ name })))
-        logger.info('courses inserted', { count: missingCourseNames.length })
+      // Only adds what is missing; retiring courses is db:study-programmes' job
+      const { insert } = planImport(augsburg, await tx.select().from(courses))
+      if (insert.length > 0) {
+        await tx.insert(courses).values(insert)
+        logger.info('courses inserted', { count: insert.length })
       }
 
       const existingFields = await tx
@@ -96,7 +60,7 @@ async function seedDatabase(): Promise<void> {
       const seededCourses = await tx
         .select({ id: courses.id, name: courses.name })
         .from(courses)
-        .where(inArray(courses.name, COURSE_NAMES))
+        .where(eq(courses.university, augsburg.universities[0]!.name))
 
       const seededFields = await tx
         .select({ id: fields.id, name: fields.name })

@@ -438,15 +438,26 @@
               :placeholder="t('members.form.course.placeholder')"
               class="w-full"
               :class="{ 'is-error': errors.courseId }"
+              filterable
+              clearable
             >
-              <el-option
-                v-for="course in courses"
-                :key="course.id"
-                :label="course.name"
-                :value="course.id"
-              />
+              <el-option-group v-for="g in courseGroups" :key="g.university" :label="g.university || t('application.courseOtherGroup')">
+                <el-option v-for="course in g.courses" :key="course.id" :label="course.name" :value="course.id" />
+              </el-option-group>
+              <el-option :label="t('application.courseOther')" :value="OTHER_COURSE" />
             </el-select>
             <small v-if="errors.courseId" :id="errorId('courseId')" class="text-[--el-color-danger]">{{ errors.courseId }}</small>
+          </div>
+          <div v-if="form.courseId === OTHER_COURSE">
+            <label :for="fieldId('courseOther')" class="block text-sm font-semibold mb-2">{{ t('members.fields.courseOther') }}{{ isStudent ? ' *' : '' }}</label>
+            <el-input
+              v-model="form.courseOther"
+              v-bind="fieldAttrs('courseOther')"
+              maxlength="255"
+              class="w-full"
+              :class="{ 'is-error': errors.courseOther }"
+            />
+            <small v-if="errors.courseOther" :id="errorId('courseOther')" class="text-[--el-color-danger]">{{ errors.courseOther }}</small>
           </div>
           <div>
             <label :for="fieldId('degree')" class="block text-sm font-semibold mb-2">{{ t('members.fields.degree') }}{{ isStudent ? ' *' : '' }}</label>
@@ -623,7 +634,8 @@ const visible = computed({
 })
 
 // Use computed to always get the latest courses and fields from store
-const courses = computed(() => coursesAndFieldsStore.courses)
+// Courses that were retired stay on existing records but aren't offered
+const courseGroups = computed(() => groupCourses(coursesAndFieldsStore.courses.filter((c) => c.active)))
 const fields = computed(() => coursesAndFieldsStore.fields)
 
 // Student-specific fields (faculty, student ID, course, degree, fields, university
@@ -662,6 +674,7 @@ const form = reactive<any>({
   bic: '',
   notes: '',
   courseId: null,
+  courseOther: '',
   degree: '',
   semester: null,
   messaged: false,
@@ -898,6 +911,7 @@ const handleSubmit = (): void => {
         : {}),
       notes: form.notes || null,
       courseId: form.courseId || null,
+      courseOther: form.courseId === OTHER_COURSE ? form.courseOther.trim() || null : null,
       degree: form.degree || null,
       semester: typeof form.semester === 'number' ? form.semester : undefined,
       messaged: form.messaged || false,

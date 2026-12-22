@@ -29,7 +29,7 @@ Holds the application until it is accepted or deleted. Field names mirror
 | Person | `first_name`, `last_name`, `birth_date`, `faculty`, `student_id` |
 | Address | `street`, `house_number`, `postal_code`, `city` |
 | Contact | `phone_landline`, `phone_mobile`, `email_university`, `email_private` |
-| Studies | `course_id`, `degree`, `semester`, fields of interest (join table `membership_application_fields`) |
+| Studies | `course_id` or `course_other` ([courses of study](5-deployment.md#courses-of-study)), `degree`, `semester`, fields of interest (join table `membership_application_fields`) |
 | Emergency contact | `emergency_contact_name`, `emergency_contact_phone` (optional, only as a pair) |
 | SEPA | `account_holder`, `iban_encrypted`, `bic_encrypted` |
 | Signature | `signature_png` (data URL of the drawn signature), `signed_place`, `signed_at` |

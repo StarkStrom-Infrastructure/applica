@@ -29,6 +29,7 @@
       "iban": "IBAN",
       "bic": "BIC",
       "courseId": "Course",
+      "courseOther": "Other course",
       "degree": "Degree",
       "semester": "Semester",
       "fieldsMultiselect": "Fields",

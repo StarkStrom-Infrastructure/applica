@@ -7,6 +7,7 @@
     "db:generate": "bun drizzle-kit generate",
     "db:migrate": "bun ./src/db/scripts/migrate.ts",
     "db:seed": "bun ./src/db/scripts/seed.ts",
+    "db:study-programmes": "bun ./src/db/scripts/studyProgrammes.ts",
     "db:account-lifecycle": "bun ./src/db/scripts/accountLifecycle.ts",
     "db:duplicate-ldap-uids": "bun ./src/db/scripts/duplicateLdapUids.ts",
     "db:entry-uuid-backfill": "bun ./src/db/scripts/entryUuidBackfill.ts",

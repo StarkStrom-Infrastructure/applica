@@ -1,6 +1,8 @@
 export type Course = {
   id: number
   name: string
+  university: string | null
+  active: boolean
   created: string
   updatedAt: string
 }

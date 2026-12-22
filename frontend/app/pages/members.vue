@@ -513,6 +513,7 @@ const exportMembersCsv = async (): Promise<void> => {
     { key: 'applicationSignaturePlace', label: t('members.page.csv.applicationSignaturePlace') },
     { key: 'applicationSignatureDate', label: t('members.page.csv.applicationSignatureDate') },
     { key: 'courseId', label: t('members.page.csv.courseId') },
+    { key: 'courseOther', label: t('members.fields.courseOther') },
     { key: 'degree', label: t('members.fields.degree') },
     { key: 'semester', label: t('members.fields.semester') },
     { key: 'messaged', label: t('members.fields.messaged') },

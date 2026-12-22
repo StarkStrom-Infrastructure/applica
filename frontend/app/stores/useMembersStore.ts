@@ -24,6 +24,7 @@ export const useMembersStore = defineStore('members', () => {
     hasPhoneMobile: Boolean(data.phoneMobile),
     hasIban: Boolean(data.iban),
     courseId: data.courseId,
+    courseOther: data.courseOther,
     fieldsCount: Array.isArray(data.fields) ? data.fields.length : 0,
   })
 

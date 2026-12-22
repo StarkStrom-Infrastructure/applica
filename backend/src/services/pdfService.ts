@@ -265,7 +265,7 @@ export async function generateApplicationPdf(
   const l = copy.labels
 
   const [course] = application.courseId
-    ? await db.select({ name: courses.name }).from(courses).where(eq(courses.id, application.courseId)).limit(1)
+    ? await db.select({ name: courses.name, university: courses.university }).from(courses).where(eq(courses.id, application.courseId)).limit(1)
     : [undefined]
   const interestRows = application.fieldIds.length
     ? await db.select({ name: fields.name }).from(fields).where(inArray(fields.id, application.fieldIds))
@@ -337,7 +337,7 @@ export async function generateApplicationPdf(
     row(l.emailUniversity, application.emailUniversity)
 
     section(copy.sections.studies)
-    row(l.course, course?.name)
+    row(l.course, course ? [course.name, course.university].filter(Boolean).join(', ') : application.courseOther)
     row(l.degree, application.degree)
     row(l.semester, application.semester)
     row(l.interests, interestRows.map((f) => f.name).join(', ') || '-')

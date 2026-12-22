@@ -218,6 +218,13 @@
       "when": 1795803304715,
       "tag": "0030_instructions",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797949729372,
+      "tag": "0031_course_catalogue",
+      "breakpoints": true
     }
   ]
 }

@@ -41,6 +41,7 @@ export type Member = {
   sepaMandateDateSource?: 'application' | 'entry_date' | 'board' | null
   notes: string | null
   courseId: number | null
+  courseOther: string | null
   degree: string | null
   semester: number | null
   messaged: boolean
@@ -89,6 +90,7 @@ export type MemberCreate = {
   sepaMandateSignedOn?: string | null
   notes?: string | null
   courseId?: number
+  courseOther?: string | null
   degree?: string | null
   semester?: number
   messaged?: boolean
@@ -131,6 +133,7 @@ export type MemberUpdate = {
   sepaMandateSignedOn?: string | null
   notes?: string | null
   courseId?: number
+  courseOther?: string | null
   degree?: string | null
   semester?: number
   messaged?: boolean

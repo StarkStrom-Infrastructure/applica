@@ -23,7 +23,7 @@ const orgText = (key: string): string =>
 type DeclarationKey = 'statutes' | 'sepa' | 'nda' | 'privacy' | 'publication'
 type Declaration = { key: DeclarationKey; title: string; body: string; confirmation: string; optional?: boolean }
 type Metadata = {
-  courses: Array<{ id: number; name: string }>
+  courses: Array<{ id: number; name: string; university: string | null }>
   fields: Array<{ id: number; name: string }>
   declarations?: { version: string; privacyNote: string; items: Declaration[] }
 }
@@ -79,6 +79,7 @@ const form = ref({
   emailUniversity: '',
   emailPrivate: '',
   courseId: undefined as number | undefined,
+  courseOther: '',
   degree: '',
   semester: undefined as number | undefined,
   fields: [] as number[],
@@ -107,6 +108,8 @@ const captchaRequired = ref(false)
 const captcha = ref<{ reset: () => void } | null>(null)
 const submittedTo = ref('')
 const errors = ref<Record<string, string>>({})
+
+const courseGroups = computed(() => groupCourses(metadata.value?.courses ?? []))
 
 const isOtherFaculty = computed(() => form.value.faculty === t('application.faculties.other'))
 
@@ -234,6 +237,8 @@ async function submit(): Promise<void> {
         emergencyContactName: rest.emergencyContactName.trim() || undefined,
         emergencyContactPhone: rest.emergencyContactPhone.trim() || undefined,
         degree: rest.degree || undefined,
+        courseId: rest.courseId || undefined,
+        courseOther: rest.courseId === OTHER_COURSE ? rest.courseOther.trim() || undefined : undefined,
         captchaToken: captchaToken.value || undefined,
       },
     })
@@ -346,8 +351,14 @@ async function submit(): Promise<void> {
           <div class="grid gap-4 md:grid-cols-2">
             <FormField :label="t('application.fields.course')">
               <el-select v-model="form.courseId" class="w-full" filterable clearable>
-                <el-option v-for="c in metadata?.courses || []" :key="c.id" :label="c.name" :value="c.id" />
+                <el-option-group v-for="g in courseGroups" :key="g.university" :label="g.university || t('application.courseOtherGroup')">
+                  <el-option v-for="c in g.courses" :key="c.id" :label="c.name" :value="c.id" />
+                </el-option-group>
+                <el-option :label="t('application.courseOther')" :value="OTHER_COURSE" />
               </el-select>
+            </FormField>
+            <FormField v-if="form.courseId === OTHER_COURSE" :label="t('application.fields.courseOther')" :error="errors.courseOther">
+              <el-input v-model="form.courseOther" maxlength="255" />
             </FormField>
             <FormField :label="t('application.fields.degree')">
               <el-input v-model="form.degree" />

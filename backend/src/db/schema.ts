@@ -20,6 +20,10 @@ import {
 export const courses = pgTable('courses', {
   id: serial('id').primaryKey(),
   name: varchar('name', { length: 255 }).notNull(),
+  // Group in the picker; NULL = not assigned to a university
+  university: varchar('university', { length: 255 }),
+  // Inactive courses stay readable on existing records but aren't offered any more
+  active: boolean('active').notNull().default(true),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 })
@@ -101,6 +105,7 @@ export const members = pgTable('members', {
   
   // Anwendung-spezifische Felder (aus Applications)
   courseId: integer('course_id').references(() => courses.id),
+  courseOther: varchar('course_other', { length: 255 }),
   degree: varchar('degree', { length: 50 }),
   semester: integer('semester'),
   messaged: boolean('messaged').default(false),
@@ -264,6 +269,7 @@ export const membershipApplications = pgTable('membership_applications', {
 
   // Studium
   courseId: integer('course_id').references(() => courses.id),
+  courseOther: varchar('course_other', { length: 255 }),
   degree: varchar('degree', { length: 50 }),
   semester: integer('semester'),
 

@@ -125,6 +125,24 @@ under another name has to add it there.
 logs the full URL of each request, the confirmation token included - drop the
 query string from its access log or keep that log short-lived.
 
+## Courses of study
+
+The member form and the application form offer the courses in the `courses`
+table, grouped by university. A catalogue file fills it; Applica ships none by
+default. `backend/data/study-programmes/augsburg.json` (Technische Hochschule
+Augsburg and Universität Augsburg, winter semester 2026/27) is an example to copy:
+
+```bash
+docker compose exec backend bun run db:study-programmes data/study-programmes/augsburg.json          # dry run
+docker compose exec backend bun run db:study-programmes data/study-programmes/augsburg.json --apply
+```
+
+Nothing is deleted: a course that isn't in the file any more stays on the
+records that use it and is no longer offered. A stored course without a
+university goes to the first university listing that name, so put your own one
+first. A file of your own needs to be mounted into the container. Anything not
+listed can be entered as free text.
+
 ## Cleaning up phone numbers
 
 Older CSV imports stored phone numbers the member form refuses (`151 …`,

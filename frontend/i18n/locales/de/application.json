@@ -24,6 +24,7 @@
       "emailUniversity": "E-Mail Hochschule",
       "emailPrivate": "E-Mail Privat",
       "course": "Studiengang (optional)",
+      "courseOther": "Name des Studiengangs (optional)",
       "degree": "Abschluss (optional)",
       "semester": "Semester (optional)",
       "interests": "Interessensgebiete (optional)",
@@ -42,6 +43,8 @@
       "design": "Gestaltung",
       "other": "Sonstiges"
     },
+    "courseOther": "Sonstiger Studiengang",
+    "courseOtherGroup": "Weitere",
     "emergencyHint": "Wer soll z. B. bei einem Unfall verständigt werden? Beide Angaben oder keine.",
     "sepa": {
       "title": "SEPA-Lastschriftmandat",

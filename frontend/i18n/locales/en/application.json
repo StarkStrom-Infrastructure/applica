@@ -24,6 +24,7 @@
       "emailUniversity": "University email",
       "emailPrivate": "Private email",
       "course": "Course of study (optional)",
+      "courseOther": "Name of the course (optional)",
       "degree": "Degree (optional)",
       "semester": "Semester (optional)",
       "interests": "Fields of interest (optional)",
@@ -42,6 +43,8 @@
       "design": "Design",
       "other": "Other"
     },
+    "courseOther": "Other course of study",
+    "courseOtherGroup": "Other",
     "emergencyHint": "Who should we contact in case of an accident? Both or neither.",
     "sepa": {
       "title": "SEPA direct debit mandate",

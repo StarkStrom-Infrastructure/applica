@@ -41,6 +41,7 @@ export const MEMBER_FORM_FIELDS = [
   'iban',
   'bic',
   'courseId',
+  'courseOther',
   'degree',
   'semester',
   'fields',
@@ -51,7 +52,7 @@ export type MemberFormField = (typeof MEMBER_FORM_FIELDS)[number]
 export type MemberFormMode = 'create' | 'edit'
 
 /** Fields the edit form doesn't show */
-const CREATE_ONLY_FIELDS = new Set<MemberFormField>(['courseId', 'degree', 'semester', 'fields'])
+const CREATE_ONLY_FIELDS = new Set<MemberFormField>(['courseId', 'courseOther', 'degree', 'semester', 'fields'])
 /** Fields the create form doesn't show */
 const EDIT_ONLY_FIELDS = new Set<MemberFormField>(['membershipEndDate'])
 
@@ -180,6 +181,8 @@ export function validateMemberForm(form: MemberFormValues, options: MemberValida
     requireValue('iban', bank)
     requireValue('bic', bank)
     requireValue('courseId', isStudent)
+    // 0 is the dialog's "other course" choice, which needs the free text
+    requireValue('courseOther', isStudent && form.courseId === 0)
     requireValue('degree', isStudent)
     requireValue('fields', isStudent)
   }
