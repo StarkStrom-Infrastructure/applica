@@ -151,16 +151,14 @@ export function buildReport(snapshot: Snapshot, rows: MemberRow[], today: string
 
   const slackWithoutMembership = unmatched.filter((u) => !u.guest).map(account).sort(byName)
   const unmatchedGuests = unmatched.filter((u) => u.guest).map(account).sort(byName)
-  const membersWithoutSlack = active
-    .filter((m) => !emailsOf(m).some((e) => slackEmails.has(e)))
-    .map((m) => ({ name: `${m.firstName} ${m.lastName}`.trim(), email: norm(m.emailPrivate) ?? norm(m.emailUniversity) }))
-    .sort(byName)
+  const noSlack = active.filter((m) => !emailsOf(m).some((e) => slackEmails.has(e)))
+  const contact = (m: MemberRow) => ({ name: `${m.firstName} ${m.lastName}`.trim(), email: norm(m.emailPrivate) ?? norm(m.emailUniversity) })
+  const membersWithoutSlack = noSlack.map(contact).sort(byName)
 
   // Name hints: same plain name on exactly one unmatched account and exactly one active member
   const memberKeys = (m: MemberRow): string[] => [...new Set([plainName(m.firstName + m.lastName), plainName(m.lastName + m.firstName)])].filter(Boolean)
   const memberByKey = new Map<string, MemberRow[]>()
   for (const m of active) for (const k of memberKeys(m)) memberByKey.set(k, [...(memberByKey.get(k) ?? []), m])
-  const noSlack = new Set(active.filter((m) => !emailsOf(m).some((e) => slackEmails.has(e))))
   const slackByKey = new Map<string, SlackUser[]>()
   for (const u of unmatched.filter((x) => !x.guest)) {
     for (const k of new Set([u.realName, u.name].map((n) => plainName(n ?? '')).filter(Boolean))) slackByKey.set(k, [...(slackByKey.get(k) ?? []), u])
@@ -179,7 +177,7 @@ export function buildReport(snapshot: Snapshot, rows: MemberRow[], today: string
   const likely: { slack: SlackAccount; member: { name: string; email: string | null } }[] = []
   for (const [m, users] of candidates) {
     const u = users[0]
-    if (users.length === 1 && u && claims.get(u.id) === 1) likely.push({ slack: account(u), member: { name: `${m.firstName} ${m.lastName}`.trim(), email: norm(m.emailPrivate) ?? norm(m.emailUniversity) } })
+    if (users.length === 1 && u && claims.get(u.id) === 1) likely.push({ slack: account(u), member: contact(m) })
   }
   const likelyMatches = likely.sort((a, b) => byName(a.slack, b.slack))
 
@@ -228,8 +226,6 @@ export function refreshSlack(retryBudget?: number): Promise<Snapshot> {
     })
   return inFlight
 }
-
-export const lastSnapshot = (): Snapshot | null => snapshot
 
 /** mail and mailAlias per uid from LDAP; ok=false (and logged) when LDAP is unreachable, the report then falls back to the database addresses and says so */
 export async function loadLdapEmails(): Promise<{ byUid: Map<string, string[]>; ok: boolean }> {

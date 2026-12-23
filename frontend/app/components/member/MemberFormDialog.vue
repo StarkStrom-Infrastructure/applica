@@ -355,7 +355,8 @@
               :aria-describedby="errors.paymentMethod ? errorId('paymentMethod') : undefined"
             >
               <el-radio value="direct_debit">{{ t('members.form.paymentMethod.options.direct_debit') }}</el-radio>
-              <el-radio value="transfer">{{ t('members.form.paymentMethod.options.transfer') }}</el-radio>
+              <!-- The API refuses this to non-board users while bank details are stored -->
+              <el-radio value="transfer" :disabled="!canEditBank && !!member?.ibanMasked">{{ t('members.form.paymentMethod.options.transfer') }}</el-radio>
             </el-radio-group>
             <small v-if="errors.paymentMethod" :id="errorId('paymentMethod')" class="block text-[--el-color-danger]">{{ errors.paymentMethod }}</small>
             <small v-else-if="byTransfer && mode === 'edit' && member?.ibanMasked" class="block text-[--el-color-warning]">
@@ -665,10 +666,10 @@ const form = reactive<any>({
   payment: true,
   paymentMethod: 'direct_debit',
   sepaMandateSignedOn: '',
-  membershipStartDate: props.mode === 'create' ? new Date().toISOString().split('T')[0] : '',
+  membershipStartDate: props.mode === 'create' ? todayIso() : '',
   membershipEndDate: null,
   applicationSignaturePlace: '',
-  applicationSignatureDate: props.mode === 'create' ? new Date().toISOString().split('T')[0] : null,
+  applicationSignatureDate: props.mode === 'create' ? todayIso() : null,
   accountHolder: '',
   iban: '',
   bic: '',

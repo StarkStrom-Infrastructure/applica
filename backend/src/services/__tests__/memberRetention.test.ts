@@ -112,8 +112,10 @@ describe('deleteAuthentikUser', () => {
 const ldapPeople: Record<string, string> = {}
 const ldapGroups: Record<string, string[]> = {}
 const ldapDeleted: string[] = []
+const ldapMailFlag = new Set<string>()
 const fakeClient = {
-  search: async (dn: string, opts: { filter: string }): Promise<unknown> => {
+  search: async (dn: string, opts: { filter: string; scope?: string }): Promise<unknown> => {
+    if (opts.scope === 'base' && opts.filter === '(objectClass=*)') return { searchEntries: [{ dn, mailEnabled: ldapMailFlag.has(dn) ? 'TRUE' : undefined }] }
     const member = /\(memberuid=(.*)\)/i.exec(opts.filter)?.[1]
     if (member !== undefined) return { searchEntries: (ldapGroups[dn] ?? []).includes(member) ? [{ dn }] : [] }
     const uid = /^\(uid=(.*)\)$/.exec(opts.filter)?.[1] ?? ''
@@ -361,6 +363,17 @@ describe.skipIf(!TEST_DB)('members in PostgreSQL (TEST_DATABASE_URL)', () => {
       expect(await count(schema.membershipApplications)).toBe(0)
       expect(await count(schema.dunningCases)).toBe(1)
       expect(ldapDeleted).toEqual(['uid=gone,ou=people,dc=example,dc=org'])
+    })
+
+    test.each([false, true])('keeps a member whose account has a mailbox, with account and record (dry run %p)', async (dryRun) => {
+      const dn = 'uid=boxed,ou=people,dc=example,dc=org'
+      ldapPeople['boxed'] = dn
+      ldapMailFlag.add(dn)
+      await addMember({ membershipEndDate: yearsAgo(11), minimisedAt: new Date(), ldapUid: 'boxed' })
+      const result = await retention.runMemberRetention({ minimiseMonths: null, deleteYears: 10, dryRun })
+      expect(result).toMatchObject({ deleted: 0, skipped: 0, mailboxAccounts: 1 })
+      expect(ldapDeleted).not.toContain(dn)
+      expect(await count(schema.members)).toBe(1)
     })
 
     test('never deletes a leader or board account along with its member', async () => {

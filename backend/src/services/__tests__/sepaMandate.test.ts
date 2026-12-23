@@ -68,6 +68,8 @@ const stub = {
   update: chain,
   delete: chain,
   query: {},
+  // Membership number lookup
+  transaction: (): Promise<unknown> => Promise.resolve([]),
   insert: (): unknown => ({
     values: (v: Row): unknown => {
       inserts.push(v)

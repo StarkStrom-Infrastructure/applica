@@ -137,7 +137,6 @@ const selected = ref<DunningCase | null>(null)
 const manualVisible = ref(false)
 const manualCase = ref<DunningCase | null>(null)
 
-const todayIso = (): string => new Date().toLocaleDateString('sv-SE')
 // Due dates are calendar days (YYYY-MM-DD), sent dates are moments in time
 const day = (value: string): string =>
   new Date(value).toLocaleDateString(locale.value, value.length === 10 ? { timeZone: 'UTC' } : undefined)

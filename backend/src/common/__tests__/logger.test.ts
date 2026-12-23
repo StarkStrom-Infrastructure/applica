@@ -1,4 +1,5 @@
 import { describe, expect, test, afterEach } from 'bun:test'
+import { DrizzleQueryError } from 'drizzle-orm/errors'
 import { logger } from '../logger'
 
 /** Catches what the logger writes, so the line itself can be inspected */
@@ -128,5 +129,29 @@ describe('personal data', () => {
   test('an Error keeps its class name', () => {
     const line = capture(() => logger.error('x', { err: new TypeError('boom') }))
     expect(line).toContain('TypeError')
+  })
+})
+
+describe('personal data of members and database errors', () => {
+  test('account holder, address, birth date and emergency contact are masked', () => {
+    const values = ['Holder Person', 'Nebenweg', '17b', '80331', 'Kleinstadt', '1999-04-01', 'Contact Person', '+49 89 123456', 'S-4711', 'private note']
+    const [accountHolder, street, houseNumber, postalCode, city, birthDate, emergencyContactName, emergencyContactPhone, studentId, notes] = values
+    const line = capture(() =>
+      logger.error('Failed to update member', { id: 3, data: { accountHolder, street, houseNumber, postalCode, city, birthDate, emergencyContactName, emergencyContactPhone, studentId, notes } })
+    )
+    for (const value of values) expect(line).not.toContain(value)
+    expect(line).toContain('"id":3')
+  })
+
+  test('a failed query keeps its statement, not its parameters or the row the database quotes', () => {
+    const cause = Object.assign(new Error('duplicate key value'), { code: '23505', detail: 'Key (email_private)=(erika@example.org) already exists.' })
+    const err = new DrizzleQueryError('insert into "members" values ($1, $2)', ['Erika', 'erika@example.org'], cause)
+    for (const meta of [{ err }, { err: String(err) }]) {
+      const line = capture(() => logger.error('x', meta))
+      expect(line).not.toContain('Erika')
+      expect(line).not.toContain('erika@example.org')
+      expect(line).toContain('insert into')
+    }
+    expect(capture(() => logger.error('x', { err }))).toContain('23505')
   })
 })

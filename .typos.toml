@@ -12,6 +12,8 @@ extend-exclude = [
   "backend/src/i18n/locales/de/",
   "docs/examples/legal-texts/",
   "docs/handbuch/",
+  # German study programme names
+  "backend/data/study-programmes/",
   "bootstrap.ldif",
 ]
 

@@ -30,7 +30,12 @@
         <h2 class="text-lg font-semibold">{{ t('sepa.runs.title') }}</h2>
         <el-table v-loading="loading" :data="runs" stripe highlight-current-row @row-click="openRow">
           <template #empty>{{ t('sepa.runs.empty') }}</template>
-          <el-table-column prop="id" :label="t('sepa.runs.columns.id')" width="70" />
+          <el-table-column :label="t('sepa.runs.columns.id')" width="70">
+            <!-- The row click alone is out of reach for the keyboard -->
+            <template #default="{ row }">
+              <el-button link type="primary" :aria-label="t('sepa.detail.title', { id: row.id })" @click.stop="openRow(row as SepaRun)">{{ row.id }}</el-button>
+            </template>
+          </el-table-column>
           <el-table-column :label="t('sepa.runs.columns.collectionDate')" width="130">
             <template #default="{ row }">{{ row.collectionDate }}</template>
           </el-table-column>
@@ -277,7 +282,13 @@ async function loadRuns(): Promise<void> {
 }
 
 const openRow = (row: SepaRun): Promise<void> => open(row.id)
-const open = (id: number): Promise<void> => guarded(async () => show(await api<SepaRunDetail>(`/sepa/runs/${id}`)))
+const open = (id: number): Promise<void> =>
+  guarded(async () => {
+    const next = await api<SepaRunDetail>(`/sepa/runs/${id}`)
+    show(next)
+    // Sending that was started before this page was opened
+    if (next.run.prenotifying) watchWorker(id)
+  })
 
 const createRun = (): Promise<void> =>
   guarded(async () => {
@@ -310,30 +321,26 @@ const removeItem = (item: SepaRunItem): Promise<void> =>
     notify.success(t('sepa.notify.removed'))
   })
 
-let poll: ReturnType<typeof setInterval> | null = null
-const stopPolling = (): void => {
-  if (poll) clearInterval(poll)
-  poll = null
-}
+const poller = createPoller(2000)
 
 /** The worker runs in the background: poll the run until it is done */
 function watchWorker(id: number): void {
-  stopPolling()
-  poll = setInterval(async () => {
+  poller.schedule(async () => {
     try {
       const next = await api<SepaRunDetail>(`/sepa/runs/${id}`)
       if (detail.value?.run.id === id) show(next)
-      if (!next.run.prenotifying) {
-        stopPolling()
-        const failed = next.items.filter((i) => !i.removedAt && i.prenotificationError).length
-        const sent = next.items.filter((i) => !i.removedAt && i.prenotifiedAt).length
-        if (failed > 0) notify.warn(t('sepa.notify.prenotifyDoneFailed', { failed }))
-        else notify.success(t('sepa.notify.prenotifyDone', { sent, total: sent }))
+      if (next.run.prenotifying) {
+        watchWorker(id)
+        return
       }
+      const failed = next.items.filter((i) => !i.removedAt && i.prenotificationError).length
+      const sent = next.items.filter((i) => !i.removedAt && i.prenotifiedAt).length
+      if (failed > 0) notify.warn(t('sepa.notify.prenotifyDoneFailed', { failed }))
+      else notify.success(t('sepa.notify.prenotifyDone', { sent, total: sent }))
     } catch {
-      stopPolling()
+      // Reported by the API plugin; opening the run again resumes the poll
     }
-  }, 2000)
+  })
 }
 
 const prenotify = (): Promise<void> =>
@@ -354,13 +361,7 @@ const download = (): Promise<void> =>
     // The first export fixes the file; a repeated download needs no question
     if (detail.value.run.status === 'prenotified') await confirm(t('sepa.detail.exportConfirm'), t('sepa.detail.download'), { type: 'warning' })
     const blob = await api<Blob>(`/sepa/runs/${detail.value.run.id}/export`, { method: 'POST', responseType: 'blob' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `${detail.value.run.msgId}.xml`
-    link.click()
-    // Revoking synchronously can cancel the download in some browsers
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    saveBlob(blob, `${detail.value.run.msgId}.xml`)
     show(await api<SepaRunDetail>(`/sepa/runs/${detail.value.run.id}`))
   })
 
@@ -413,7 +414,7 @@ const undoReturn = (item: SepaRunItem): Promise<void> =>
     notify.success(t('sepa.returns.undone'))
   })
 
-onBeforeUnmount(stopPolling)
+onBeforeUnmount(poller.dispose)
 
 onMounted(async () => {
   if (!userStore.isBoard) return

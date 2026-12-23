@@ -54,12 +54,14 @@ let cachedFingerprintKey: Buffer | null = null
  * Keyed fingerprint of a value (an IBAN) to notice that it changed without
  * storing it: HMAC-SHA256 under a subkey derived from DATA_ENCRYPTION_KEY with
  * HKDF (info 'applica:iban-fingerprint'), so the data key itself is never used
- * for two purposes. Rotating the data key changes every fingerprint: open runs
+ * for two purposes. Spaces and case are ignored, so the same account typed
+ * differently is not a change. Rotating the data key changes every fingerprint: open runs
  * then fail closed at export (cancel and notify again).
+ * `asStored` keeps spaces and case: flags stored before 1.33.0 were made that way.
  */
-export function fingerprint(value: string): string {
+export function fingerprint(value: string, asStored = false): string {
   cachedFingerprintKey ??= Buffer.from(hkdfSync('sha256', getKey(), Buffer.alloc(0), 'applica:iban-fingerprint', 32))
-  return createHmac('sha256', cachedFingerprintKey).update(value).digest('hex')
+  return createHmac('sha256', cachedFingerprintKey).update(asStored ? value : value.replace(/\s+/g, '').toUpperCase()).digest('hex')
 }
 
 export function encrypt(plaintext: string): string {
@@ -76,7 +78,8 @@ export function decrypt(value: string): string {
   }
 
   const [iv, ciphertext, authTag] = parts.map((p) => Buffer.from(p, 'base64'))
-  const decipher = createDecipheriv(ALGORITHM, getKey(), iv)
+  // Without the length Node accepts a tag cut down to 4 bytes
+  const decipher = createDecipheriv(ALGORITHM, getKey(), iv, { authTagLength: 16 })
   decipher.setAuthTag(authTag)
   return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8')
 }

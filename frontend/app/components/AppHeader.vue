@@ -90,7 +90,8 @@ function onMenuCommand(command: 'about' | 'logout'): void {
           v-for="item in navItems"
           :key="item.path"
           type="button"
-          class="px-3 py-1.5 rounded-md text-sm font-medium transition-colors cursor-pointer border-none outline-none"
+          class="px-3 py-1.5 rounded-md text-sm font-medium transition-colors cursor-pointer border-none"
+          :aria-current="route.path === item.path ? 'page' : undefined"
           :class="route.path === item.path
             ? 'bg-brand text-brand-text'
             : 'bg-transparent text-white/85 hover:bg-white/15 hover:text-white'"
@@ -109,7 +110,7 @@ function onMenuCommand(command: 'about' | 'logout'): void {
         <button
           type="button"
           :aria-label="t('header.locale.toggle')"
-          class="h-9 px-2 rounded-full flex items-center justify-center text-white/90 hover:bg-white/15 transition-colors cursor-pointer border-none outline-none bg-transparent text-sm font-semibold"
+          class="h-9 px-2 rounded-full flex items-center justify-center text-white/90 hover:bg-white/15 transition-colors cursor-pointer border-none bg-transparent text-sm font-semibold"
           @click="toggleLocale"
         >
           {{ locale.toUpperCase() }}
@@ -119,7 +120,7 @@ function onMenuCommand(command: 'about' | 'logout'): void {
         <button
           type="button"
           :aria-label="t('header.colorMode.toggle')"
-          class="w-9 h-9 rounded-full flex items-center justify-center text-white/90 hover:bg-white/15 transition-colors cursor-pointer border-none outline-none bg-transparent"
+          class="w-9 h-9 rounded-full flex items-center justify-center text-white/90 hover:bg-white/15 transition-colors cursor-pointer border-none bg-transparent"
           @click="toggleColorMode"
         >
           <!-- ClientOnly: colorMode.value is deliberately left unresolved
@@ -135,13 +136,17 @@ function onMenuCommand(command: 'about' | 'logout'): void {
           </ClientOnly>
         </button>
       </el-tooltip>
-      <el-dropdown trigger="click" class="ml-2" @command="onMenuCommand">
-        <el-avatar class="cursor-pointer !bg-brand !text-brand-text font-semibold" :size="36">
+      <el-dropdown trigger="click" class="ml-2" @command="(command: string) => command.startsWith('/') ? navigateTo(command) : onMenuCommand(command as 'about' | 'logout')">
+        <el-avatar :aria-label="t('header.menu.open')" class="cursor-pointer !bg-brand !text-brand-text font-semibold" :size="36">
           {{ initials }}
         </el-avatar>
         <template #dropdown>
           <el-dropdown-menu>
-            <el-dropdown-item command="about" :icon="IconInfoCircle">
+            <!-- The navigation bar is hidden on narrow screens and at high zoom -->
+            <el-dropdown-item v-for="item in navItems" :key="item.path" :command="item.path" class="md:!hidden">
+              {{ item.label }}
+            </el-dropdown-item>
+            <el-dropdown-item command="about" :divided="navItems.length > 0" :icon="IconInfoCircle">
               {{ t('header.menu.about') }}
             </el-dropdown-item>
             <el-dropdown-item command="logout" :icon="IconSignOut">

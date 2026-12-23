@@ -196,6 +196,7 @@ builds the images like the workflow (`build` loads them locally, `push` also
 pushes them to the registry; needs Docker, `gh` and write access to the
 packages). Then tag the built commit, push the tag and run
 `gh release create v1.2.0 --verify-tag --generate-notes`.
+`push` publishes only after both images were built, and refuses a version older than an existing tag.
 
 ## Third-party licenses
 

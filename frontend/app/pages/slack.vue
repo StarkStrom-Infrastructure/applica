@@ -99,19 +99,19 @@ const report = ref<SlackReport | null>(null)
 const status = ref<SlackStatus | null>(null)
 const loading = ref(false)
 const disabled = computed(() => !settings.value.slackEnabled)
-let timer: ReturnType<typeof setTimeout> | undefined
+const poller = createPoller(2000)
 
 const formatDate = (iso: string): string => d(new Date(`${iso}T00:00:00`), 'short')
 
 async function load(path: string, method: 'GET' | 'POST'): Promise<void> {
-  clearTimeout(timer)
+  poller.stop()
   loading.value = true
   try {
     const res = await useNuxtApp().$api<Partial<SlackResponse>>(path, { method })
     status.value = res.status ?? null
     if (method === 'GET') report.value = res.report ?? null
     // A fetch runs in the background: look again until it is done
-    if (res.status?.running || method === 'POST') timer = setTimeout(() => void load('/slack/report', 'GET'), 2000)
+    if (res.status?.running || method === 'POST') poller.schedule(() => void load('/slack/report', 'GET'))
   } catch (err) {
     notify.error(t('slack.failed'), { data: err })
   } finally {
@@ -124,5 +124,5 @@ const refresh = (): Promise<void> => load('/slack/refresh', 'POST')
 onMounted(() => {
   if (userStore.isBoard && !disabled.value) void load('/slack/report', 'GET')
 })
-onBeforeUnmount(() => clearTimeout(timer))
+onBeforeUnmount(poller.dispose)
 </script>

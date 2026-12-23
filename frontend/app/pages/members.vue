@@ -55,17 +55,17 @@
         </i18n-t>
         <div class="space-y-2">
           <div>
-            <label class="block text-sm font-semibold mb-2">{{ t('members.page.ldapUserCreatedDialog.username') }}</label>
+            <label for="created-ldap-uid" class="block text-sm font-semibold mb-2">{{ t('members.page.ldapUserCreatedDialog.username') }}</label>
             <div class="flex gap-2">
-              <el-input class="w-full" :model-value="createdLdapUser.uid" readonly />
-              <el-button plain :icon="IconCopy" @click="copyToClipboard(createdLdapUser.uid)" />
+              <el-input id="created-ldap-uid" class="w-full" :model-value="createdLdapUser.uid" readonly />
+              <el-button plain :icon="IconCopy" :aria-label="t('common.actions.copy') + ': ' + t('members.page.ldapUserCreatedDialog.username')" @click="copyToClipboard(createdLdapUser.uid)" />
             </div>
           </div>
           <div>
-            <label class="block text-sm font-semibold mb-2">{{ t('members.page.ldapUserCreatedDialog.tempPassword') }}</label>
+            <label for="created-ldap-password" class="block text-sm font-semibold mb-2">{{ t('members.page.ldapUserCreatedDialog.tempPassword') }}</label>
             <div class="flex gap-2">
-              <el-input class="w-full" :model-value="createdLdapUser.password" readonly />
-              <el-button plain :icon="IconCopy" @click="copyToClipboard(createdLdapUser.password)" />
+              <el-input id="created-ldap-password" class="w-full" :model-value="createdLdapUser.password" readonly />
+              <el-button plain :icon="IconCopy" :aria-label="t('common.actions.copy') + ': ' + t('members.page.ldapUserCreatedDialog.tempPassword')" @click="copyToClipboard(createdLdapUser.password)" />
             </div>
           </div>
         </div>
@@ -115,8 +115,8 @@
           </template>
         </i18n-t>
         <div>
-          <label class="block text-sm font-semibold mb-2">{{ t('members.page.terminationDialog.dateLabel') }}</label>
-          <el-date-picker v-model="terminationDate" format="YYYY-MM-DD" class="w-full" />
+          <label for="termination-date" class="block text-sm font-semibold mb-2">{{ t('members.page.terminationDialog.dateLabel') }}</label>
+          <el-date-picker id="termination-date" v-model="terminationDate" format="YYYY-MM-DD" class="w-full" />
         </div>
       </div>
       <template #footer>
@@ -160,7 +160,7 @@
           {{ t('members.page.title') }}
         </h1>
         <div class="flex gap-2">
-          <el-select v-model="membershipTypeFilter" :placeholder="t('members.page.filter.allTypesPlaceholder')" class="w-40" clearable>
+          <el-select v-model="membershipTypeFilter" :aria-label="t('members.fields.membershipType')" :placeholder="t('members.page.filter.allTypesPlaceholder')" class="w-40" clearable>
             <el-option
               v-for="option in membershipTypeOptions"
               :key="option.value"
@@ -168,7 +168,7 @@
               :value="option.value"
             />
           </el-select>
-          <el-select v-model="activeFilter" :placeholder="t('members.page.filter.activeOptions.all')" class="w-40" @change="applyActiveFilter">
+          <el-select v-model="activeFilter" :aria-label="t('members.page.table.columns.status')" :placeholder="t('members.page.filter.activeOptions.all')" class="w-40" @change="applyActiveFilter">
             <el-option
               v-for="option in activeFilterOptions"
               :key="option.value"
@@ -533,39 +533,18 @@ const exportMembersCsv = async (): Promise<void> => {
     { key: 'updatedAt', label: t('members.page.csv.updatedAt') },
   ]
 
-  const escapeCsv = (value: unknown): string => {
-    const str = sanitizeForSpreadsheet(value)
-    if (/[",\n]/.test(str)) {
-      return `"${str.replace(/"/g, '""')}"`
-    }
-    return str
-  }
-
   try {
     const allMembers: Member[] = await $api('/members', { query: { limit: String(FETCH_ALL_MEMBERS_LIMIT) } })
 
     const rows = allMembers.map((member) =>
-      headers
-        .map((h) => {
-          const value = (member as any)[h.key]
-          if (typeof value === 'boolean') return escapeCsv(value ? 'true' : 'false')
-          return escapeCsv(value)
-        })
-        .join(',')
+      headers.map((h) => {
+        const value = (member as any)[h.key]
+        return typeof value === 'boolean' ? String(value) : value
+      })
     )
-
-    const csv = [headers.map((h) => escapeCsv(h.label)).join(','), ...rows].join('\n')
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.setAttribute('download', `members-${new Date().toISOString().slice(0, 10)}.csv`)
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-    URL.revokeObjectURL(url)
+    saveBlob(csvBlob([headers.map((h) => h.label), ...rows]), `members-${new Date().toISOString().slice(0, 10)}.csv`)
   } catch (err: any) {
-    notify.error(err?.message || t('members.page.notify.exportFailed'))
+    notify.error(apiErrorMessage(err) || t('members.page.notify.exportFailed'))
   }
 }
 
@@ -767,22 +746,16 @@ const confirmTermination = async (): Promise<void> => {
     terminationDialogVisible.value = false
     await refreshMembers()
   } catch (err: any) {
-    notify.error(err?.message || t('members.page.notify.terminationFailed'))
+    notify.error(apiErrorMessage(err) || t('members.page.notify.terminationFailed'))
   }
 }
 
 const downloadTerminationPdf = async (member: Member): Promise<void> => {
   try {
     const blob = await store.generateTerminationPdf(member.id)
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `termination-${member.membershipNumber || member.id}.pdf`
-    a.click()
-    // Revoking synchronously can cancel the download in some browsers
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    saveBlob(blob, `termination-${member.membershipNumber || member.id}.pdf`)
   } catch (err: any) {
-    notify.error(err?.message || t('members.page.notify.downloadTerminationFailed'))
+    notify.error(apiErrorMessage(err) || t('members.page.notify.downloadTerminationFailed'))
   }
 }
 
@@ -815,7 +788,7 @@ const confirmUnlinkLdap = (member: Member): void => {
       notify.success(t('members.page.notify.ldapUnlinked'))
       await refreshMembers()
     } catch (err: any) {
-      notify.error(err?.message || t('members.page.notify.unlinkFailed'))
+      notify.error(apiErrorMessage(err) || t('members.page.notify.unlinkFailed'))
     }
   }).catch(() => {})
 }
@@ -862,7 +835,7 @@ const confirmDeleteMember = (member: Member): void => {
       await refreshMembers()
       await store.fetchStats()
     } catch (err: any) {
-      notify.error(err?.message || t('members.page.notify.deleteFailed'))
+      notify.error(apiErrorMessage(err) || t('members.page.notify.deleteFailed'))
     }
   }).catch(() => {})
 }

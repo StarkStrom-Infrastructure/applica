@@ -49,7 +49,6 @@
     "sepa": {
       "title": "SEPA direct debit mandate",
       "text": "I authorise {orgName} to collect payments from my account by direct debit. At the same time I instruct my bank to honour the direct debits drawn on my account by {orgName}",
-      "refundHint": "Note: within eight weeks of the debit date I can request a refund of the amount debited. The terms agreed with my bank apply.",
       "creditorId": "Creditor ID: {creditorId}",
       "recipient": "Payee: {creditorName}"
     },
@@ -131,11 +130,9 @@
         "sections": {
           "person": "Person",
           "contact": "Contact",
-          "studies": "Studies",
           "emergency": "Emergency contact",
           "sepa": "SEPA mandate",
-          "consents": "Declarations",
-          "process": "Review"
+          "consents": "Declarations"
         },
         "signature": "Signature",
         "notGiven": "not given",
@@ -162,7 +159,6 @@
         "title": "Reject application",
         "message": "{name} gets an email with the reason.",
         "reasonLabel": "Reason",
-        "reasonRequired": "Please give a reason",
         "confirm": "Reject"
       },
       "confirmResend": {

@@ -110,8 +110,7 @@ const notify = useNotification()
 
 const DEFAULT_DUE_DAYS = 14
 
-const isoDay = (date: Date): string => date.toLocaleDateString('sv-SE')
-const inDays = (days: number): string => isoDay(new Date(Date.now() + days * 86_400_000))
+const inDays = (days: number): string => toIsoDate(new Date(Date.now() + days * 86_400_000))
 
 const semesterOptions = recentSemesters()
 const semesters = ref<string[]>([])
@@ -150,7 +149,7 @@ const sendLabel = computed(() =>
   props.caseItem || plan.value ? t('dunning.dialog.sendOne') : t('dunning.dialog.send', props.members.length)
 )
 const formValid = computed(
-  () => !!dueDate.value && dueDate.value > isoDay(new Date()) && (!!props.caseItem || semesters.value.length > 0)
+  () => !!dueDate.value && dueDate.value > todayIso() && (!!props.caseItem || semesters.value.length > 0)
 )
 
 const body = computed<DunningNoticeBody>(() => ({

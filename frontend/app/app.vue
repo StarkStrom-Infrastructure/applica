@@ -2,9 +2,26 @@
 import elEn from 'element-plus/dist/locale/en.mjs'
 import elDe from 'element-plus/dist/locale/de.mjs'
 
-const { locale } = useI18n()
+const { locale, t } = useI18n()
 const { settings } = usePublicSettings()
-useHead({ title: () => settings.value.appName })
+const route = useRoute()
+// Every page of the portal has its own document title (WCAG 2.4.2)
+const PAGE_TITLES: Record<string, string> = {
+  '/members': 'header.nav.members',
+  '/ldap-users': 'header.nav.ldap',
+  '/membership-applications': 'header.nav.applications',
+  '/dunning': 'header.nav.dunning',
+  '/sepa': 'header.nav.sepa',
+  '/slack': 'header.nav.slack',
+  '/instructions': 'header.nav.instructions',
+  '/audit-log': 'header.nav.auditLog',
+  '/my-data': 'header.nav.myData',
+}
+const pageTitle = (): string => {
+  const key = PAGE_TITLES[route.path]
+  return key ? `${t(key)} - ${settings.value.appName}` : settings.value.appName
+}
+useHead({ title: pageTitle, htmlAttrs: { lang: locale } })
 
 // Element Plus's own built-in strings (table empty-state, pagination,
 // date-picker month/weekday names) aren't covered by our $t() messages -

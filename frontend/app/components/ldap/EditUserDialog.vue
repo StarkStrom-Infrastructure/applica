@@ -7,13 +7,14 @@
   >
     <div class="space-y-4">
       <div>
-        <label class="block text-sm font-semibold mb-2">{{ t('ldapUsers.editDialog.fields.uid') }}</label>
-        <el-input :model-value="user?.uid || ''" disabled class="w-full" />
+        <label for="ldap-edit-uid" class="block text-sm font-semibold mb-2">{{ t('ldapUsers.editDialog.fields.uid') }}</label>
+        <el-input id="ldap-edit-uid" :model-value="user?.uid || ''" disabled class="w-full" />
       </div>
 
       <div>
-        <label class="block text-sm font-semibold mb-2">{{ t('ldapUsers.editDialog.fields.firstName') }} *</label>
+        <label for="ldap-edit-first-name" class="block text-sm font-semibold mb-2">{{ t('ldapUsers.editDialog.fields.firstName') }} *</label>
         <el-input
+          id="ldap-edit-first-name"
           v-model="form.givenName"
           :placeholder="t('ldapUsers.editDialog.fields.firstNamePlaceholder')"
           class="w-full"
@@ -23,8 +24,9 @@
       </div>
 
       <div>
-        <label class="block text-sm font-semibold mb-2">{{ t('ldapUsers.editDialog.fields.lastName') }} *</label>
+        <label for="ldap-edit-last-name" class="block text-sm font-semibold mb-2">{{ t('ldapUsers.editDialog.fields.lastName') }} *</label>
         <el-input
+          id="ldap-edit-last-name"
           v-model="form.sn"
           :placeholder="t('ldapUsers.editDialog.fields.lastNamePlaceholder')"
           class="w-full"
@@ -34,8 +36,9 @@
       </div>
 
       <div>
-        <label class="block text-sm font-semibold mb-2">{{ t('ldapUsers.editDialog.fields.email') }} *</label>
+        <label for="ldap-edit-mail" class="block text-sm font-semibold mb-2">{{ t('ldapUsers.editDialog.fields.email') }} *</label>
         <el-input
+          id="ldap-edit-mail"
           v-model="form.mail"
           type="email"
           :placeholder="t('ldapUsers.editDialog.fields.emailPlaceholder')"
@@ -58,8 +61,9 @@
       </div>
 
       <div>
-        <label class="block text-sm font-semibold mb-2">{{ t('ldapUsers.editDialog.fields.phone') }}</label>
+        <label for="ldap-edit-phone" class="block text-sm font-semibold mb-2">{{ t('ldapUsers.editDialog.fields.phone') }}</label>
         <el-input
+          id="ldap-edit-phone"
           v-model="form.mobile"
           :placeholder="t('ldapUsers.editDialog.fields.phonePlaceholder')"
           class="w-full"
@@ -79,7 +83,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch, computed } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import type { LdapUser } from '~/types/ldapUser'
 import type { LdapUserUpdate } from '~/stores/useLdapUsersStore'
 import type { Member } from '~/types/member'
@@ -104,15 +108,6 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<Emits>()
 
 const loading = ref(false)
-const linkedMemberPrivateEmail = ref<string | null>(null)
-const linkedMemberUniversityEmail = ref<string | null>(null)
-const form = reactive<Partial<LdapUserUpdate>>({
-  givenName: '',
-  sn: '',
-  mail: '',
-  mobile: null,
-  mailEnabled: false,
-})
 
 const { $api } = useNuxtApp()
 
@@ -121,79 +116,12 @@ const visible = computed({
   set: (value) => emit('update:visible', value),
 })
 
-// Get fallback email - prioritize private email, then university email
-const getLinkedMemberEmail = (): string | null => {
-  return linkedMemberPrivateEmail.value || linkedMemberUniversityEmail.value || null
-}
-
-// Initialize form when user changes
-watch(
-  () => props.user,
-  (newUser) => {
-    if (newUser) {
-      form.givenName = newUser.givenName
-      form.sn = newUser.sn
-      form.mail = newUser.mail
-      form.mobile = newUser.mobile || null
-      form.mailEnabled = !!newUser.mailEnabled
-      linkedMemberPrivateEmail.value = null
-      linkedMemberUniversityEmail.value = null
-      fetchLinkedMemberEmail(newUser.uid)
-    }
-  },
-  { immediate: true }
-)
-
-const starkMail = computed(() => {
-  const first = (form.givenName || '').trim().toLowerCase()
-  const last = (form.sn || '').trim().toLowerCase()
-  const domain = settings.value.orgMailDomain
-  if (!first || !last || !domain) return ''
-  return `${first}.${last}@${domain}`
+const { form, linkedMemberPrivateEmail, linkedMemberUniversityEmail } = useLdapUserForm({
+  user: () => props.user,
+  visible: () => props.visible,
+  mailDomain: () => settings.value.orgMailDomain,
+  fetchMember: (uid) => $api<Pick<Member, 'emailPrivate' | 'emailUniversity'> | null>(`/members/by-ldap/${encodeURIComponent(uid)}`),
 })
-
-const linkedMemberEmail = computed(() => getLinkedMemberEmail())
-
-const fetchLinkedMemberEmail = async (uid: string): Promise<void> => {
-  try {
-    const member = await $api<Pick<Member, 'emailPrivate' | 'emailUniversity'> | null>(`/members/by-ldap/${uid}`)
-    linkedMemberPrivateEmail.value = member?.emailPrivate || null
-    linkedMemberUniversityEmail.value = member?.emailUniversity || null
-
-    if (!form.mailEnabled && linkedMemberEmail.value) {
-      form.mail = linkedMemberEmail.value
-    }
-  } catch {
-    linkedMemberPrivateEmail.value = null
-    linkedMemberUniversityEmail.value = null
-  }
-}
-
-watch(
-  () => form.mailEnabled,
-  (enabled) => {
-    if (enabled) {
-      if (starkMail.value) {
-        form.mail = starkMail.value
-      }
-    } else {
-      // Fallback: use private email, then university email
-      const fallbackEmail = getLinkedMemberEmail()
-      if (fallbackEmail) {
-        form.mail = fallbackEmail
-      }
-    }
-  }
-)
-
-watch(
-  () => [form.givenName, form.sn] as const,
-  () => {
-    if (form.mailEnabled && starkMail.value) {
-      form.mail = starkMail.value
-    }
-  }
-)
 
 const errors = reactive<Partial<Record<keyof LdapUserUpdate, string>>>({})
 

@@ -82,15 +82,13 @@
       "missing_bic_or_address": "BIC oder Adresse fehlt (Land außerhalb des EWR)",
       "invalid_address": "Adresse unvollständig",
       "in_other_run": "Steht schon in einem anderen Lauf zu diesem Datum",
-      "mandate_invalid": "Mandat nach Rücklastschrift ungültig (neues Mandatsdatum eintragen)",
+      "mandate_invalid": "Mandat ungültig oder geändert (Mandatsdatum prüfen, neuen Entwurf anlegen)",
       "iban_invalid": "IBAN nach Rücklastschrift ungültig (IBAN ändern)"
     },
     "notify": {
       "created": "Entwurf angelegt",
       "saved": "Gespeichert",
       "removed": "Entfernt",
-      "prenotified": "{sent} Ankündigungen gesendet",
-      "prenotifiedPartial": "{sent} gesendet, {failed} fehlgeschlagen; bitte erneut senden",
       "cancelled": "Lauf abgebrochen",
       "failed": "Aktion fehlgeschlagen",
       "loadFailed": "Die Läufe konnten nicht geladen werden.",

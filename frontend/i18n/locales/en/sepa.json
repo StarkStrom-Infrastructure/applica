@@ -82,15 +82,13 @@
       "missing_bic_or_address": "BIC or address missing (country outside the EEA)",
       "invalid_address": "Address incomplete",
       "in_other_run": "Already in another run on this date",
-      "mandate_invalid": "Mandate void after a return (record a new mandate date)",
+      "mandate_invalid": "Mandate void or changed (check the mandate date, create a new draft)",
       "iban_invalid": "IBAN invalid after a return (change the IBAN)"
     },
     "notify": {
       "created": "Draft created",
       "saved": "Saved",
       "removed": "Removed",
-      "prenotified": "{sent} prenotifications sent",
-      "prenotifiedPartial": "{sent} sent, {failed} failed; please send again",
       "cancelled": "Run cancelled",
       "failed": "Action failed",
       "loadFailed": "Could not load the runs.",

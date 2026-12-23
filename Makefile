@@ -8,7 +8,7 @@ lint:
 
 typecheck:
 	cd backend && bunx tsc --noEmit
-	-cd frontend && bun run typecheck  # known errors, not blocking yet
+	cd frontend && bun run typecheck
 
 test:
 	cd backend && bun run test:isolated

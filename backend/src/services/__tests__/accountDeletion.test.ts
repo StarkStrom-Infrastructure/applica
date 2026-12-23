@@ -18,6 +18,7 @@ for (const [key, value] of Object.entries({
   LDAP_MEMBER_GROUP_KEEP_UIDS: 'svcacct',
   AUTHENTIK_URL: 'https://idp.example.org',
   AUTHENTIK_TOKEN: 'not-a-real-token',
+  ORG_MAIL_DOMAIN: 'club.example',
   JWT_SECRET: 'test-secret-test-secret-test-secret',
   FRONTEND_ORIGIN: 'https://portal.example.org',
 })) {
@@ -34,7 +35,7 @@ const TEAM_DN = 'cn=team,dc=example,dc=org'
 const personDn = (uid: string): string => `uid=${uid},ou=people,dc=example,dc=org`
 
 let groups: Record<string, string[]> = {}
-let people: Record<string, { created: string; uuid: string }> = {}
+let people: Record<string, { created: string; uuid: string; mail?: string; mailAlias?: string[]; mailEnabled?: string }> = {}
 let writes: string[] = []
 let ldapDown: 'search' | 'del' | null = null
 /** uid whose delete fails; `applied` removes the entry and still answers with an error */
@@ -57,9 +58,13 @@ const fakeClient = {
       if (!people[uid]) throw new NoSuchObjectError('gone')
       return { searchEntries: [{ dn }] }
     }
+    if (opts.attributes?.includes('mailEnabled') && opts.scope === 'base') {
+      const uid = /^uid=([^,]+),/.exec(dn)?.[1] as string
+      return { searchEntries: [{ dn, mail: people[uid]?.mail, mailAlias: people[uid]?.mailAlias, mailEnabled: people[uid]?.mailEnabled }] }
+    }
     if (opts.attributes?.includes('createTimestamp')) {
       const uid = /^uid=([^,]+),/.exec(dn)?.[1] as string
-      return { searchEntries: [{ dn, entryUUID: people[uid]?.uuid, createTimestamp: people[uid]?.created }] }
+      return { searchEntries: [{ dn, entryUUID: people[uid]?.uuid, createTimestamp: people[uid]?.created, mail: people[uid]?.mail }] }
     }
     if (opts.scope === 'base') return { searchEntries: [{ dn, memberUid: groups[dn] ?? [] }] }
     const uid = /^\(uid=(.*)\)$/.exec(opts.filter)?.[1] as string
@@ -312,6 +317,11 @@ describe('runAccountDeletion', () => {
       former(1, 'x')
       memberRows.push(member(2, 'x2', { ldapUid: null, endDate: null, emailPrivate: 'X@example.org' }))
     }],
+    ['the account carries the address of a running membership', 'rejoined', () => {
+      former(1, 'x')
+      people['x']!.mail = 'New@example.org'
+      memberRows.push(member(2, 'x2', { ldapUid: null, endDate: null, emailPrivate: 'new@example.org' }))
+    }],
     ['open application', 'rejoined', () => {
       former(1, 'x')
       applications.push({ emailPrivate: 'x@example.org', emailUniversity: null })
@@ -392,6 +402,43 @@ describe('runAccountDeletion', () => {
     expect(result?.deleted).toBe(0)
     expect(writes).toEqual([])
     expect(cleared).toEqual([])
+  })
+
+  const mailboxes: Array<[string, () => void]> = [
+    ['mail flag', () => void (people['x']!.mailEnabled = 'TRUE')],
+    ['address in the club domain', () => void (people['x']!.mail = 'x.y@Club.example')],
+    ['alias in the club domain', () => void (people['x']!.mailAlias = ['old@example.org', 'x@club.example'])],
+  ]
+
+  describe.each(mailboxes)('a mailbox account (%s)', (_name, arrange) => {
+    test.each(['report', 'enforce'] as const)('is counted on its own and left alone in %s mode', async (mode) => {
+      former(1, 'x')
+      arrange()
+      former(2, 'plain')
+      const result = await run({ mode })
+      expect(result).toMatchObject({ exited: 2, eligible: 1, mailboxAccount: 1, deleted: mode === 'enforce' ? 1 : 0 })
+      expect(writes.filter((w) => w.includes('uid=x,'))).toEqual([])
+      expect(groups[TEAM_DN]).toContain('x')
+      expect(people['x']).toBeDefined()
+      expect(memberRows[0]?.ldapUid).toBe('x')
+    })
+
+    test('is not touched when off', async () => {
+      former(1, 'x')
+      arrange()
+      expect(await run({ mode: 'off' })).toBeNull()
+      expect(writes).toEqual([])
+    })
+  })
+
+  test('an account that gets a mailbox during the run is kept', async () => {
+    former(1, 'a')
+    former(2, 'b')
+    onDel = () => {
+      people['b']!.mailEnabled = 'TRUE'
+    }
+    expect(await run()).toMatchObject({ eligible: 2, deleted: 1 })
+    expect(people['b']).toBeDefined()
   })
 
   test('at most maxPerRun, the rest is deferred', async () => {

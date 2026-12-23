@@ -55,7 +55,7 @@
     },
     "confirm": {
       "deleteTitle": "Bestätigung",
-      "deleteMessage": "Bist du sicher, dass du Benutzer {uid} löschen möchtest?",
+      "deleteMessage": "Bist du sicher, dass du Benutzer {uid} löschen möchtest? Ein verknüpfter Mitgliedsdatensatz wird mit Antrag, geschlossenen Mahnfällen und SSO-Konto mitgelöscht.",
       "removeMemberGroupTitle": "Bestätigung",
       "removeMemberGroupMessage": "{count} Benutzer aus der Gruppe „Mitglied“ entfernen? Die Konten bleiben bestehen.",
       "mailboxMailTitle": "Postfach-Konto",
@@ -89,7 +89,7 @@
     },
     "batchDeleteDialog": {
       "title": "Benutzer löschen",
-      "confirmMessage": "{count} Benutzer löschen?",
+      "confirmMessage": "{count} Benutzer löschen? Verknüpfte Mitgliedsdatensätze werden mit Antrag, geschlossenen Mahnfällen und SSO-Konto mitgelöscht.",
       "cannotUndo": "Diese Aktion kann nicht rückgängig gemacht werden.",
       "usersToDelete": "Zu löschende Benutzer:"
     },

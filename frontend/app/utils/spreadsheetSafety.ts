@@ -16,3 +16,14 @@ export function sanitizeForSpreadsheet(value: unknown): string {
   }
   return str
 }
+
+/** A CSV file from rows of cells (the header is the first row), safe to open in a spreadsheet */
+export function toCsv(rows: unknown[][]): string {
+  const escape = (value: unknown): string => {
+    const str = sanitizeForSpreadsheet(value)
+    return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str
+  }
+  return rows.map((row) => row.map(escape).join(',')).join('\n')
+}
+
+export const csvBlob = (rows: unknown[][]): Blob => new Blob([toCsv(rows)], { type: 'text/csv;charset=utf-8;' })

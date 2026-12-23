@@ -222,7 +222,8 @@
       "errors": {
         "searchFailed": "Failed to search LDAP users",
         "linkFailed": "Failed to link LDAP user"
-      }
+      },
+      "select": "Select {uid}"
     },
     "linkLdapBulkDialog": {
       "title": "Auto-Link Members to LDAP",
@@ -364,7 +365,6 @@
         "memberDeleted": "Member deleted",
         "deleteFailed": "Failed to delete member",
         "ldapUserLinked": "LDAP user {uid} linked successfully",
-        "bulkLinkedSuccess": "Members linked to LDAP successfully",
         "unexpectedError": "An unexpected error occurred",
         "importedSkippedFragment": ", {count} duplicate(s) skipped"
       },

@@ -6,6 +6,7 @@ import { logger } from '../common/logger'
 import { withLdap } from '../withLdap'
 import { assertLdapTargetAllowed } from './ldapGuard'
 import { deleteMember } from './memberService'
+import { entryHoldsMailbox } from './ldapMailbox'
 import { getConfig } from '../config'
 
 /**
@@ -26,7 +27,8 @@ import { getConfig } from '../config'
  * (the only one that needs a contact) blocks minimising anyway. The accepted
  * application of the member is stripped the same way (it holds IBAN, address
  * and signature too). Deleting removes the member, its LDAP user and the
- * accepted application(s) (memberService.deleteMember).
+ * accepted application(s) (memberService.deleteMember). A member whose account
+ * has a mailbox is not deleted: record, account and mailbox stay.
  * Rollback: unset the variables; cleared data cannot be restored.
  */
 
@@ -40,6 +42,8 @@ export type MemberRetentionResult = {
   minimised: number
   deleted: number
   skipped: number
+  /** past the delete age but kept: the linked account has a mailbox */
+  mailboxAccounts: number
   orphanApplications: number
   dryRun: boolean
 }
@@ -139,7 +143,7 @@ async function minimiseMembers(months: number, dryRun: boolean): Promise<number>
 }
 
 /** Minimised members past the delete age; leader and board accounts are never deleted from here */
-async function deleteMembers(years: number, dryRun: boolean): Promise<{ deleted: number; skipped: number }> {
+async function deleteMembers(years: number, dryRun: boolean): Promise<{ deleted: number; skipped: number; mailboxAccounts: number }> {
   const due = and(
     isNotNull(members.minimisedAt),
     isNotNull(members.membershipEndDate),
@@ -147,28 +151,35 @@ async function deleteMembers(years: number, dryRun: boolean): Promise<{ deleted:
     noOpenDunning()
   )
   const rows = await db.select({ id: members.id, ldapUid: members.ldapUid }).from(members).where(due)
-  if (dryRun) return { deleted: rows.length, skipped: 0 }
-
   let deleted = 0
   let skipped = 0
+  let mailboxAccounts = 0
   for (const row of rows) {
     try {
       if (row.ldapUid) {
-        // operator 'system' is not board: refuses leader/board accounts and everything outside the people tree
-        try {
-          await withLdap((client) => assertLdapTargetAllowed(client, row.ldapUid as string, 'system'))
-        } catch (err) {
-          // A vanished LDAP user is fine (deleteMember copes), a protected one is not
-          if (!(err instanceof HTTPException) || err.status !== 404) throw err
+        const mailbox = await withLdap(async (client) => {
+          try {
+            // operator 'system' is not board: refuses leader/board accounts and everything outside the people tree
+            const user = await assertLdapTargetAllowed(client, row.ldapUid as string, 'system')
+            return await entryHoldsMailbox(client, user.dn, getConfig().org.mailDomain)
+          } catch (err) {
+            // A vanished LDAP user is fine (deleteMember copes), a protected one is not
+            if (!(err instanceof HTTPException) || err.status !== 404) throw err
+            return false
+          }
+        })
+        if (mailbox) {
+          mailboxAccounts++
+          continue
         }
       }
-      await deleteMember(row.id)
+      if (!dryRun) await deleteMember(row.id)
       deleted++
     } catch {
       skipped++
     }
   }
-  return { deleted, skipped }
+  return { deleted, skipped, mailboxAccounts }
 }
 
 /**
@@ -194,12 +205,10 @@ export async function runMemberRetention(config = memberRetentionConfig()): Prom
   const { minimiseMonths, deleteYears, dryRun } = config
   if (minimiseMonths === null && deleteYears === null) return null
 
-  const result: MemberRetentionResult = { minimised: 0, deleted: 0, skipped: 0, orphanApplications: 0, dryRun }
+  const result: MemberRetentionResult = { minimised: 0, deleted: 0, skipped: 0, mailboxAccounts: 0, orphanApplications: 0, dryRun }
   if (minimiseMonths !== null) result.minimised = await minimiseMembers(minimiseMonths, dryRun)
   if (deleteYears !== null) {
-    const { deleted, skipped } = await deleteMembers(deleteYears, dryRun)
-    result.deleted = deleted
-    result.skipped = skipped
+    Object.assign(result, await deleteMembers(deleteYears, dryRun))
   }
   result.orphanApplications = await deleteOrphanApplications(dryRun)
 

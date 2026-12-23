@@ -13,7 +13,7 @@ const instructions = ref<Instruction[]>([])
 const editingId = ref<number | null>(null)
 const form = reactive({ instructionId: null as number | null, receivedOn: '', note: '' })
 const busy = ref(false)
-const today = new Date().toISOString().slice(0, 10)
+const today = todayIso()
 
 async function load(): Promise<void> {
   entries.value = await store.listPaper(props.memberId)

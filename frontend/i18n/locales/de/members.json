@@ -222,7 +222,8 @@
       "errors": {
         "searchFailed": "LDAP-Benutzer konnten nicht gesucht werden",
         "linkFailed": "LDAP-Benutzer konnte nicht verknüpft werden"
-      }
+      },
+      "select": "{uid} auswählen"
     },
     "linkLdapBulkDialog": {
       "title": "Mitglieder automatisch mit LDAP verknüpfen",
@@ -364,7 +365,6 @@
         "memberDeleted": "Mitglied gelöscht",
         "deleteFailed": "Mitglied konnte nicht gelöscht werden",
         "ldapUserLinked": "LDAP-Benutzer {uid} erfolgreich verknüpft",
-        "bulkLinkedSuccess": "Mitglieder erfolgreich mit LDAP verknüpft",
         "unexpectedError": "Ein unerwarteter Fehler ist aufgetreten",
         "importedSkippedFragment": ", {count} Duplikat(e) übersprungen"
       },

@@ -1,6 +1,6 @@
 import { db } from '../db/index'
 import { membershipApplications } from '../db/schema'
-import { and, eq, isNull, lt, or } from 'drizzle-orm'
+import { and, eq, isNull, lt, or, type SQL } from 'drizzle-orm'
 import { logger } from '../common/logger'
 import { deleteExpiredChallenges } from '../common/captchaReplay'
 import { runMemberRetention } from './memberRetention'
@@ -25,23 +25,30 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const UNCONFIRMED_MAX_AGE_DAYS = (): number => getConfig().retention.applicationUnconfirmedDays
 const REJECTED_MAX_AGE_DAYS = (): number => getConfig().retention.applicationRejectedDays
 
+/** Past the age limit; a confirmation link that still works keeps its application */
+export function expiredApplications(status: 'unconfirmed' | 'rejected', maxAgeDays: number, now = new Date()): SQL | undefined {
+  const cutoff = new Date(now.getTime() - maxAgeDays * DAY_MS)
+  return and(
+    eq(membershipApplications.status, status),
+    // The clock of a rejection starts with the decision, not the submission
+    or(
+      lt(membershipApplications.reviewedAt, cutoff),
+      and(isNull(membershipApplications.reviewedAt), lt(membershipApplications.createdAt, cutoff))
+    ),
+    // A resent mail renews the link, not createdAt
+    status === 'unconfirmed'
+      ? or(isNull(membershipApplications.confirmationExpiresAt), lt(membershipApplications.confirmationExpiresAt, now))
+      : undefined
+  )
+}
+
 async function deleteOlderThan(
   status: 'unconfirmed' | 'rejected',
   maxAgeDays: number
 ): Promise<number> {
-  const cutoff = new Date(Date.now() - maxAgeDays * DAY_MS)
   const deleted = await db
     .delete(membershipApplications)
-    .where(
-      and(
-        eq(membershipApplications.status, status),
-        // The clock of a rejection starts with the decision, not the submission
-        or(
-          lt(membershipApplications.reviewedAt, cutoff),
-          and(isNull(membershipApplications.reviewedAt), lt(membershipApplications.createdAt, cutoff))
-        )
-      )
-    )
+    .where(expiredApplications(status, maxAgeDays))
     .returning({ id: membershipApplications.id })
 
   if (deleted.length > 0) {

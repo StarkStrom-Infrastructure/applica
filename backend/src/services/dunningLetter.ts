@@ -3,6 +3,7 @@ import { interpolate } from '../i18n/interpolate'
 import deDunning from '../i18n/locales/de/dunning.json'
 import enDunning from '../i18n/locales/en/dunning.json'
 import { bilingual, escapeHtml, type MailContent } from './emailService'
+import { pdfBytes } from './pdfBytes'
 
 /**
  * The text of a dunning notice, as a pure function of its data: the mail, the
@@ -236,63 +237,60 @@ export const composeDunningEmail = (letter: DunningLetter): MailContent => {
 }
 
 /** The PDF is German only: it is the club's formal notice */
-export const generateDunningPdf = (letter: DunningLetter): Promise<Uint8Array<ArrayBuffer>> =>
-  new Promise((resolve, reject) => {
-    const copy = COPY.de
-    const doc = new PDFDocument({ size: 'A4', margin: 60 })
-    const chunks: Buffer[] = []
-    doc.on('data', (chunk) => chunks.push(chunk))
-    doc.on('end', () => resolve(new Uint8Array(Buffer.concat(chunks))))
-    doc.on('error', reject)
+export const generateDunningPdf = async (letter: DunningLetter): Promise<Uint8Array<ArrayBuffer>> => {
+  const copy = COPY.de
+  const doc = new PDFDocument({ size: 'A4', margin: 60 })
+  const done = pdfBytes(doc)
 
-    const address = [
-      `${letter.firstName} ${letter.lastName}`,
-      [letter.street, letter.houseNumber].filter(Boolean).join(' '),
-      [letter.postalCode, letter.city].filter(Boolean).join(' '),
-    ].filter(Boolean)
+  const address = [
+    `${letter.firstName} ${letter.lastName}`,
+    [letter.street, letter.houseNumber].filter(Boolean).join(' '),
+    [letter.postalCode, letter.city].filter(Boolean).join(' '),
+  ].filter(Boolean)
 
-    doc.font('Helvetica').fontSize(11).text(formatDate(letter.issuedAt, 'de'), { align: 'right' })
-    doc.text(address.join('\n'))
-    doc.moveDown(2)
-    doc.font('Helvetica-Bold').fontSize(13)
-    doc.text(
-      letter.returnItems
-        ? letter.stage === 2 ? copy.returned.pdfHeading.second : copy.returned.pdfHeading.first
-        : letter.stage === 2 ? copy.pdf.heading.second : copy.pdf.heading.first
+  doc.font('Helvetica').fontSize(11).text(formatDate(letter.issuedAt, 'de'), { align: 'right' })
+  doc.text(address.join('\n'))
+  doc.moveDown(2)
+  doc.font('Helvetica-Bold').fontSize(13)
+  doc.text(
+    letter.returnItems
+      ? letter.stage === 2 ? copy.returned.pdfHeading.second : copy.returned.pdfHeading.first
+      : letter.stage === 2 ? copy.pdf.heading.second : copy.pdf.heading.first
+  )
+  doc.font('Helvetica').fontSize(11)
+  if (letter.membershipNumber) {
+    doc.text(interpolate(copy.pdf.membershipNumber, { number: letter.membershipNumber }))
+  }
+  doc.moveDown()
+
+  const line = (label: string, cents: number): void => {
+    doc.text(`${label}: ${formatMoney(cents, 'de')}`)
+  }
+  for (const item of letter.returnItems ?? []) {
+    line(
+      interpolate(copy.returned.pdfLine, { date: formatDate(item.collectionDate, 'de') }),
+      item.amountCents
     )
-    doc.font('Helvetica').fontSize(11)
-    if (letter.membershipNumber) {
-      doc.text(interpolate(copy.pdf.membershipNumber, { number: letter.membershipNumber }))
-    }
-    doc.moveDown()
+  }
+  for (const semester of letter.returnItems ? [] : letter.semesters) {
+    line(
+      interpolate(copy.pdf.feeLine, { semester: semesterLabel(semester, 'de') }),
+      letter.semesterFeeCents
+    )
+  }
+  if (letter.chargebackFeeCents > 0) line(letter.returnItems ? copy.returned.pdfFee : copy.pdf.chargebackLine, letter.chargebackFeeCents)
+  doc.font('Helvetica-Bold')
+  line(copy.pdf.total, letter.amountCents)
+  doc.text(interpolate(copy.pdf.due, { dueDate: formatDate(letter.dueDate, 'de') }))
+  doc.font('Helvetica').moveDown()
 
-    const line = (label: string, cents: number): void => {
-      doc.text(`${label}: ${formatMoney(cents, 'de')}`)
-    }
-    for (const item of letter.returnItems ?? []) {
-      line(
-        interpolate(copy.returned.pdfLine, { date: formatDate(item.collectionDate, 'de') }),
-        item.amountCents
-      )
-    }
-    for (const semester of letter.returnItems ? [] : letter.semesters) {
-      line(
-        interpolate(copy.pdf.feeLine, { semester: semesterLabel(semester, 'de') }),
-        letter.semesterFeeCents
-      )
-    }
-    if (letter.chargebackFeeCents > 0) line(letter.returnItems ? copy.returned.pdfFee : copy.pdf.chargebackLine, letter.chargebackFeeCents)
-    doc.font('Helvetica-Bold')
-    line(copy.pdf.total, letter.amountCents)
-    doc.text(interpolate(copy.pdf.due, { dueDate: formatDate(letter.dueDate, 'de') }))
-    doc.font('Helvetica').moveDown()
-
-    doc.text(copy.salutation).moveDown()
-    for (const paragraph of buildParagraphs(letter, 'de')) {
-      doc.text(paragraph, { lineGap: 2 }).moveDown()
-    }
-    doc.text(copy.closing).moveDown()
-    doc.text(signatureLines(letter, 'de').join('\n')).moveDown(2)
-    doc.fontSize(8).fillColor('#555555').text(letter.footer)
-    doc.end()
-  })
+  doc.text(copy.salutation).moveDown()
+  for (const paragraph of buildParagraphs(letter, 'de')) {
+    doc.text(paragraph, { lineGap: 2 }).moveDown()
+  }
+  doc.text(copy.closing).moveDown()
+  doc.text(signatureLines(letter, 'de').join('\n')).moveDown(2)
+  doc.fontSize(8).fillColor('#555555').text(letter.footer)
+  doc.end()
+  return done
+}

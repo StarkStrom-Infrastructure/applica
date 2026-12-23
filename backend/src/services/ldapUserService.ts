@@ -2,7 +2,6 @@ import { Client, Change, Attribute, BerWriter } from 'ldapts'
 import { ldapConfig } from '../ldap'
 import { logger } from '../common/logger'
 import type { LdapUser, LdapUserUpdate, LdapUserFilter } from '../models/ldapUser'
-import { deleteUserFromDatabase, deleteUsersFromDatabase } from '../db/userCleanup'
 import { escapeLdapFilter } from '../common/util'
 import { db } from '../db/db'
 import { members } from '../db/schema'
@@ -10,7 +9,7 @@ import { isNotNull, sql } from 'drizzle-orm'
 import { berlinDay } from './sepaMandate'
 import { isMailboxAccount } from './ldapMailbox'
 import { getConfig } from '../config'
-import { ldapProtectedUids, modifyOwnEntry } from './protectedAccounts'
+import { isProtectedAccount, ldapProtectedUids, modifyOwnEntry, ProtectedAccountError } from './protectedAccounts'
 
 const PEOPLE_OU = `${ldapConfig.peopleOu},${ldapConfig.baseDn}`
 
@@ -303,26 +302,46 @@ export async function updateLdapUser(
 
   return mailKept ? { ...updatedUser, mailKept: true } : updatedUser
 }
-/**
- * Delete LDAP user by UID and clean up database records
- */
-export async function deleteLdapUser(client: Client, uid: string): Promise<void> {
-  const user = await getLdapUserByUid(client, uid)
-  if (!user) {
-    throw new Error(`User with uid ${uid} not found`)
-  }
+/** Every group that lists the uid as memberUid */
+export async function getGroupDnsOfUid(client: Client, uid: string): Promise<string[]> {
+  const { searchEntries } = await client.search(ldapConfig.baseDn, {
+    scope: 'sub',
+    filter: `(memberUid=${escapeLdapFilter(uid)})`,
+    attributes: ['cn'],
+  })
+  return searchEntries.map((group) => group.dn)
+}
 
-  // Delete from LDAP
-  await client.del(user.dn)
-  logger.info(`User ${uid} deleted from LDAP`, { uid })
-
-  // Clean up database records
-  await deleteUserFromDatabase(user.uid)
+/** Whether a groupOfNames or groupOfUniqueNames still lists the person entry of that uid */
+export async function isListedByDn(client: Client, uid: string): Promise<boolean> {
+  const dn = escapeLdapFilter(`uid=${uid},${PEOPLE_OU}`)
+  const { searchEntries } = await client.search(ldapConfig.baseDn, {
+    scope: 'sub',
+    filter: `(|(member=${dn})(uniqueMember=${dn}))`,
+    attributes: ['cn'],
+  })
+  return searchEntries.length > 0
 }
 
 /**
- * Delete LDAP user by UID without touching database records
+ * A deleted account leaves no memberUid behind: the next account of that name
+ * would inherit its groups. The entry is gone already, so failures are only logged
  */
+async function removeDeletedUidFromGroups(client: Client, uid: string): Promise<void> {
+  try {
+    // Another entry of that name keeps the memberships
+    if (await getLdapUserByUid(client, uid)) return
+    let failed = 0
+    for (const dn of await getGroupDnsOfUid(client, uid)) {
+      await removeUidFromGroup(client, dn, uid).catch(() => failed++)
+    }
+    if (failed > 0) logger.warn('Group memberships of a deleted LDAP user remain', { uid, failed })
+  } catch (err) {
+    logger.warn('Group memberships of a deleted LDAP user not checked', { uid, err: err instanceof Error ? err.name : 'error' })
+  }
+}
+
+/** Delete the LDAP entry and its group memberships; database records stay */
 export async function deleteLdapUserOnly(client: Client, uid: string): Promise<void> {
   const user = await getLdapUserByUid(client, uid)
   if (!user) {
@@ -331,10 +350,40 @@ export async function deleteLdapUserOnly(client: Client, uid: string): Promise<v
 
   await client.del(user.dn)
   logger.info(`User ${uid} deleted from LDAP`, { uid })
+  await removeDeletedUidFromGroups(client, user.uid)
 }
 
 /**
- * Delete multiple LDAP users and clean up database records
+ * Delete LDAP user by UID; a linked member goes with it through deleteMember,
+ * so an open dunning case refuses the whole deletion instead of leaving a
+ * member record that points at a name which is free again
+ */
+export async function deleteLdapUser(client: Client, uid: string): Promise<void> {
+  const user = await getLdapUserByUid(client, uid)
+  if (!user) {
+    throw new Error(`User with uid ${uid} not found`)
+  }
+
+  // Before any database work: an admin is refused whatever their member record says
+  if (await isProtectedAccount(client, user.uid)) throw new ProtectedAccountError()
+
+  // A record stamped with another entry belonged to a predecessor of that name and stays
+  const current = await getLdapEntryUuid(client, user.uid)
+  const linked = (
+    await db
+      .select({ id: members.id, entry: members.ldapEntryUuid })
+      .from(members)
+      .where(sql`lower(${members.ldapUid}) = ${user.uid.toLowerCase()}`)
+  ).filter((m) => !m.entry || !current || m.entry === current)
+  if (linked.length === 0) return deleteLdapUserOnly(client, user.uid)
+
+  // Imported here: memberService imports this module
+  const { deleteMember } = await import('./memberService')
+  for (const { id } of linked) await deleteMember(id)
+}
+
+/**
+ * Delete multiple LDAP users (see deleteLdapUser)
  * Returns detailed report of successes and failures
  */
 export async function deleteLdapUsersBatch(
@@ -343,38 +392,21 @@ export async function deleteLdapUsersBatch(
 ): Promise<{ successful: string[]; failed: Array<{ uid: string; error: string }> }> {
   const successful: string[] = []
   const failed: Array<{ uid: string; error: string }> = []
-  const users: LdapUser[] = []
 
-  // Fetch all users first and collect errors
   for (const uid of uids) {
     try {
       const user = await getLdapUserByUid(client, uid)
-      if (user) {
-        users.push(user)
-      } else {
+      if (!user) {
         failed.push({ uid, error: 'User not found' })
+        continue
       }
-    } catch (err) {
-      const error = err instanceof Error ? err.message : String(err)
-      failed.push({ uid, error })
-    }
-  }
-
-  // Delete from LDAP
-  for (const user of users) {
-    try {
-      await client.del(user.dn)
+      await deleteLdapUser(client, user.uid)
       successful.push(user.uid)
     } catch (err) {
       const error = err instanceof Error ? err.message : String(err)
-      failed.push({ uid: user.uid, error })
-      logger.warn(`Failed to delete user ${user.uid} from LDAP`, { err: error })
+      failed.push({ uid, error })
+      logger.warn(`Failed to delete user ${uid}`, { err: error })
     }
-  }
-
-  // Clean up database records for successful deletions
-  if (successful.length > 0) {
-    await deleteUsersFromDatabase(successful)
   }
 
   logger.info(`Batch delete completed`, {

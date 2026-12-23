@@ -4,7 +4,6 @@
     "hint": "Das sind die Daten, die der Verein zu deiner Mitgliedschaft gespeichert hat. Adresse, Telefon und Notfallkontakt kannst du selbst ändern, alles andere (Name, E-Mail, Mitgliedschaft, Bankverbindung) bitte an den Vorstand.",
     "sections": {
       "personal": "Persönliches",
-      "address": "Adresse",
       "contact": "Kontakt",
       "emergency": "Notfallkontakt",
       "membership": "Mitgliedschaft",

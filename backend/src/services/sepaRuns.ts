@@ -120,10 +120,10 @@ async function membersInOtherRuns(collectionDate: string, exceptRunId: number, e
   return new Set(rows.map((r) => r.memberId as number))
 }
 
-async function plan(collectionDate: string, amountCents: number, remittance: string, endToEnd: (m: MemberForRun) => string, exceptRunId = 0) {
-  const inOtherRun = await membersInOtherRuns(collectionDate, exceptRunId)
-  const rows = await db.select().from(members).where(eq(members.paymentMethod, 'direct_debit'))
-  const flags = new Map((await db.select().from(sepaMemberFlags)).map((f) => [f.memberId, f]))
+async function plan(collectionDate: string, amountCents: number, remittance: string, endToEnd: (m: MemberForRun) => string, exceptRunId = 0, exec: Pick<typeof db, 'select'> = db) {
+  const inOtherRun = await membersInOtherRuns(collectionDate, exceptRunId, exec)
+  const rows = await exec.select().from(members).where(eq(members.paymentMethod, 'direct_debit'))
+  const flags = new Map((await exec.select().from(sepaMemberFlags)).map((f) => [f.memberId, f]))
   const withFlags = (m: MemberRow): MemberForRun => ({
     ...toRunMember(m),
     invalidMandateSignedOn: flags.get(m.id)?.invalidMandateSignedOn ?? null,
@@ -148,9 +148,9 @@ async function plan(collectionDate: string, amountCents: number, remittance: str
 }
 
 /** Names for the excluded list, so the treasurer sees who, not an index */
-async function withNames(excluded: Excluded[]) {
+async function withNames(excluded: Excluded[], exec: Pick<typeof db, 'select'> = db) {
   if (excluded.length === 0) return []
-  const rows = await db
+  const rows = await exec
     .select({ id: members.id, firstName: members.firstName, lastName: members.lastName, membershipNumber: members.membershipNumber })
     .from(members)
     .where(inArray(members.id, excluded.map((e) => e.memberId)))
@@ -272,8 +272,9 @@ export async function createRun(input: CreateRun, operatorUid: string) {
       .limit(1)
     if (twin) throw fail(StatusCodes.CONFLICT, 'The same run was created a moment ago', { code: 'duplicate_run', runId: twin.id })
 
-    const { candidates, excluded } = await plan(input.collectionDate, input.amountCents, input.remittanceInfo, (m) => `PLAN${m.id}`)
-    if (candidates.length === 0) throw fail(StatusCodes.CONFLICT, 'No member can be debited', { excluded: await withNames(excluded) })
+    // Through tx: a second connection here deadlocks once every pool connection waits for the lock
+    const { candidates, excluded } = await plan(input.collectionDate, input.amountCents, input.remittanceInfo, (m) => `PLAN${m.id}`, 0, tx)
+    if (candidates.length === 0) throw fail(StatusCodes.CONFLICT, 'No member can be debited', { excluded: await withNames(excluded, tx) })
 
     const [seq] = await tx.execute<{ id: string }>(sql`select nextval(pg_get_serial_sequence('sepa_runs', 'id')) as id`)
     const id = Number((seq as { id: string }).id)
@@ -345,13 +346,12 @@ export async function updateRun(id: number, input: UpdateRun, operatorUid: strin
         throw fail(StatusCodes.CONFLICT, 'A member is already in another run on that date', { code: 'in_other_run' })
       }
     }
-    await tx
-      .update(sepaRuns)
-      .set({
-        ...(input.collectionDate !== undefined ? { collectionDate: input.collectionDate } : {}),
-        ...(input.remittanceInfo !== undefined ? { remittanceInfo: input.remittanceInfo } : {}),
-      })
-      .where(eq(sepaRuns.id, id))
+    // The amount lives on the items: with nothing else to change there is no run column to set
+    const onRun = {
+      ...(input.collectionDate !== undefined ? { collectionDate: input.collectionDate } : {}),
+      ...(input.remittanceInfo !== undefined ? { remittanceInfo: input.remittanceInfo } : {}),
+    }
+    if (Object.keys(onRun).length > 0) await tx.update(sepaRuns).set(onRun).where(eq(sepaRuns.id, id))
     if (input.amountCents !== undefined) {
       await tx.update(sepaRunItems).set({ amountCents: input.amountCents }).where(eq(sepaRunItems.runId, id))
       await recount(id, tx)
@@ -472,9 +472,10 @@ async function runWorker(id: number, operatorUid: string, delayMs: number) {
         continue
       }
       const claimedAt = new Date()
+      // The notice states what the rows say under the lock: an edit may have come in since the list was read
       const claimed = await db.transaction(async (tx) => {
         const current = await lockRun(tx, id)
-        if (current.status !== 'draft' && current.status !== 'prenotified') return false
+        if (current.status !== 'draft' && current.status !== 'prenotified') return null
         const got = await tx
           .update(sepaRunItems)
           .set({ prenotifyClaimedAt: claimedAt })
@@ -486,8 +487,8 @@ async function runWorker(id: number, operatorUid: string, delayMs: number) {
               or(isNull(sepaRunItems.prenotifyClaimedAt), lt(sepaRunItems.prenotifyClaimedAt, staleBefore(CLAIM_STALE_MS)))
             )
           )
-          .returning({ id: sepaRunItems.id })
-        return got.length > 0
+          .returning()
+        return got[0] ? { run: current, item: got[0] } : null
       })
       if (!claimed) continue
       const to = member.emailPrivate?.trim() || member.emailUniversity?.trim()
@@ -497,13 +498,13 @@ async function runWorker(id: number, operatorUid: string, delayMs: number) {
         if (!iban) throw new Error('no_iban')
         const mail = composePrenotification({
           firstName: member.firstName,
-          amountCents: item.amountCents,
-          collectionDate: run.collectionDate,
-          mandateRef: item.mandateRef,
+          amountCents: claimed.item.amountCents,
+          collectionDate: claimed.run.collectionDate,
+          mandateRef: claimed.item.mandateRef,
           creditorId: c.creditorId,
           creditorName: c.name,
           iban: maskIban(iban) ?? '',
-          remittance: run.remittanceInfo,
+          remittance: claimed.run.remittanceInfo,
         })
         await sendMail(to, mail.subject, mail.text, mail.html, { kind: 'sepa-prenotification', runId: id, memberId: member.id })
         // The notice names this IBAN: the export refuses a different one
@@ -546,7 +547,11 @@ export async function exportRun(id: number, operatorUid: string): Promise<Export
     const run = await lockRun(tx, id)
     if (run.status === 'exported') {
       if (!run.xmlEncrypted || !run.xmlSha256) throw fail(StatusCodes.GONE, 'The file was deleted after the retention period', { sha256: run.xmlSha256 })
-      return { file: { filename: `${run.msgId}.xml`, xml: decrypt(run.xmlEncrypted), sha256: run.xmlSha256 }, audit: null }
+      // The file holds every IBAN: who fetched it again is recorded too
+      return {
+        file: { filename: `${run.msgId}.xml`, xml: decrypt(run.xmlEncrypted), sha256: run.xmlSha256 },
+        audit: { repeated: true, sha256: run.xmlSha256, msgId: run.msgId },
+      }
     }
     if (run.status !== 'prenotified') throw fail(StatusCodes.CONFLICT, 'The prenotifications must be sent first')
     if (run.collectionDate <= today()) throw fail(StatusCodes.CONFLICT, 'The collection date has passed; cancel the run')
@@ -631,7 +636,7 @@ export async function exportRun(id: number, operatorUid: string): Promise<Export
       audit: { items: count, totalCents: total, sha256, msgId: run.msgId },
     }
   })
-  if (done.audit) useAuditLog().logSepaRun('SEPA_RUN_EXPORTED', id, done.audit, operatorUid)
+  useAuditLog().logSepaRun('SEPA_RUN_EXPORTED', id, done.audit, operatorUid)
   return done.file
 }
 

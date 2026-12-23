@@ -18,3 +18,6 @@ export function toIsoDate(date: Date): string {
 export function hasEnded(endDate: string | null | undefined, now = new Date()): boolean {
   return !!endDate && endDate.slice(0, 10) <= toIsoDate(now)
 }
+
+/** Today's calendar day in the browser's time zone, YYYY-MM-DD */
+export const todayIso = (now = new Date()): string => toIsoDate(now)

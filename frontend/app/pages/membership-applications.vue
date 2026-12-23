@@ -60,13 +60,7 @@ async function openDetail(application: MembershipApplication): Promise<void> {
 async function downloadPdf(application: MembershipApplication): Promise<void> {
   try {
     const blob = await store.downloadPdf(application.id)
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `mitgliedsantrag-${application.id}.pdf`
-    link.click()
-    // Revoking synchronously can cancel the download in some browsers
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    saveBlob(blob, `mitgliedsantrag-${application.id}.pdf`)
   } catch {
     notify.error(t('application.portal.notify.downloadFailed'))
   }
@@ -94,7 +88,7 @@ async function acceptApplication(): Promise<void> {
     acceptVisible.value = false
     await refresh()
   } catch (err: unknown) {
-    notify.error((err as { data?: { message?: string } })?.data?.message || t('application.portal.notify.actionFailed'))
+    notify.error(apiErrorMessage(err) || t('application.portal.notify.actionFailed'))
   } finally {
     busy.value = false
   }
@@ -110,7 +104,7 @@ async function rejectApplication(): Promise<void> {
     rejectVisible.value = false
     await refresh()
   } catch (err: unknown) {
-    notify.error((err as { data?: { message?: string } })?.data?.message || t('application.portal.notify.actionFailed'))
+    notify.error(apiErrorMessage(err) || t('application.portal.notify.actionFailed'))
   } finally {
     busy.value = false
   }
@@ -127,7 +121,7 @@ function confirmResend(application: MembershipApplication): void {
         await store.resendConfirmation(application.id)
         notify.success(t('application.portal.notify.resent'))
       } catch (err) {
-        notify.error((err as { data?: { message?: string } })?.data?.message || t('application.portal.notify.actionFailed'))
+        notify.error(apiErrorMessage(err) || t('application.portal.notify.actionFailed'))
       }
     })
     .catch(() => {})
@@ -178,8 +172,8 @@ function onAction(action: ApplicationAction, application: MembershipApplication)
           </template>
         </i18n-t>
         <div>
-          <label class="block text-sm font-semibold mb-2">{{ t('application.portal.acceptDialog.startDateLabel') }}</label>
-          <el-date-picker v-model="startDate" format="YYYY-MM-DD" :clearable="false" class="w-full" />
+          <label for="accept-start-date" class="block text-sm font-semibold mb-2">{{ t('application.portal.acceptDialog.startDateLabel') }}</label>
+          <el-date-picker id="accept-start-date" v-model="startDate" format="YYYY-MM-DD" :clearable="false" class="w-full" />
           <small class="text-text-secondary">{{ t('application.portal.acceptDialog.startDateHint') }}</small>
         </div>
       </div>
@@ -223,7 +217,7 @@ function onAction(action: ApplicationAction, application: MembershipApplication)
         </h1>
         <div class="flex gap-2">
           <el-select
-            v-model="statusFilter"
+            v-model="statusFilter" :aria-label="t('application.portal.filterStatus')"
             :placeholder="t('application.portal.filterStatus')"
             class="w-40"
             clearable

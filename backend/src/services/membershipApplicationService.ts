@@ -62,39 +62,43 @@ export async function createApplication(
   const expires = new Date(now.getTime() + CONFIRMATION_VALID_DAYS * 24 * 60 * 60 * 1000)
 
   try {
-    const result = await db
-      .insert(membershipApplications)
-      .values({
-        ...rest,
-        courseOther: (!rest.courseId && rest.courseOther) || null,
-        phoneLandline: rest.phoneLandline || null,
-        emailUniversity: rest.emailUniversity || null,
-        emergencyContactName: rest.emergencyContactName || null,
-        emergencyContactPhone: rest.emergencyContactPhone || null,
-        ibanEncrypted: encrypt(iban),
-        bicEncrypted: encrypt(bic),
-        signedAt: now.toISOString().slice(0, 10),
-        consentStatutesAt: consentStatutes ? now : null,
-        consentSepaAt: consentSepa ? now : null,
-        consentNdaAt: consentNda ? now : null,
-        consentPrivacyAt: consentPrivacy ? now : null,
-        consentPublicationAt: consentPublication ? now : null,
-        // Which wording was accepted - see common/declarations.ts
-        declarationsVersion: currentLegalTexts().version,
-        status: 'unconfirmed',
-        confirmationTokenHash: hashToken(token),
-        confirmationExpiresAt: expires,
-        submittedIp: anonymizeIp(submittedIp),
-      })
-      .returning()
+    // One transaction: a failing field link must not leave an application nobody got a link for
+    const application = await db.transaction(async (tx) => {
+      const result = await tx
+        .insert(membershipApplications)
+        .values({
+          ...rest,
+          courseOther: (!rest.courseId && rest.courseOther) || null,
+          phoneLandline: rest.phoneLandline || null,
+          emailUniversity: rest.emailUniversity || null,
+          emergencyContactName: rest.emergencyContactName || null,
+          emergencyContactPhone: rest.emergencyContactPhone || null,
+          ibanEncrypted: encrypt(iban),
+          bicEncrypted: encrypt(bic),
+          signedAt: berlinDay(now),
+          consentStatutesAt: consentStatutes ? now : null,
+          consentSepaAt: consentSepa ? now : null,
+          consentNdaAt: consentNda ? now : null,
+          consentPrivacyAt: consentPrivacy ? now : null,
+          consentPublicationAt: consentPublication ? now : null,
+          // Which wording was accepted - see common/declarations.ts
+          declarationsVersion: currentLegalTexts().version,
+          status: 'unconfirmed',
+          confirmationTokenHash: hashToken(token),
+          confirmationExpiresAt: expires,
+          submittedIp: anonymizeIp(submittedIp),
+        })
+        .returning()
 
-    const application = result[0]
+      const created = result[0]
 
-    if (fieldIds && fieldIds.length > 0) {
-      await db.insert(membershipApplicationFields).values(
-        fieldIds.map((fieldId) => ({ applicationId: application.id, fieldId }))
-      )
-    }
+      if (fieldIds && fieldIds.length > 0) {
+        await tx.insert(membershipApplicationFields).values(
+          fieldIds.map((fieldId) => ({ applicationId: created.id, fieldId }))
+        )
+      }
+      return created
+    })
 
     logger.info('Membership application created', { id: application.id, status: application.status })
     return { application, token }

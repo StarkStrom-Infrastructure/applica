@@ -1,4 +1,4 @@
-import { describe, expect, test, beforeEach, afterAll } from 'bun:test'
+import { describe, expect, test, spyOn, beforeEach, afterAll } from 'bun:test'
 import { resetConfig } from '../../config'
 import { Hono } from 'hono'
 import { signToken } from '../../common/jwt'
@@ -179,6 +179,71 @@ describe('changing bank details', () => {
     selectRows = [member()]
     const res = await call('PUT', '/api/members/5', 'lead', { accountHolder: 'A B', bic: 'GENODEF1ABC', notes: 'x' })
     expect(res.status).toBe(200)
+  })
+})
+
+describe('removing bank details', () => {
+  test('a field leader cannot empty stored bank details', async () => {
+    selectRows = [member()]
+    for (const change of [{ bic: null }, { bic: '' }, { accountHolder: null }, { accountHolder: '' }]) {
+      expect((await call('PUT', '/api/members/5', 'lead', change)).status).toBe(403)
+    }
+    expect((await call('PUT', '/api/members/5', 'boss', { bic: null })).status).toBe(200)
+  })
+
+  test('empty fields where nothing is stored are no change', async () => {
+    selectRows = [member({ accountHolder: null, bicEncrypted: null })]
+    expect((await call('PUT', '/api/members/5', 'lead', { iban: null, bic: '', accountHolder: null })).status).toBe(200)
+  })
+})
+
+describe('switching to transfer', () => {
+  test('deletes stored bank details, so it is the board\'s while there are any', async () => {
+    selectRows = [member()]
+    expect((await call('PUT', '/api/members/5', 'lead', { paymentMethod: 'transfer' })).status).toBe(403)
+    expect((await call('PUT', '/api/members/5', 'boss', { paymentMethod: 'transfer' })).status).toBe(200)
+    selectRows = [member({ accountHolder: null, bicEncrypted: null })]
+    expect((await call('PUT', '/api/members/5', 'lead', { paymentMethod: 'transfer' })).status).toBe(200)
+  })
+})
+
+describe('refused member input in the log', () => {
+  test('names the fields, never their values', async () => {
+    const warn = spyOn(console, 'warn').mockImplementation(() => undefined)
+    const res = await call('POST', '/api/members', 'boss', {
+      ...newMember,
+      membershipStartDate: 'never',
+      accountHolder: 'Erika Beispiel',
+      notes: 'private note',
+      emergencyContactName: 'Contact Person',
+    })
+    const logged = warn.mock.calls.map((c) => String(c[0])).join('\n')
+    warn.mockRestore()
+    expect(res.status).toBe(400)
+    expect(logged).toContain('accountHolder')
+    for (const value of ['Erika', 'private note', 'Contact Person']) expect(logged).not.toContain(value)
+  })
+})
+
+describe('taking an account off a member record', () => {
+  const linked = (uid: string): void => {
+    selectRows = [member({ ldapUid: uid, accountHolder: null, bicEncrypted: null })]
+  }
+
+  test('a field leader cannot unlink or relink a leader or board account', async () => {
+    linked('boss')
+    expect((await call('POST', '/api/members/5/unlink-ldap', 'lead')).status).toBe(403)
+    expect((await call('PUT', '/api/members/5', 'lead', { ldapUid: null })).status).toBe(403)
+    expect((await call('PUT', '/api/members/5', 'lead', { ldapUid: 'anna' })).status).toBe(403)
+    expect((await call('POST', '/api/members/5/link-ldap', 'lead', { ldapUid: 'anna' })).status).toBe(403)
+    expect((await call('POST', '/api/members/5/unlink-ldap', 'boss')).status).toBe(200)
+  })
+
+  test('a plain account and a link to a gone account can be removed', async () => {
+    for (const uid of ['anna', 'gone']) {
+      linked(uid)
+      expect((await call('POST', '/api/members/5/unlink-ldap', 'lead')).status).toBe(200)
+    }
   })
 })
 

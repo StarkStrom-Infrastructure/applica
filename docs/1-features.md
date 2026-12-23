@@ -60,7 +60,8 @@ default; a new member needs account holder, IBAN and BIC) or by **bank
 transfer**. For a member paying by transfer the bank fields are hidden and
 no bank details are stored: switching an existing member to transfer deletes
 the stored ones on save, the backend clears them as well, whatever a client
-sends. Members paying by transfer are left out of SEPA runs. Existing
+sends. While bank details are stored, only the board can switch to transfer.
+Members paying by transfer are left out of SEPA runs. Existing
 members are direct debit after the update. The method is independent of
 *Payment active*, which still exempts a member from paying at all.
 
@@ -205,10 +206,10 @@ member list and choose **Dunning notice**. Nothing is sent automatically.
 The LDAP page lists all accounts of the directory with search and a filter
 for accounts with a club mail address. Accounts can be edited (name, mail,
 phone) and deleted, one at a time or several at once, and the list
-can be exported as CSV. Applica never sets passwords: resets go through the
-single sign-on provider's recovery.
+can be exported as CSV. Members reset their password through the single
+sign-on provider's recovery.
 
-Field leaders cannot change, delete or link accounts of the leader and board
+Field leaders cannot change, delete, link or unlink accounts of the leader and board
 groups, or accounts outside `LDAP_PEOPLE_OU`; changing a mail address and
 deleting LDAP users (also by deleting a member) is for the board. Changing a
 member's email updates the LDAP mail only when the board does it. **Set password**

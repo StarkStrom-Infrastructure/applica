@@ -6,7 +6,9 @@
       "delete": "Delete",
       "edit": "Edit",
       "close": "Close",
-      "create": "Create"
+      "create": "Create",
+      "copy": "Copy",
+      "search": "Search"
     },
     "confirm": "Confirm",
     "yes": "Yes",

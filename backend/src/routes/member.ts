@@ -38,6 +38,20 @@ async function guardLdapUid(uid: string, operatorUid: string, boardOnly = false)
   })
 }
 
+/**
+ * The account a record is linked to now is guarded like a new one: a leader may
+ * not take a leader or board account off its record. A link to an account that
+ * is gone may always be removed.
+ */
+async function guardCurrentLink(uid: string | null | undefined, operatorUid: string): Promise<void> {
+  if (!uid) return
+  try {
+    await guardLdapUid(uid, operatorUid)
+  } catch (err) {
+    if (!(err instanceof HTTPException && err.status === StatusCodes.NOT_FOUND)) throw err
+  }
+}
+
 // Protect all routes - requires authentication and current field-leader
 // group membership (re-checked per request, matching /ldap/users/*)
 app.use('/*', requireFieldLeader())
@@ -45,16 +59,22 @@ app.use('/*', requireFieldLeader())
 // CSV import (board only): before the /members/:id routes
 app.route('/members/import', memberImport)
 
-const BANK_FIELDS = ['iban', 'bic', 'accountHolder'] as const
+/** Request field -> the field of the stored (masked) member that shows it is set */
+const BANK_FIELDS = { iban: 'ibanMasked', bic: 'bic', accountHolder: 'accountHolder' } as const
 
 /**
- * Bank details are changed by the board only. A leader may send the form back
- * with bank fields left out, empty or (accountHolder, bic) unchanged.
+ * Bank details are set, changed and removed by the board only. A leader may
+ * send the form back with bank fields left out, unchanged (accountHolder, bic)
+ * or empty where nothing is stored. Switching to transfer is a change while
+ * bank details are stored.
  */
 function bankFieldsTouched(data: Record<string, unknown>, current?: Record<string, unknown> | null): boolean {
-  return BANK_FIELDS.some((key) => {
+  // Switching to transfer deletes whatever is stored (memberService)
+  if (data['paymentMethod'] === 'transfer' && Object.values(BANK_FIELDS).some((key) => current?.[key])) return true
+  return Object.entries(BANK_FIELDS).some(([key, storedKey]) => {
     const value = data[key]
-    if (value === undefined || value === null || value === '') return false
+    if (value === undefined) return false
+    if (value === null || value === '') return Boolean(current?.[storedKey])
     return !current || current[key] !== value
   })
 }
@@ -84,58 +104,12 @@ async function forOperator<T extends { accountHolder?: string | null } | Array<{
 ): Promise<T> {
   if (await isBoardMember(operatorUid)) return data
   const mask = <M extends { accountHolder?: string | null }>(m: M): M =>
-    m.accountHolder ? { ...m, accountHolder: maskValue(m.accountHolder) as string } : m
+    m.accountHolder ? { ...m, accountHolder: maskValue(m.accountHolder) } : m
   return (Array.isArray(data) ? data.map(mask) : mask(data)) as T
 }
 
-function maskValue(value: unknown): unknown {
-  if (typeof value !== 'string') {
-    return value
-  }
-
-  if (value.length <= 2) {
-    return '*'.repeat(value.length)
-  }
-
-  return `${value.slice(0, 2)}***`
-}
-
-function sanitizeMemberPayload(payload: unknown): Record<string, unknown> {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-    return {}
-  }
-
-  const source = payload as Record<string, unknown>
-  const sanitized: Record<string, unknown> = {}
-  const sensitiveFields = new Set([
-    'iban',
-    'bic',
-    'emailPrivate',
-    'emailUniversity',
-    'phoneMobile',
-    'phoneLandline',
-    'street',
-    'houseNumber',
-    'postalCode',
-    'city',
-    'studentId',
-    'birthDate',
-  ])
-
-  for (const [key, value] of Object.entries(source)) {
-    if (value === undefined) {
-      continue
-    }
-
-    if (sensitiveFields.has(key)) {
-      sanitized[key] = maskValue(value)
-      continue
-    }
-
-    sanitized[key] = value
-  }
-
-  return sanitized
+function maskValue(value: string): string {
+  return value.length <= 2 ? '*'.repeat(value.length) : `${value.slice(0, 2)}***`
 }
 
 type SupportedLocale = 'en' | 'de'
@@ -149,8 +123,8 @@ function getRequestLocale(c: { req: { header: (name: string) => string | undefin
 }
 
 /**
- * Hook for the member create/update validators: logs what was refused (with
- * personal data masked) and answers with the field paths, so the form can
+ * Hook for the member create/update validators: logs which fields were refused
+ * (never their values, they are personal data) and answers with the field paths, so the form can
  * show each error at its field
  */
 function memberValidationHook(action: 'create' | 'update') {
@@ -167,7 +141,7 @@ function memberValidationHook(action: 'create' | 'update') {
       method: c.req.method,
       url: c.req.url,
       issues: validationIssues(result.error),
-      payload: sanitizeMemberPayload(result.data),
+      fields: Object.keys((result.data as object | undefined) ?? {}),
     })
 
     return validationErrorResponse(c, result.error)
@@ -405,7 +379,10 @@ app.put(
     if ('publicationConsentAt' in data && !(await isBoardMember(operatorUid))) {
       return c.json({ message: 'Only the board can change the publication consent' }, StatusCodes.FORBIDDEN)
     }
-    if (data.ldapUid && data.ldapUid !== before?.ldapUid) await guardLdapUid(data.ldapUid, operatorUid)
+    if ('ldapUid' in data && (data.ldapUid ?? null) !== (before?.ldapUid ?? null)) {
+      await guardCurrentLink(before?.ldapUid, operatorUid)
+      if (data.ldapUid) await guardLdapUid(data.ldapUid, operatorUid)
+    }
     // Only the board writes the LDAP mail (authentik recovery address); others
     // change the member record only
     const touchesLdapMail = !!before?.ldapUid && ('emailPrivate' in data || 'emailUniversity' in data)
@@ -589,6 +566,8 @@ app.post(
     const { id } = c.req.valid('param')
     const { ldapUid } = c.req.valid('json')
     const operatorUid = getOperatorUid(c)
+    const current = await memberService.getMemberById(id)
+    if (current?.ldapUid !== ldapUid) await guardCurrentLink(current?.ldapUid, operatorUid)
     await guardLdapUid(ldapUid, operatorUid)
     let member
     try {
@@ -625,6 +604,7 @@ app.post(
     
     // Get member before unlinking to get LDAP UID for audit
     const memberBefore = await memberService.getMemberById(id)
+    await guardCurrentLink(memberBefore?.ldapUid, getOperatorUid(c))
     const member = await memberService.unlinkLdapUser(id)
     
     // Log LDAP unlink for audit trail

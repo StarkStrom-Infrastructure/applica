@@ -56,7 +56,7 @@ export default defineNuxtPlugin((nuxtApp) => {
         // A throw in this hook would replace the FetchError and hide the status from the caller
         nuxtApp.runWithContext(() => {
           const { $i18n } = useNuxtApp()
-          useNotification().error($i18n.t('notify.api.genericError', { status: response.statusText || 'Unknown error' }))
+          useNotification().error($i18n.t('notify.api.genericError', { status: response.statusText || $i18n.t('notify.api.unknownError', { code: response.status }) }))
         })
       }
     },

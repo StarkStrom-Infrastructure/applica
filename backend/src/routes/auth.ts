@@ -9,6 +9,7 @@ import { escapeLdapFilter } from '../common/util'
 import { useAuditLog } from '../services/auditLog'
 import { signToken } from '../common/jwt'
 import { rateLimit } from '../middleware/rateLimit'
+import { limitBodySize } from '../middleware/limitBodySize'
 import { requireAuth } from '../middleware/auth'
 import { clientIp } from '../common/clientIp'
 import { setCookie, deleteCookie, getCookie } from 'hono/cookie'
@@ -45,6 +46,8 @@ app.use(
     methods: ['POST'],
   })
 )
+// Open without a session: the 50 MB of the CSV import have no business here
+app.use('/login', limitBodySize(16 * 1024))
 
 /** What the login page needs to know before showing anything */
 app.get('/methods', (c) =>
@@ -207,14 +210,23 @@ app.post('/login', zValidator('json', Login, (result, c) => {
       })
     }
 
+    // The session carries the uid as stored, not as typed: the directory also
+    // matches other spellings (case, surrounding blanks), the checks behind
+    // the token compare strings
+    const stored = userEntries[0]['uid']
+    const uid = String(Array.isArray(stored) ? stored[0] : (stored ?? req.userName))
+
     // Do a LDAP bind to verify the users password
     const ldapUser = await createLdapClient()
-    await ldapUser.bind(userEntries[0].dn, req.password)
-    await ldapUser.unbind()
+    try {
+      await ldapUser.bind(userEntries[0].dn, req.password)
+    } finally {
+      await safeUnbind(ldapUser)
+    }
 
     // Create payload before checking field leader
     const payload = {
-      sub: req.userName,
+      sub: uid,
       name: userEntries[0]['cn'],
       // Token expires in 30 minutes
       exp: Math.floor(Date.now() / 1000) + 30 * 60,
@@ -226,7 +238,7 @@ app.post('/login', zValidator('json', Login, (result, c) => {
     if (!(await isPortalUser(payload.sub))) {
       // Log access denied for audit trail
       const { logAccessDenied } = useAuditLog()
-      logAccessDenied(req.userName, '/auth/login', 'User is not a field leader', clientIp(c))
+      logAccessDenied(uid, '/auth/login', 'User is not a field leader', clientIp(c))
       
       throw new HTTPException(StatusCodes.FORBIDDEN, {
         message: 'Access denied. Only field leaders can login.',
@@ -235,7 +247,7 @@ app.post('/login', zValidator('json', Login, (result, c) => {
 
     // Log successful authentication for audit trail
     const { logAuthenticationAttempt } = useAuditLog()
-    logAuthenticationAttempt(req.userName, true, 'Successful login', clientIp(c))
+    logAuthenticationAttempt(uid, true, 'Successful login', clientIp(c))
 
     return c.json({
       // isBoard only steers the UI (hides bank inputs); the routes check the group themselves

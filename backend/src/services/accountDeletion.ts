@@ -4,14 +4,14 @@ import { and, eq, gt, inArray, sql } from 'drizzle-orm'
 import { db } from '../db/index'
 import { auditLog, dunningCases, membershipApplications, members } from '../db/schema'
 import { logger } from '../common/logger'
-import { escapeLdapFilter } from '../common/util'
 import { ldapConfig } from '../ldap'
 import { getConfig } from '../config'
 import { withLdap } from '../withLdap'
 import { berlinDay } from './sepaMandate'
 import { assertLdapTargetAllowed } from './ldapGuard'
 import { isProtectedAccount } from './protectedAccounts'
-import { getMemberGroupUids, removeUidFromGroup } from './ldapUserService'
+import { entryHoldsMailbox } from './ldapMailbox'
+import { getGroupDnsOfUid, getMemberGroupUids, removeUidFromGroup } from './ldapUserService'
 import { getAuthentikState, setAuthentikActive } from './authentikLifecycle'
 import { authentikEnabled } from './authentikRecovery'
 import { storeAccountDeleted } from './auditLog'
@@ -24,6 +24,9 @@ import { storeAccountDeleted } from './auditLog'
  *   off      nothing happens (default)
  *   report   counts only; writes nothing
  *   enforce  deletes at most maxPerRun accounts in 24 hours
+ *
+ * Accounts with a mailbox are never deleted: the lifecycle job's lock is all
+ * that happens to them, the report counts them as `mailboxAccount`.
  *
  * Fail closed: an account is only deleted when every condition is positively
  * known; an LDAP error ends the run. Log lines carry counts only.
@@ -55,6 +58,7 @@ const SKIP_REASONS = [
   'entryMissing',
   'protectedAccount',
   'reusedUid',
+  'mailboxAccount',
   'notLockedByLifecycle',
   'lockTooYoung',
   'stillInMemberGroup',
@@ -219,15 +223,20 @@ async function assess(client: Client, row: Row, ctx: Context): Promise<Verdict> 
   const { searchEntries } = await client.search(user.dn, {
     scope: 'base',
     filter: '(objectClass=*)',
-    attributes: ['entryUUID', 'createTimestamp'],
+    attributes: ['entryUUID', 'createTimestamp', 'mail', 'mailAlias'],
   })
   const entry = searchEntries[0]
+  // The person may be back under a record with another address than the old one: the account's own counts too
+  const held = [entry?.['mail'], entry?.['mailAlias']].flat().map((v) => String(v ?? ''))
+  if (emailsOf(...held).some((e) => ctx.activeEmails.has(e))) return { reason: 'rejoined' }
   const created = ldapDay(entry?.['createTimestamp'])
   const entryUuid = String(entry?.['entryUUID'] ?? '')
   // Without both entryUUIDs it is not known that this is the entry that was linked
   if (!created || !row.entryUuid || !entryUuid) return { reason: 'unclear' }
   // An entry created after the member left, or another entry than the linked one, is someone else's
   if (created > end || entryUuid !== row.entryUuid) return { reason: 'reusedUid' }
+  // The mailbox and its login stay, in every mode
+  if (await entryHoldsMailbox(client, user.dn, getConfig().org.mailDomain)) return { reason: 'mailboxAccount' }
 
   // The latest lock counts: a restore by hand followed by a new lock starts the waiting time again
   const lock = (ctx.locks.get(uid) ?? []).filter((at) => berlinDay(at) > end).at(-1)
@@ -245,16 +254,6 @@ async function assess(client: Client, row: Row, ctx: Context): Promise<Verdict> 
   if (ak === 'active') return { reason: 'authentikActive' }
 
   return { reason: null, dn: user.dn, uid: user.uid }
-}
-
-/** Every group that still lists the uid, so a later account of that name inherits nothing */
-async function groupsOf(client: Client, uid: string): Promise<string[]> {
-  const { searchEntries } = await client.search(ldapConfig.baseDn, {
-    scope: 'sub',
-    filter: `(memberUid=${escapeLdapFilter(uid)})`,
-    attributes: ['cn'],
-  })
-  return searchEntries.map((group) => group.dn)
 }
 
 /** Read on a new, bound connection: a failed delete can leave the old one without its bind */
@@ -301,7 +300,8 @@ async function deleteAccount(
     const ctx = await loadContext(tx, client, config, fresh, now)
     const verdict = await assess(client, freshRow, ctx)
     if (verdict.reason !== null) return null
-    const groups = await groupsOf(client, verdict.uid)
+    // Every group that still lists the uid, so a later account of that name inherits nothing
+    const groups = await getGroupDnsOfUid(client, verdict.uid)
 
     await tx
       .update(members)
@@ -336,8 +336,9 @@ export async function runAccountDeletion(
 ): Promise<AccountDeletionResult | null> {
   if (config.mode === 'off') return null
   const mode = config.mode
-  if (mode === 'enforce' && (config.afterDays === null || !authentikEnabled() || !ldapConfig.boardDn)) {
-    throw new Error('account deletion needs a configured window, authentik and the board group')
+  if (mode === 'enforce' && (config.afterDays === null || !authentikEnabled() || !ldapConfig.boardDn || !getConfig().org.mailDomain)) {
+    // Without the club's mail domain, a mailbox without the mail flag is not recognised
+    throw new Error('account deletion needs a configured window, authentik, the board group and the mail domain')
   }
 
   return withLdap(async (client) => {

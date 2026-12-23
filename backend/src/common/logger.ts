@@ -41,7 +41,27 @@ const SECRET_KEYS = new Set([
   'emailuniversity',
   'phonemobile',
   'phonelandline',
+  'accountholder',
+  'birthdate',
+  'street',
+  'housenumber',
+  'postalcode',
+  'city',
+  'studentid',
+  'emergencycontactname',
+  'emergencycontactphone',
+  'notes',
+  'recipientemail',
+  // Database errors: bound values (drizzle, postgres.js) and the row Postgres quotes in `detail`
+  'params',
+  'parameters',
+  'args',
+  'detail',
 ])
+
+/** Drizzle's error message ends with the bound values of the query, which are member data */
+const redactString = (value: string): string =>
+  redactUrl(value.includes('Failed query:') ? value.replace(/\nparams: [\s\S]*/, `\nparams: ${REDACTED}`) : value)
 
 const MAX_DEPTH = 6
 
@@ -49,7 +69,7 @@ function redact(value: unknown, depth = 0, seen = new WeakSet<object>()): unknow
   // Strings may be or quote a URL (the request line, an error message):
   // secret query parameters in them are masked whatever the key is called
   if (typeof value === 'string') {
-    return redactUrl(value)
+    return redactString(value)
   }
 
   if (value === null || typeof value !== 'object') {

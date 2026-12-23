@@ -64,8 +64,8 @@ IBAN and BIC are encrypted at rest, in the applications table and in
   field means "keep what is stored"; a checkbox removes a stored account.
 - **Encryption key:** without `DATA_ENCRYPTION_KEY` the backend refuses to
   start in production, so no one silently writes plaintext.
-- **Key rotation:** a second variable `DATA_ENCRYPTION_KEY_OLD` lets the
-  migration script re-encrypt; not needed for the first version.
+- **Key rotation** is not supported: nothing re-encrypts stored values (see
+  [Backup and keys](5-deployment.md#backup-and-keys)).
 
 ## Flow
 
@@ -98,8 +98,8 @@ Mail servers and mail clients open the links in incoming mail before the
 recipient does - with `HEAD`, `GET`, sometimes in a full browser - to check
 them for malware. When opening the link confirmed the application, such a
 scanner confirmed it first, and the applicant clicking a few seconds later
-was told the link was invalid (seen in production, 16.10.2026: a `HEAD`
-confirmed, six attempts of the applicant failed). The board in turn thought
+was told the link was invalid (a `HEAD` confirmed and
+every attempt of the applicant failed). The board in turn thought
 the link was broken.
 
 So:
@@ -140,7 +140,7 @@ those rules and stays editable, like the termination dialog does today.
 | `GET` | `/membership-applications/confirm` | public (token) | links of older mails; redirects to the confirmation page, changes nothing |
 | `GET` | `/membership-applications` | field leader | list |
 | `GET` | `/membership-applications/:id` | field leader | detail, including signature |
-| `GET` | `/membership-applications/:id/pdf` | field leader | the application as a PDF |
+| `GET` | `/membership-applications/:id/pdf` | board | the application as a PDF |
 | `POST` | `/membership-applications/:id/accept` | field leader | create the member |
 | `POST` | `/membership-applications/:id/resend-confirmation` | field leader | new confirmation link and mail for an `unconfirmed` application (the old link stops working); 404 unknown, 409 other status, 502 if the mail fails; 10 per minute |
 | `POST` | `/membership-applications/:id/reject` | field leader | reject with a reason |
@@ -214,7 +214,8 @@ bilingual; it is rendered in the language of the board member who accepted.
   address is required.
 - **Retention:** unconfirmed applications are deleted after 14 days,
   rejected ones 180 days after the decision (submission if there is none) (`APPLICATION_UNCONFIRMED_DAYS` /
-  `APPLICATION_REJECTED_DAYS`). A job in the backend runs at startup and
+  `APPLICATION_REJECTED_DAYS`), but never while a confirmation link is still
+  valid. A job in the backend runs at startup and
   then daily.
 - Accepted applications keep the signature and the consents as evidence of
   the mandate; they are deleted together with the member (same transaction),
@@ -222,7 +223,7 @@ bilingual; it is rendered in the language of the board member who accepted.
   minimised (see Data protection below). Accepted applications whose member
   is already gone are removed by the retention job as well.
 
-## Data protection
+## Who may read bank data and what gets deleted
 
 - **Readable bank data is for the board.** Field leaders see the masked IBAN
   and a shortened BIC; the readable IBAN, BIC and signature (application
@@ -305,21 +306,3 @@ signed on paper, or have the first debit confirmed in writing.
 ⚠️ The NDA is a contractual declaration. Whether a drawn signature is
 enough is for the board to decide; the data model keeps signature and
 timestamp either way.
-
-## Open questions
-
-- Where do board notifications go - `SMTP_REPLY_TO` or a separate address?
-- Should applications be visible to every field leader, or only to the
-  board?
-- Faculty: fixed list from the form (mechanical engineering, electrical
-  engineering, computer science, business, design, other) or free text, as
-  `members.faculty` is today?
-- ~~Do we want a captcha if the honeypot turns out not to be enough?~~
-  Answered: `CAPTCHA_PROVIDER` switches one on, Altcha (self-hosted, no third
-  party) or Cloudflare Turnstile. Off by default.
-
-## Implementation stages
-
-1. ✅ Database, encryption, API, mails, public form (without the portal page)
-2. ✅ Portal page with accept/reject, application PDF, badge in the header
-3. ✅ Retention, and migration of the existing IBANs in `members`

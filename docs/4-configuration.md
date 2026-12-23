@@ -60,10 +60,14 @@ The LDAP users page lists accounts that are still in the member group (`LDAP_MEM
 - it is not in the member group, and the authentik user exists and is inactive
 - the LDAP entry is older than the end date and has the `entryUUID` stored at link time (a record without one is `unclear`;
   `bun run db:entry-uuid-backfill report|run` stores missing ones where mail address or name match)
-- no open dunning case, and no running membership or open application with the same mail address or uid
+- no open dunning case, and no running membership or open application with the same mail address (of the record or of the LDAP account) or uid
 - not board, field leader, on the keep list or superuser
+- the account has no mailbox. One with `mailEnabled=TRUE` or an address or alias in `ORG_MAIL_DOMAIN` is never deleted
+  automatically: it stays locked, account and mailbox remain. The report counts these as `mailboxAccount`. A lock does
+  not end the mail login (IMAP/SMTP with the LDAP password); to end it, change the password or set `mailEnabled=FALSE`
+  by hand
 
-`enforce` needs `LDAP_BOARD_DN`; an empty or unreadable member, board or leader group ends the run. All of this is read
+`enforce` needs `LDAP_BOARD_DN` and `ORG_MAIL_DOMAIN`; an empty or unreadable member, board or leader group ends the run. All of this is read
 again right before each deletion. A failed account does not stop the others; a run gives up after three failures.
 
 The bind account needs to delete entries in the people OU and to delete `memberUid` on **every** group under the base DN
@@ -89,7 +93,7 @@ an account, add it to `LDAP_MEMBER_GROUP_KEEP_UIDS`. By hand: `bun run db:accoun
 | `APPLICATION_UNCONFIRMED_DAYS` | `14` | After how many days an application whose email was never confirmed is deleted |
 | `APPLICATION_REJECTED_DAYS` | `180` | After how many days a rejected application is deleted |
 | `RETENTION_MEMBER_MINIMISE_MONTHS` | off | Months after the end of the membership after which the personal data of a former member is cleared (bank details, address, phones, birth date, emergency contact, student id, study data, notes, both email addresses; the accepted application is stripped the same way). Suggested: `14`. Members with an open dunning case are skipped |
-| `RETENTION_MEMBER_DELETE_YEARS` | off | Years after the end of the membership after which a minimised member is deleted for good (with LDAP user, application, closed dunning cases). Suggested: `10` |
+| `RETENTION_MEMBER_DELETE_YEARS` | off | Years after the end of the membership after which a minimised member is deleted for good (with LDAP user, application, closed dunning cases). A member whose account has a mailbox is kept, with account and mailbox. Suggested: `10` |
 | `RETENTION_DRY_RUN` | `false` | `true`: the member retention only logs counts and changes nothing. Use it for the first run |
 | `ACCOUNT_LIFECYCLE_MODE` | `off` | Accounts of former members. `report`: the daily job logs counts only (left members with a member-group entry or an active authentik user, dormant authentik users) and writes nothing. `enforce`: locks accounts of members who left more than `ACCOUNT_LIFECYCLE_GRACE_DAYS` ago (removed from the member group, authentik user set inactive; at most 25 per run; board, field leaders and `LDAP_MEMBER_GROUP_KEEP_UIDS` are skipped; nothing is deleted). Needs `AUTHENTIK_URL`/`AUTHENTIK_TOKEN` with `view_user` + `change_user` for the authentik part. Rollback: `bun run db:account-lifecycle rollback <uid>` |
 | `ACCOUNT_LIFECYCLE_GRACE_DAYS` | `30` | Days after the end of the membership before the account is locked |
@@ -348,7 +352,7 @@ frontend reads the display values from `GET /api/public/settings`.
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `IMAGE_TAG` | `latest` | Image tag `docker-compose.yml` pulls: a release version (`1.2.3`, `1.2`, `1`), `latest` for `master`, or a short commit SHA - see [Deployment](5-deployment.md) |
+| `IMAGE_TAG` | `latest` | Image tag `docker-compose.yml` pulls: a release version (`1.2.3`, `1.2`, `1`), `latest` (newest release), `master`, or a short commit SHA - see [Deployment](5-deployment.md) |
 
 ## Single sign-on with Authentik
 

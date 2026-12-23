@@ -179,27 +179,12 @@ function issueText(issue: ImportRowResult['issues'][number]): string {
   return field + t(`members.importDialog.reason.${issue.code}`, issue.params ?? {})
 }
 
-/** The server's message when it sent one (file too large, unknown columns, expired token...) */
-function messageOf(err: unknown, fallback: string): string {
-  const data = (err as { data?: { message?: unknown } })?.data
-  return typeof data?.message === 'string' ? data.message : fallback
-}
-
-function save(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = name
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
-}
-
 async function downloadTemplate(): Promise<void> {
   problem.value = ''
   try {
-    save(await $api<Blob>('/members/import/template', { responseType: 'blob' }), 'mitglieder-vorlage.csv')
+    saveBlob(await $api<Blob>('/members/import/template', { responseType: 'blob' }), 'mitglieder-vorlage.csv')
   } catch (err) {
-    problem.value = messageOf(err, t('members.importDialog.errors.generic'))
+    problem.value = apiErrorMessage(err) || t('members.importDialog.errors.generic')
   }
 }
 
@@ -207,9 +192,9 @@ async function downloadErrors(): Promise<void> {
   if (!result.value) return
   try {
     const blob = await $api<Blob>('/members/import/errors', { method: 'POST', body: { token: result.value.token }, responseType: 'blob' })
-    save(blob, 'mitglieder-import-fehler.csv')
+    saveBlob(blob, 'mitglieder-import-fehler.csv')
   } catch (err) {
-    problem.value = messageOf(err, t('members.importDialog.errors.generic'))
+    problem.value = apiErrorMessage(err) || t('members.importDialog.errors.generic')
   }
 }
 
@@ -231,7 +216,7 @@ async function handleFileSelect(event: Event): Promise<void> {
     filter.value = 'all'
     previewPage.value = 1
   } catch (err) {
-    problem.value = messageOf(err, t('members.importDialog.errors.generic'))
+    problem.value = apiErrorMessage(err) || t('members.importDialog.errors.generic')
   } finally {
     checking.value = false
     input.value = ''
@@ -246,7 +231,7 @@ async function commit(): Promise<void> {
     const done = await $api<ImportCommitResult>('/members/import/commit', { method: 'POST', body: { token: result.value.token } })
     emit('imported', done)
   } catch (err) {
-    problem.value = messageOf(err, t('members.importDialog.errors.generic'))
+    problem.value = apiErrorMessage(err) || t('members.importDialog.errors.generic')
   } finally {
     committing.value = false
   }

@@ -9,7 +9,7 @@ import { withLdap } from '../withLdap'
 import { berlinDay } from './sepaMandate'
 import { assertLdapTargetAllowed } from './ldapGuard'
 import { isProtectedAccount } from './protectedAccounts'
-import { getLdapUserByUid, getMemberGroupUids, getMembershipStatus, removeUidFromGroup, removeUidFromListGroups, addUidToGroup } from './ldapUserService'
+import { getLdapEntryUuid, getLdapUserByUid, getMemberGroupUids, getMembershipStatus, removeUidFromGroup, removeUidFromListGroups, addUidToGroup } from './ldapUserService'
 import { listActiveAuthentikAccounts, setAuthentikActive, type AuthentikAccount } from './authentikLifecycle'
 import { authentikEnabled } from './authentikRecovery'
 import { useAuditLog } from './auditLog'
@@ -49,7 +49,7 @@ export type AccountLifecycleReport = {
   exitedAuthentikActive: number | null
   /** exited and at least one of the two above: would be locked */
   toLock: number
-  /** exited but protected (board, leader, kept, outside the people tree) */
+  /** exited but left alone (board, leader, kept, outside the people tree, uid now another entry) */
   protectedAccounts: number
   /** active authentik users without an active membership, never logged in, joined > dormantMonths ago */
   dormantNeverLoggedIn: number | null
@@ -154,8 +154,11 @@ export function classifyAccounts(input: LifecycleInput): { report: Omit<AccountL
 
 async function gather(client: Client, config: AccountLifecycleConfig, now: Date): Promise<LifecycleInput & { stored: Map<string, string> }> {
   const rows = (
-    await db.select({ ldapUid: members.ldapUid, endDate: members.membershipEndDate }).from(members).where(isNotNull(members.ldapUid))
-  ).map((r) => ({ ldapUid: r.ldapUid as string, endDate: r.endDate }))
+    await db
+      .select({ ldapUid: members.ldapUid, endDate: members.membershipEndDate, entryUuid: members.ldapEntryUuid })
+      .from(members)
+      .where(isNotNull(members.ldapUid))
+  ).map((r) => ({ ldapUid: r.ldapUid as string, endDate: r.endDate, entryUuid: r.entryUuid }))
 
   const groupDn = ldapConfig.memberDn
   const groupUids = groupDn ? await getMemberGroupUids(client, groupDn) : new Set<string>()
@@ -177,6 +180,8 @@ async function gather(client: Client, config: AccountLifecycleConfig, now: Date)
     if (await isProtectedAccount(client, r.ldapUid)) continue
     try {
       const user = await assertLdapTargetAllowed(client, r.ldapUid, 'system')
+      // A reused uid: the entry behind it is not the linked one and belongs to someone else
+      if (r.entryUuid && (await getLdapEntryUuid(client, r.ldapUid)) !== r.entryUuid) continue
       allowed.add(r.ldapUid.toLowerCase())
       stored.set(r.ldapUid.toLowerCase(), user.uid)
     } catch {

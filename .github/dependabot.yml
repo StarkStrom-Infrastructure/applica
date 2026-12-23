@@ -32,6 +32,12 @@ updates:
         versions: [">= 66.10.0"]
       - dependency-name: "@unocss/*"
         versions: [">= 66.10.0"]
+  - package-ecosystem: bun
+    directory: /e2e
+    schedule: { interval: weekly, day: monday }
+    groups:
+      e2e: { update-types: [minor, patch] }
+      e2e-security: { applies-to: security-updates, patterns: ["*"] }
   - package-ecosystem: pip
     directory: /
     schedule: { interval: weekly, day: monday }

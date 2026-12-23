@@ -4,7 +4,6 @@
     "hint": "This is the data the club holds about your membership. You can change your address, phone numbers and emergency contact yourself; for everything else (name, e-mail, membership, bank details) please contact the board.",
     "sections": {
       "personal": "Personal",
-      "address": "Address",
       "contact": "Contact",
       "emergency": "Emergency contact",
       "membership": "Membership",

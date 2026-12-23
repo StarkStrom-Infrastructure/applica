@@ -2,13 +2,14 @@
   <el-dialog v-model="visible" :title="t('ldapUsers.passwordDialog.title')" class="w-full max-w-md m-4" @closed="reset">
     <div class="space-y-4">
       <div>
-        <label class="block text-sm font-semibold mb-2">{{ t('ldapUsers.passwordDialog.uid') }}</label>
-        <el-input :model-value="user?.uid || ''" disabled class="w-full" />
+        <label for="set-password-uid" class="block text-sm font-semibold mb-2">{{ t('ldapUsers.passwordDialog.uid') }}</label>
+        <el-input id="set-password-uid" :model-value="user?.uid || ''" disabled class="w-full" />
       </div>
 
       <div>
-        <label class="block text-sm font-semibold mb-2">{{ t('ldapUsers.passwordDialog.password') }} *</label>
+        <label for="set-password-new" class="block text-sm font-semibold mb-2">{{ t('ldapUsers.passwordDialog.password') }} *</label>
         <el-input
+          id="set-password-new"
           v-model="password"
           :type="generated ? 'text' : 'password'"
           autocomplete="new-password"

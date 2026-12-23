@@ -202,6 +202,7 @@ jobs:
             echo "type=raw,value=$stem-r$n"
             echo "EOF"
             echo "prefix=$prefix"
+            echo "sha=$(git rev-parse HEAD)"
           } >> "$GITHUB_OUTPUT"
           for image in backend frontend; do
             ref=$(sed -n 's/^FROM \([^ ]*\).*/\1/p' "$image/Dockerfile" | head -n1)
@@ -218,8 +219,7 @@ jobs:
           labels: |
             org.opencontainers.image.authors=${{ env.AUTHOR }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.created=${{ steps.meta-backend.outputs.created }}
-            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.revision=${{ steps.tags.outputs.sha }}
             org.opencontainers.image.base.name=${{ steps.tags.outputs.backend-name }}
             org.opencontainers.image.base.digest=${{ steps.tags.outputs.backend-digest }}
 
@@ -242,7 +242,7 @@ jobs:
           sbom: true
           build-args: |
             VERSION=${{ matrix.ref }}
-            COMMIT=${{ github.sha }}
+            COMMIT=${{ steps.tags.outputs.sha }}
 
       - name: Attest build provenance of the backend image
         # Attestations need a public repo (user-owned private: "Feature not available").
@@ -262,8 +262,7 @@ jobs:
           labels: |
             org.opencontainers.image.authors=${{ env.AUTHOR }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.created=${{ steps.meta-frontend.outputs.created }}
-            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.revision=${{ steps.tags.outputs.sha }}
             org.opencontainers.image.base.name=${{ steps.tags.outputs.frontend-name }}
             org.opencontainers.image.base.digest=${{ steps.tags.outputs.frontend-digest }}
 
@@ -284,7 +283,7 @@ jobs:
           sbom: true
           build-args: |
             VERSION=${{ matrix.ref }}
-            COMMIT=${{ github.sha }}
+            COMMIT=${{ steps.tags.outputs.sha }}
 
       - name: Attest build provenance of the frontend image
         # Attestations need a public repo (user-owned private: "Feature not available").

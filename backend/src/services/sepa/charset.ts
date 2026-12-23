@@ -36,7 +36,6 @@ const TRANSLITERATION: Record<string, string> = {
 }
 
 const DISALLOWED = /[^a-zA-Z0-9/\-?:().,'+ ]/g
-const DISALLOWED_ID = /[^a-zA-Z0-9/\-?:().,'+]/g
 
 const transliterate = (value: string): string => {
   const mapped = [...value.normalize('NFC')].map((c) => TRANSLITERATION[c] ?? c).join('')
@@ -52,17 +51,9 @@ export const toSepaText = (value: string, maxLength: number): string =>
 
 /**
  * Identifier (MsgId, PmtInfId, EndToEndId, MndtId): like text but without
- * spaces, no leading or trailing "/" and no "//" (EPC rule for identifiers)
+ * spaces, no leading or trailing "/" and no "//" (EPC rule for identifiers).
+ * Never rewritten: a mandate ID must stay the one that was signed.
  */
-export const toSepaIdentifier = (value: string, maxLength: number = MAX_ID): string => {
-  const cleaned = transliterate(value)
-    .trim()
-    .replace(DISALLOWED_ID, '-')
-    .replace(/\/{2,}/g, '/')
-  return truncate(cleaned.replace(/^\/+/, ''), maxLength).replace(/\/+$/, '')
-}
-
-/** True if the value is already a valid identifier (no silent rewriting of mandate IDs) */
 export const isValidSepaIdentifier = (value: string, maxLength: number = MAX_ID): boolean =>
   value.length > 0 &&
   value.length <= maxLength &&

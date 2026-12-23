@@ -21,7 +21,8 @@
     },
     "menu": {
       "about": "About",
-      "logout": "Logout"
+      "logout": "Logout",
+      "open": "Account menu"
     }
   }
 }

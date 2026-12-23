@@ -119,10 +119,18 @@ const secondNoticeLetter = (
     freeText: options.freeText || null,
   })
 
-async function memberOrThrow(memberId: number): Promise<Member> {
-  const [member] = await db.select().from(members).where(eq(members.id, memberId))
+async function memberOrThrow(memberId: number, exec: DunningExecutor = db): Promise<Member> {
+  const [member] = await exec.select().from(members).where(eq(members.id, memberId))
   if (!member) throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Member not found' })
   return member
+}
+
+/** The member a notice goes to, with the address */
+async function addresseeOrThrow(exec: DunningExecutor, memberId: number): Promise<{ member: Member; to: string }> {
+  const member = await memberOrThrow(memberId, exec)
+  const to = recipientOf(member)
+  if (!to) throw new HTTPException(StatusCodes.CONFLICT, { message: 'Member has no email address' })
+  return { member, to }
 }
 
 async function caseOrThrow(id: number): Promise<DunningCase> {
@@ -408,10 +416,7 @@ export async function sendReturnNotice(id: number, options: DunningNoticeOptions
     const [row] = await tx.select().from(dunningCases).where(eq(dunningCases.id, id)).for('update')
     if (!row) throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Dunning case not found' })
     assertReturnNoticeAllowed(row)
-    const [member] = await tx.select().from(members).where(eq(members.id, row.memberId))
-    if (!member) throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Member not found' })
-    const to = recipientOf(member)
-    if (!to) throw new HTTPException(StatusCodes.CONFLICT, { message: 'Member has no email address' })
+    const { member, to } = await addresseeOrThrow(tx, row.memberId)
     const letter = returnNoticeLetter(member, row, options, signer, await returnItemsOf(tx, id))
     await tx
       .update(dunningCases)
@@ -446,10 +451,7 @@ export async function sendSecondNotice(
     if (!row) throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Dunning case not found' })
     assertSecondNoticeAllowed(row)
     // Through tx: a second connection here could starve the pool under load
-    const [member] = await tx.select().from(members).where(eq(members.id, row.memberId))
-    if (!member) throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Member not found' })
-    const to = recipientOf(member)
-    if (!to) throw new HTTPException(StatusCodes.CONFLICT, { message: 'Member has no email address' })
+    const { member, to } = await addresseeOrThrow(tx, row.memberId)
     const returnItems = row.origin === 'sepa_return' ? await returnItemsOf(tx, id) : undefined
     const letter = secondNoticeLetter(member, row, options, signer, returnItems)
     await tx
@@ -516,7 +518,11 @@ export async function setStatus(
   operatorUid: string,
   reason?: string
 ): Promise<void> {
+  // Reopening adds an open claim: same advisory lock and order as the other writers
+  const [known] = await db.select({ memberId: dunningCases.memberId }).from(dunningCases).where(eq(dunningCases.id, id))
+  if (!known) throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Dunning case not found' })
   await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(${LOCK_NAMESPACE}::int, ${known.memberId}::int)`)
     const [row] = await tx.select().from(dunningCases).where(eq(dunningCases.id, id)).for('update')
     if (!row) throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Dunning case not found' })
     if (!allowedTransition(row.status, status)) {
@@ -526,6 +532,10 @@ export async function setStatus(
       throw new HTTPException(StatusCodes.BAD_REQUEST, { message: 'A reason is required to reopen a case' })
     }
     const closed = status !== 'open'
+    // A paid case of the same semester does not block: the board reopens with a reason
+    if (!closed && (await overlapReason(tx, row.memberId, row.semesters, true, id))) {
+      throw new HTTPException(StatusCodes.CONFLICT, { message: 'The member already has an open case for one of these semesters' })
+    }
     await tx
       .update(dunningCases)
       .set({

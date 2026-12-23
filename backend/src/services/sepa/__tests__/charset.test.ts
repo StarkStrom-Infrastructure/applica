@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { escapeXml, isValidSepaIdentifier, toSepaIdentifier, toSepaText } from '../charset'
+import { escapeXml, isValidSepaIdentifier, toSepaText } from '../charset'
 
 describe('toSepaText', () => {
   test('umlauts and sharp s', () => {
@@ -22,13 +22,6 @@ describe('toSepaText', () => {
 })
 
 describe('identifiers', () => {
-  test('sanitiser', () => {
-    expect(toSepaIdentifier('BV 2027_1')).toBe('BV-2027-1')
-    expect(toSepaIdentifier('/a//b/')).toBe('a/b')
-    expect(toSepaIdentifier('Müller1')).toBe('Mueller1')
-    expect(toSepaIdentifier('x'.repeat(40))).toHaveLength(35)
-    expect(toSepaIdentifier(`${'x'.repeat(34)}/y`)).toBe('x'.repeat(34))
-  })
   test('validator', () => {
     expect(isValidSepaIdentifier('EXAMPLECLUB1234')).toBe(true)
     for (const bad of ['', ' a', 'a b', '/a', 'a/', 'a//b', 'ä', 'x'.repeat(36)]) {

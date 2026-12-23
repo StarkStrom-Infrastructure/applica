@@ -28,6 +28,6 @@ withDefaults(
       <slot />
     </component>
     <small v-if="hint" class="text-text-secondary">{{ hint }}</small>
-    <small v-if="error" class="text-[--el-color-danger]">{{ error }}</small>
+    <small v-if="error" role="alert" class="text-[--el-color-danger]">{{ error }}</small>
   </div>
 </template>

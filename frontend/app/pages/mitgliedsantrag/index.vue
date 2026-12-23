@@ -4,7 +4,7 @@
  * `Mitgliedsantrag`. Reachable without a login; the data only leaves the
  * browser when the last step is submitted.
  */
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 // Used as template tags inside <el-icon>, which needs a local import
 import { IconCheckCircle } from '~/utils/icons'
 
@@ -112,6 +112,10 @@ const errors = ref<Record<string, string>>({})
 const courseGroups = computed(() => groupCourses(metadata.value?.courses ?? []))
 
 const isOtherFaculty = computed(() => form.value.faculty === t('application.faculties.other'))
+// The language can be switched while filling in: the chosen faculty stays chosen
+watch(facultyOptions, (now, before) => {
+  form.value.faculty = translateChoice(form.value.faculty, before, now)
+})
 
 function requireFields(...names: Array<keyof typeof form.value>): boolean {
   const next: Record<string, string> = {}
@@ -367,8 +371,9 @@ async function submit(): Promise<void> {
               <el-input-number v-model="form.semester" :min="1" :max="30" class="w-full" />
             </FormField>
           </div>
-          <FormField :label="t('application.fields.interests')">
-            <el-checkbox-group v-model="form.fields">
+          <!-- wrap=false: a group of checkboxes, each with its own label -->
+          <FormField :label="t('application.fields.interests')" :wrap="false">
+            <el-checkbox-group v-model="form.fields" :aria-label="t('application.fields.interests')">
               <el-checkbox v-for="f in metadata?.fields || []" :key="f.id" :value="f.id" :label="f.name" />
             </el-checkbox-group>
           </FormField>

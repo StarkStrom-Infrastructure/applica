@@ -3,6 +3,14 @@ services:
     image: ghcr.io/goliathlabs/applica-frontend:${IMAGE_TAG:-latest}
     container_name: frontend
     restart: unless-stopped
+    # The image runs as the unprivileged user "bun" and writes nothing but /tmp
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       - backend
     environment:
@@ -31,6 +39,14 @@ services:
     image: ghcr.io/goliathlabs/applica-backend:${IMAGE_TAG:-latest}
     container_name: backend
     restart: unless-stopped
+    # The image runs as the unprivileged user "bun" and writes nothing but /tmp
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     # Only what is listed here reaches the backend, whatever .env says.
     # backend/src/__tests__/composeEnv.test.ts fails when a variable the
     # backend reads is missing. ${VAR:-} = the backend's own default
@@ -143,7 +159,8 @@ services:
     volumes:
       - ${LEGAL_TEXTS_HOST_DIR:-./legal-texts}:/legal-texts:ro
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     # Graceful shutdown waits up to 10 s for requests and 5 s for the DB close
     stop_grace_period: 20s
     # Liveness only (no database, no LDAP); res.ok fails on 404 and 5xx. The
@@ -178,6 +195,13 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
     volumes:
       - postgres18_data:/var/lib/postgresql  # PostgreSQL 17 data stays in postgres_data, see docs/5-deployment.md
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
     networks:
       - default
 

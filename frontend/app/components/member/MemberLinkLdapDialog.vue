@@ -17,12 +17,14 @@
         <div class="flex gap-2">
           <el-input
             v-model="searchQuery"
+            :aria-label="t('members.linkLdapDialog.searchPlaceholder')"
             :placeholder="t('members.linkLdapDialog.searchPlaceholder')"
             class="flex-1"
             @keyup="performSearch"
           />
           <el-button
             :icon="IconSearch"
+            :aria-label="t('common.actions.search')"
             :loading="searching"
             @click="performSearch"
           />
@@ -73,6 +75,7 @@
                     text
                     size="small"
                     :icon="IconCheck"
+                    :aria-label="t('members.linkLdapDialog.select', { uid: user.uid })"
                     @click="selectUser(user)"
                   /></td>
               </tr>
@@ -167,7 +170,7 @@ const performSearch = async (): Promise<void> => {
     // Show first 3 results as suggestions
     suggestions.value = results.slice(0, 3)
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : t('members.linkLdapDialog.errors.searchFailed')
+    errorMessage.value = apiErrorMessage(err) || t('members.linkLdapDialog.errors.searchFailed')
   } finally {
     searching.value = false
   }
@@ -192,7 +195,7 @@ const linkUser = async (): Promise<void> => {
     emit('linked', selectedUser.value.uid)
     visible.value = false
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : t('members.linkLdapDialog.errors.linkFailed')
+    errorMessage.value = apiErrorMessage(err) || t('members.linkLdapDialog.errors.linkFailed')
   } finally {
     linking.value = false
   }

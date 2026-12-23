@@ -5,6 +5,7 @@ import { StatusCodes } from 'http-status-codes'
 import { getConfig } from '../config'
 import { logger } from '../common/logger'
 import { blackenPngInk } from '../common/pngInk'
+import { pdfBytes } from './pdfBytes'
 import { getMemberById } from './memberService'
 import deTermination from '../i18n/locales/de/termination.json'
 import enTermination from '../i18n/locales/en/termination.json'
@@ -66,7 +67,9 @@ function drawLetterhead(doc: PDFKit.PDFDocument): void {
 
 function formatDate(date: string | Date, dateLocale: string): string {
   const d = typeof date === 'string' ? new Date(date) : date
-  return d.toLocaleDateString(dateLocale, { day: '2-digit', month: '2-digit', year: 'numeric' })
+  // A calendar day stays that day; a moment in time is shown as the club's local day
+  const timeZone = typeof date === 'string' ? 'UTC' : 'Europe/Berlin'
+  return d.toLocaleDateString(dateLocale, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone })
 }
 
 // Letter copy per locale, loaded from src/i18n/locales/<locale>/termination.json.
@@ -105,12 +108,7 @@ export async function generateTerminationPdf(
 
   try {
     const doc = new PDFDocument()
-    const chunks: Buffer[] = []
-    doc.on('data', c => chunks.push(c))
-    const done = new Promise<Buffer>((resolve, reject) => {
-      doc.on('end', () => resolve(Buffer.concat(chunks)))
-      doc.on('error', reject)
-    })
+    const done = pdfBytes(doc)
 
     const copy = PDF_COPY[locale]
     const recipientName = member.lastName
@@ -144,7 +142,7 @@ export async function generateTerminationPdf(
 
     const pdf = await done
     logger.info('Termination PDF generated', { memberId, locale })
-    return new Uint8Array(pdf)
+    return pdf
   } catch (err) {
     logger.error('Failed to generate termination PDF', { err: String(err), memberId })
     throw new Error('Failed to generate termination PDF', { cause: err })
@@ -194,12 +192,7 @@ export async function generateInstructionRecordPdf(ackId: number, locale: Suppor
   if (!rec) throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Record not found' })
   const copy = INSTRUCTION_PDF_COPY[locale]
   const doc = new PDFDocument({ size: 'A4', margin: 50 })
-  const chunks: Buffer[] = []
-  doc.on('data', (c) => chunks.push(c))
-  const done = new Promise<Buffer>((resolve, reject) => {
-    doc.on('end', () => resolve(Buffer.concat(chunks)))
-    doc.on('error', reject)
-  })
+  const done = pdfBytes(doc)
   const date = (v: Date | null): string => (v ? formatDate(v, copy.dateLocale) : '-')
   const row = (label: string, value: string): void => {
     const y = doc.y
@@ -225,7 +218,7 @@ export async function generateInstructionRecordPdf(ackId: number, locale: Suppor
   if (rec.method === 'paper') doc.font('Helvetica').fontSize(9).text('-', 50)
   else drawSignatureImage(doc, rec.signaturePng, { ackId })
   doc.end()
-  return { doc: new Uint8Array(await done), memberId: rec.memberId, instructionId: rec.instructionId }
+  return { doc: await done, memberId: rec.memberId, instructionId: rec.instructionId }
 }
 
 const INSTRUCTION_PDF_COPY: Record<SupportedLocale, typeof deInstructionPdf> = { de: deInstructionPdf, en: enInstructionPdf }
@@ -273,12 +266,7 @@ export async function generateApplicationPdf(
 
   try {
     const doc = new PDFDocument({ size: 'A4', margin: 50 })
-    const chunks: Buffer[] = []
-    doc.on('data', (c) => chunks.push(c))
-    const done = new Promise<Buffer>((resolve, reject) => {
-      doc.on('end', () => resolve(Buffer.concat(chunks)))
-      doc.on('error', reject)
-    })
+    const done = pdfBytes(doc)
 
     const date = (value: string | Date | null): string =>
       value ? formatDate(value, copy.dateLocale) : '-'
@@ -408,7 +396,7 @@ export async function generateApplicationPdf(
     doc.end()
     const buffer = await done
     logger.info('Application PDF generated', { applicationId })
-    return new Uint8Array(buffer)
+    return buffer
   } catch (err) {
     logger.error('Failed to generate application PDF', { err: String(err), applicationId })
     throw new Error('Failed to generate application PDF', { cause: err })

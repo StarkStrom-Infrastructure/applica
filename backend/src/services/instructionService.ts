@@ -9,6 +9,7 @@ import {
   memberFields,
 } from '../db/schema'
 import { activeMemberCondition } from './memberService'
+import { isUniqueViolation } from '../db/errors'
 import { toCsv } from './memberCsv'
 import { instructionStatus, type InstructionStatus } from './instructionStatus'
 import type { PaperEntryType, CreateInstructionType, SignInstructionType, UpdateInstructionType } from '../models/instruction'
@@ -201,7 +202,7 @@ export async function signInstruction(memberId: number, instructionId: number, i
   } catch (err) {
     if (err instanceof InstructionError) throw err
     // The partial unique index: a pending signature of this version exists already
-    if (String((err as { cause?: unknown }).cause ?? err).includes('instruction_ack_one_pending') || String(err).includes('instruction_ack_one_pending')) {
+    if (isUniqueViolation(err)) {
       throw new InstructionError('already_signed', 'Already signed')
     }
     throw err

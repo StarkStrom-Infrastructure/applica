@@ -63,7 +63,7 @@
         </h1>
         <div class="flex items-center gap-2">
           <el-select
-            v-model="clubMailFilter"
+            v-model="clubMailFilter" :aria-label="t('ldapUsers.filter.clubMailPlaceholder')"
             :placeholder="t('ldapUsers.filter.clubMailPlaceholder')"
             class="w-44"
             clearable
@@ -76,7 +76,7 @@
             />
           </el-select>
           <el-select
-            v-model="membershipFilter"
+            v-model="membershipFilter" :aria-label="t('ldapUsers.filter.membershipPlaceholder')"
             :placeholder="t('ldapUsers.filter.membershipPlaceholder')"
             class="w-72"
             clearable
@@ -274,7 +274,7 @@ watch([globalSearch, clubMailFilter, membershipFilter], () => {
 // The candidates are only computed on request; a changed filter drops the selection
 watch(membershipFilter, async (value) => {
   selectedUsers.value = []
-  await store.fetchUsers(value ? { limit: 10000, membership: value } : { limit: 1000 })
+  await refreshUsers()
 })
 
 function exportCsv(): void {
@@ -286,33 +286,16 @@ function exportCsv(): void {
     { key: 'mobile', label: t('ldapUsers.table.columns.phone') },
   ] as const
 
-  const escapeCsv = (value: unknown): string => {
-    const str = sanitizeForSpreadsheet(value)
-    return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str
-  }
-
-  const rows = sortedUsers.value.map((user) =>
-    headers.map((h) => escapeCsv(user[h.key])).join(',')
-  )
-  const csv = [headers.map((h) => escapeCsv(h.label)).join(','), ...rows].join('\n')
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.setAttribute('download', `ldap-users-${new Date().toISOString().slice(0, 10)}.csv`)
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-  URL.revokeObjectURL(url)
+  const rows = sortedUsers.value.map((user) => headers.map((h) => user[h.key]))
+  saveBlob(csvBlob([headers.map((h) => h.label), ...rows]), `ldap-users-${new Date().toISOString().slice(0, 10)}.csv`)
 }
-
-onMounted(async () => {
-  await store.fetchUsers()
-})
 
 const refreshUsers = async (): Promise<void> => {
-  await store.fetchUsers()
+  const membership = membershipFilter.value
+  await store.fetchUsers(membership ? { limit: 10000, membership } : undefined)
 }
+
+onMounted(refreshUsers)
 
 const editUser = (user: LdapUser): void => {
   editingUser.value = user

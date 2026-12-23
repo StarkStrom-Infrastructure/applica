@@ -61,5 +61,7 @@ export default defineNitroPlugin((nitroApp) => {
       'Content-Security-Policy',
       buildCsp(nonce, String(config.public.apiBaseURL || ''), String(config.public.captchaProvider || 'none')),
     )
+    // The page state holds the session token and, on some pages, personal data
+    setResponseHeader(event, 'Cache-Control', 'no-store')
   })
 })

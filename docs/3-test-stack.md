@@ -9,8 +9,7 @@ data - built from the working copy, not the published images.
 # start (builds frontend and backend)
 docker compose -f docker-compose.test.yml --env-file .env.test up -d --build
 
-# first start: database schema, optionally demo members
-docker exec applica-backend-test bun run db:migrate
+# optionally demo members (the backend applies the migrations itself on start)
 docker exec applica-backend-test bun run db:seed
 ```
 

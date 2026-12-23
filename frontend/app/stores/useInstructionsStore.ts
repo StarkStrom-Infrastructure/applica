@@ -50,12 +50,7 @@ export const useInstructionsStore = defineStore('instructions', () => {
   /** The CSV (and PDF records) need the token, so they are fetched and saved as a blob */
   async function download(path: string, filename: string, query: Record<string, string> = {}): Promise<void> {
     const blob = await api<Blob>(path, { query, responseType: 'blob' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = filename
-    a.click()
-    URL.revokeObjectURL(url)
+    saveBlob(blob, filename)
   }
 
   return {

@@ -146,6 +146,23 @@ describe.skipIf(!TEST_DB)('SEPA runs in PostgreSQL (TEST_DATABASE_URL)', () => {
     expect(after.run).toMatchObject({ itemCount: 1, totalCents: 2000 })
   })
 
+  test('the amount alone can be changed', async () => {
+    await addMember()
+    const { run } = await create()
+    expect((await runs.updateRun(run.id, { amountCents: 2500 }, op)).run.totalCents).toBe(2500)
+  })
+
+  test('every download of the file is in the audit log, not only the first', async () => {
+    await addMember()
+    const { run } = await create()
+    await runs.processPrenotifications(run.id, op, 0)
+    await runs.exportRun(run.id, op)
+    await runs.exportRun(run.id, op)
+    await (await import('../auditLog')).flushAuditLog()
+    const rows = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, 'SEPA_RUN_EXPORTED'))
+    expect(rows).toHaveLength(2)
+  })
+
   const send = (id: number) => runs.processPrenotifications(id, op, 0)
   const itemsOf = async (id: number) => (await runs.getRun(id)).items
   test('prenotifications are sent once per item, the run becomes prenotified, the mail has the required content', async () => {
@@ -165,6 +182,19 @@ describe.skipIf(!TEST_DB)('SEPA runs in PostgreSQL (TEST_DATABASE_URL)', () => {
     expect(sendMail).toHaveBeenCalledTimes(2)
   })
 
+  test('an edit between two mails is what the next notice states', async () => {
+    await addMember()
+    await addMember()
+    const { run } = await create()
+    // The first mail fails: nobody is notified, so the draft may still be edited while the worker pauses
+    sendMail.mockRejectedValueOnce(new Error('smtp down'))
+    const job = runs.processPrenotifications(run.id, op, 500)
+    for (let i = 0; i < 100 && !(await itemsOf(run.id)).some((x) => x.prenotificationError); i++) await Bun.sleep(5)
+    await runs.updateRun(run.id, { amountCents: 2000 }, op)
+    expect(await job).toEqual({ sent: 1, failed: 1 })
+    expect((sendMail.mock.calls[1]?.[0] as { text: string }).text).toContain('20,00 EUR')
+  })
+
   test('parallel workers do not mail an item twice (one worker per run)', async () => {
     await addMember()
     const { run } = await create()
@@ -177,7 +207,12 @@ describe.skipIf(!TEST_DB)('SEPA runs in PostgreSQL (TEST_DATABASE_URL)', () => {
     await addMember()
     const { run } = await create()
     expect(await runs.startPrenotifications(run.id, op, 0)).toEqual({ started: true })
-    for (let i = 0; i < 50 && (await runs.getRun(run.id)).run.status !== 'prenotified'; i++) await Bun.sleep(50)
+    // The worker releases its lock only after the status has changed
+    const busy = async (): Promise<boolean> => {
+      const state = (await runs.getRun(run.id)).run
+      return state.status !== 'prenotified' || state.prenotifying
+    }
+    for (let i = 0; i < 50 && (await busy()); i++) await Bun.sleep(50)
     expect((await runs.getRun(run.id)).run).toMatchObject({ status: 'prenotified', prenotifying: false })
   })
 

@@ -17,3 +17,8 @@ for (const [name, value] of Object.entries({
 })) {
   process.env[name] ??= value
 }
+
+import { setDefaultTimeout } from 'bun:test'
+
+// Database hooks run all migrations; 5 s is not enough on a busy machine
+setDefaultTimeout(30_000)

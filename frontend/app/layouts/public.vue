@@ -20,7 +20,7 @@ function toggleLocale(): void {
       <button
         type="button"
         :aria-label="t('header.locale.toggle')"
-        class="h-9 px-2 rounded-full flex items-center justify-center text-white/90 hover:bg-white/15 transition-colors cursor-pointer border-none outline-none bg-transparent text-sm font-semibold"
+        class="h-9 px-2 rounded-full flex items-center justify-center text-white/90 hover:bg-white/15 transition-colors cursor-pointer border-none bg-transparent text-sm font-semibold"
         @click="toggleLocale"
       >
         {{ locale.toUpperCase() }}

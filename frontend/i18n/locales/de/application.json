@@ -49,7 +49,6 @@
     "sepa": {
       "title": "SEPA-Lastschriftmandat",
       "text": "Ich ermächtige den {orgName}, Zahlungen von meinem Konto mittels Lastschrift einzuziehen. Zugleich weise ich mein Kreditinstitut an, die vom {orgName} auf mein Konto gezogenen Lastschriften einzulösen.",
-      "refundHint": "Hinweis: Ich kann innerhalb von acht Wochen, beginnend mit dem Belastungsdatum, die Erstattung des belasteten Betrages verlangen. Es gelten dabei die mit meinem Kreditinstitut vereinbarten Bedingungen.",
       "creditorId": "Gläubiger-ID: {creditorId}",
       "recipient": "Zahlungsempfänger: {creditorName}"
     },
@@ -131,11 +130,9 @@
         "sections": {
           "person": "Person",
           "contact": "Kontakt",
-          "studies": "Studium",
           "emergency": "Notfallkontakt",
           "sepa": "SEPA-Mandat",
-          "consents": "Erklärungen",
-          "process": "Bearbeitung"
+          "consents": "Erklärungen"
         },
         "signature": "Unterschrift",
         "notGiven": "nicht erteilt",
@@ -162,7 +159,6 @@
         "title": "Antrag ablehnen",
         "message": "{name} bekommt eine E-Mail mit der Begründung.",
         "reasonLabel": "Begründung",
-        "reasonRequired": "Bitte eine Begründung angeben",
         "confirm": "Ablehnen"
       },
       "confirmResend": {

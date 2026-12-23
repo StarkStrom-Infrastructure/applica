@@ -68,8 +68,8 @@ app.get('/dunning/access', requireAuth(), async (c) => {
   })
 })
 
+// Covers /dunning itself as well
 app.use('/dunning/*', requireBoard())
-app.use('/dunning', requireBoard())
 
 const previewBody = (preview: {
   letter: DunningLetter

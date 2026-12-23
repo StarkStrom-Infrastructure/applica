@@ -1,77 +1,23 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { ref } from 'vue'
 import type { Member, MemberCreate, MemberUpdate, MemberFilter, MemberStats } from '../types/member'
 
+// Failed requests are logged by the API plugin, without bodies or query strings
 export const useMembersStore = defineStore('members', () => {
-  const logger = useLogger('MembersStore')
-
-  // State
   const members = ref<Member[]>([])
   const stats = ref<MemberStats | null>(null)
   const loading = ref(false)
-  const error = ref<string | null>(null)
 
-  // Computed
-  const memberCount = computed(() => stats.value?.activeMembers || 0)
-
-  // Actions
-
-  const summarizeMemberCreatePayload = (data: MemberCreate): Record<string, unknown> => ({
-    membershipNumber: data.membershipNumber,
-    membershipType: data.membershipType,
-    hasUniversityEmail: Boolean(data.emailUniversity),
-    hasPrivateEmail: Boolean(data.emailPrivate),
-    hasPhoneMobile: Boolean(data.phoneMobile),
-    hasIban: Boolean(data.iban),
-    courseId: data.courseId,
-    courseOther: data.courseOther,
-    fieldsCount: Array.isArray(data.fields) ? data.fields.length : 0,
-  })
-
-  // Fields that must never be written to logs, even inside a raw API error body
-  const SENSITIVE_LOG_FIELDS = new Set(['iban', 'bic', 'userPassword', 'password'])
-
-  const redactSensitiveFields = (value: unknown): unknown => {
-    if (Array.isArray(value)) return value.map(redactSensitiveFields)
-    if (value && typeof value === 'object') {
-      return Object.fromEntries(
-        Object.entries(value as Record<string, unknown>).map(([key, v]) =>
-          SENSITIVE_LOG_FIELDS.has(key) ? [key, '[redacted]'] : [key, redactSensitiveFields(v)]
-        )
-      )
+  const replaceMember = (updated: Member): Member => {
+    const index = members.value.findIndex(m => m.id === updated.id)
+    if (index !== -1) {
+      members.value[index] = updated
     }
-    return value
-  }
-
-  const getApiErrorDetails = (err: unknown): Record<string, unknown> => {
-    const fallbackMessage = err instanceof Error ? err.message : 'Unknown API error'
-    const statusCode = (err as any)?.response?.status
-    const statusMessage = (err as any)?.response?.statusText
-    const data = (err as any)?.data
-
-    const validationErrors = Array.isArray(data?.errors)
-      ? data.errors.map((issue: any) => ({
-          path: issue?.path || '',
-          message: issue?.message || 'Invalid value',
-          code: issue?.code || 'invalid',
-        }))
-      : undefined
-
-    const requestId = data?.requestId || (err as any)?.response?.headers?.get?.('x-request-id')
-
-    return {
-      message: fallbackMessage,
-      statusCode,
-      statusMessage,
-      requestId,
-      validationErrors,
-      rawData: redactSensitiveFields(data),
-    }
+    return updated
   }
 
   async function fetchMembers(filter?: MemberFilter): Promise<void> {
     loading.value = true
-    error.value = null
     try {
       const params = new URLSearchParams()
       if (filter?.search) params.append('search', filter.search)
@@ -81,110 +27,47 @@ export const useMembersStore = defineStore('members', () => {
 
       const url = `/members${params.size > 0 ? '?' + params.toString() : ''}`
       members.value = await useNuxtApp().$api<Member[]>(url)
-    } catch (err) {
-      error.value = err instanceof Error ? err.message : 'Failed to fetch members'
-      logger.error('Error fetching members', error.value)
-      throw err
     } finally {
       loading.value = false
     }
   }
 
   async function fetchStats(): Promise<void> {
-    try {
-      stats.value = await useNuxtApp().$api<MemberStats>('/members/stats')
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to fetch member stats'
-      logger.error('Error fetching stats', message)
-      throw err
-    }
-  }
-
-  async function fetchMemberById(id: number): Promise<Member> {
-    try {
-      return await useNuxtApp().$api<Member>(`/members/${id}`)
-    } catch (err) {
-      const message = err instanceof Error ? err.message : `Failed to fetch member ${id}`
-      logger.error('Error fetching member', message)
-      throw err
-    }
+    stats.value = await useNuxtApp().$api<MemberStats>('/members/stats')
   }
 
   async function createMember(data: MemberCreate): Promise<Member> {
-    try {
-      logger.info('Creating member request started', summarizeMemberCreatePayload(data))
-      const newMember: Member = await useNuxtApp().$api('/members', {
-        method: 'POST',
-        body: data
-      })
-      members.value.push(newMember)
-      logger.info('Creating member request succeeded', { id: newMember.id, membershipNumber: newMember.membershipNumber })
-      return newMember
-    } catch (err) {
-      const details = getApiErrorDetails(err)
-      logger.error('Creating member request failed', {
-        ...details,
-        payload: summarizeMemberCreatePayload(data),
-      })
-      throw err
-    }
+    const created: Member = await useNuxtApp().$api('/members', {
+      method: 'POST',
+      body: data
+    })
+    members.value.push(created)
+    return created
   }
 
   async function updateMember(id: number, data: MemberUpdate): Promise<Member> {
-    try {
-      const updated: Member = await useNuxtApp().$api(`/members/${id}`, {
-        method: 'PUT',
-        body: data
-      })
-      const index = members.value.findIndex(m => m.id === id)
-      if (index !== -1) {
-        members.value[index] = updated
-      }
-      return updated
-    } catch (err) {
-      const message = err instanceof Error ? err.message : `Failed to update member ${id}`
-      logger.error('Error updating member', message)
-      throw err
-    }
+    return replaceMember(await useNuxtApp().$api<Member>(`/members/${id}`, {
+      method: 'PUT',
+      body: data
+    }))
   }
 
   async function terminateMembership(id: number, endDate: string): Promise<Member> {
-    try {
-      const updated: Member = await useNuxtApp().$api(`/members/${id}/terminate`, {
-        method: 'POST',
-        body: { endDate }
-      })
-      const index = members.value.findIndex(m => m.id === id)
-      if (index !== -1) {
-        members.value[index] = updated
-      }
-      return updated
-    } catch (err) {
-      const message = err instanceof Error ? err.message : `Failed to terminate membership for ${id}`
-      logger.error('Error terminating membership', message)
-      throw err
-    }
+    return replaceMember(await useNuxtApp().$api<Member>(`/members/${id}/terminate`, {
+      method: 'POST',
+      body: { endDate }
+    }))
   }
 
   async function generateTerminationPdf(id: number): Promise<Blob> {
-    const doc: Blob = await useNuxtApp().$api(`/members/${id}/terminate/pdf`, {
-      method: 'GET',
-      responseType: 'blob'
-    })
-    return doc
+    return await useNuxtApp().$api<Blob>(`/members/${id}/terminate/pdf`, { responseType: 'blob' })
   }
 
   async function deleteMember(id: number): Promise<void> {
-    try {
-      await useNuxtApp().$api(`/members/${id}`, {
-        method: 'DELETE'
-      })
-      members.value = members.value.filter(m => m.id !== id)
-    } catch (err) {
-      const message = err instanceof Error ? err.message : `Failed to delete member ${id}`
-      logger.error('Error deleting member', message)
-      throw err
-    }
+    await useNuxtApp().$api(`/members/${id}`, {
+      method: 'DELETE'
+    })
+    members.value = members.value.filter(m => m.id !== id)
   }
 
   // confirmCount must equal ids.length - the backend rejects the request
@@ -214,35 +97,17 @@ export const useMembersStore = defineStore('members', () => {
   }
 
   async function createLdapUserForMember(id: number): Promise<{ uid: string; password: string }> {
-    try {
-      logger.info('Creating LDAP user for member', { memberId: id })
-      const result = await useNuxtApp().$api<{ uid: string; password: string }>(`/members/${id}/create-ldap-user`, {
-        method: 'POST',
-      })
-      logger.info('LDAP user created for member', {
-        memberId: id,
-        uid: result?.uid,
-      })
-      return result
-    } catch (err) {
-      const details = getApiErrorDetails(err)
-      logger.error('Creating LDAP user for member failed', {
-        ...details,
-        memberId: id,
-      })
-      throw err
-    }
+    return await useNuxtApp().$api<{ uid: string; password: string }>(`/members/${id}/create-ldap-user`, {
+      method: 'POST',
+    })
   }
 
   return {
     members,
     stats,
     loading,
-    error,
-    memberCount,
     fetchMembers,
     fetchStats,
-    fetchMemberById,
     createMember,
     updateMember,
     terminateMembership,

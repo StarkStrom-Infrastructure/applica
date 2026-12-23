@@ -8,6 +8,7 @@ and `ghcr.io/goliathlabs/applica-frontend`. The server only pulls them.
 | `1.2.3`, `1.2`, `1` | the [release](https://github.com/GoliathLabs/applica/releases) `v1.2.3` | pin a version (recommended) |
 | `latest` | the newest release | follow releases, not every commit |
 | `master` | every push to `master` | the newest state, before it is released |
+| `1.2.3-r1` | a rebuild of that release for security updates of the base image | pin an exact rebuild |
 | short commit SHA, e.g. `9a5eaff` | every push to `master` and every release | pin an exact build |
 
 A pre-release tag (`v1.2.0-rc1`) publishes its version tags but leaves
@@ -34,9 +35,17 @@ Check what the backend actually got with
 ## Setup
 
 1. Copy `.env.example` to `.env` next to `docker-compose.yml` and fill it in
-   (see [Configuration](4-configuration.md)). At least set `JWT_SECRET`, the
-   LDAP and SMTP settings, `PUBLIC_API_BASE_URL` and `FRONTEND_ORIGIN`.
+   (see [Configuration](4-configuration.md)). At least set `POSTGRES_PASSWORD`,
+   `JWT_SECRET`, `DATA_ENCRYPTION_KEY`, `ORG_NAME`, `PRIVACY_URL`, the LDAP and
+   SMTP settings, `PUBLIC_API_BASE_URL` and `FRONTEND_ORIGIN`, and put your
+   legal texts into `./legal-texts`
+   ([The declarations](6-membership-application.md#the-declarations)).
+   Production refuses to start without the secrets, the name, the texts and the
+   privacy link.
 2. Set `APP_HOST` (portal) and `API_HOST` (API) for the Traefik host rules in `docker-compose.yml`; the defaults are placeholders.
+   The labels also name things of your Traefik that you may have to change: the
+   entry points `anubis` (portal, a bot filter in front of it) and `https`
+   (API), the certificate resolver `http` and the middleware `default@file`.
 3. Start:
 
    ```bash
@@ -45,6 +54,37 @@ Check what the backend actually got with
    ```
 
 The backend applies database migrations on startup.
+
+## Backup and keys
+
+Applica keeps its state in PostgreSQL; accounts live in the LDAP directory,
+which needs its own backup. Back up every night, outside the server:
+
+```bash
+docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > applica.dump
+```
+
+The dump holds personal data: store it encrypted and limit its retention.
+Keep `DATA_ENCRYPTION_KEY` (and `.env`, `legal-texts/`) somewhere else, for
+example in a password vault. Without the key the IBANs, BICs and SEPA files in
+a restored database cannot be read.
+
+Restore into an empty database with the backend stopped, then check the member
+count and open one application as the board:
+
+```bash
+docker compose stop frontend backend
+docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' < applica.dump
+docker compose up -d
+```
+
+| Secret | Changing it |
+| --- | --- |
+| `JWT_SECRET` | Everybody is signed out. Do it at once if it may have leaked. |
+| `DATA_ENCRYPTION_KEY` | **Not supported**: nothing re-encrypts stored data, so IBANs, BICs and SEPA files become unreadable. |
+| `CAPTCHA_HMAC_KEY` | Captchas in flight become invalid. |
+| `POSTGRES_PASSWORD` | Only read when the volume is created: change it in PostgreSQL (`\password`) as well as in `.env`. |
+| LDAP, SMTP, OIDC, authentik, Slack, Turnstile | Change it there and in `.env`, then `docker compose up -d`. |
 
 ## Health and monitoring
 

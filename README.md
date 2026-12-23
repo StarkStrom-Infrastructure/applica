@@ -21,12 +21,14 @@ and manage the members' LDAP accounts.
 **[goliathlabs.github.io/applica](https://goliathlabs.github.io/applica/)**
 (source in [`docs/`](docs/))
 
+- [Handbuch](docs/handbuch/index.md) (user guide, German)
 - [Features](docs/1-features.md)
 - [Development](docs/2-development.md)
 - [Test stack](docs/3-test-stack.md) - the complete app in Docker, with test data
 - [Configuration](docs/4-configuration.md)
 - [Deployment](docs/5-deployment.md)
 - [Membership application (spec)](docs/6-membership-application.md)
+- [SEPA direct debit](docs/8-sepa.md)
 - [Instructions](docs/9-instructions.md)
 - [Known issues & TODO](docs/7-todo.md)
 
@@ -36,7 +38,6 @@ Try the complete app locally with Docker:
 
 ```bash
 docker compose -f docker-compose.test.yml --env-file .env.test up -d --build
-docker exec applica-backend-test bun run db:migrate
 ```
 
 Open <http://localhost:3000> and log in with `jdoe` / `test123`. See the

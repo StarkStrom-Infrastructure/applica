@@ -240,7 +240,7 @@ onMounted(async () => {
         <el-table-column width="110"><template #default="{ row }"><el-button size="small" link type="danger" @click="removeAssignment(row.memberId)">{{ t('instructions.admin.remove') }}</el-button></template></el-table-column>
       </el-table>
       <div class="flex gap-2">
-        <el-select v-model="pick" filterable remote :remote-method="searchMembers" class="flex-1" :placeholder="t('instructions.admin.searchMember')">
+        <el-select v-model="pick" :aria-label="t('instructions.admin.searchMember')" filterable remote :remote-method="searchMembers" class="flex-1" :placeholder="t('instructions.admin.searchMember')">
           <el-option v-for="m in candidates" :key="m.id" :label="`${m.firstName} ${m.lastName}`" :value="m.id" />
         </el-select>
         <el-button type="primary" :disabled="!pick" @click="addAssignment">{{ t('instructions.admin.assign') }}</el-button>

@@ -154,26 +154,7 @@ const withoutRecoveryLink = (copy: MailContent): MailContent => ({
  */
 export const sendEmail = async (email: string, username: string, _locale: SupportedLocale = 'de'): Promise<SentMessageInfo> => {
     const { subject, text, html } = composeWelcomeEmail(username);
-
-    try {
-        const info = await transporter.sendMail({
-            from: `"${getConfig().smtp.fromName}" <${getConfig().smtp.fromEmail}>`,
-            to: email,
-            subject,
-            text,
-            html,
-            headers: {
-                'X-Mailer': 'nodemailer',
-                'Reply-To': getConfig().smtp.replyTo,
-            }
-        });
-
-        logger.info('Welcome email sent successfully', { username });
-        return info;
-    } catch (error) {
-        logger.error('Error sending welcome email', { err: String(error) });
-        throw new Error('Email send failed', { cause: error });
-    }
+    return sendMail(email, subject, text, html, { kind: 'welcome', username });
 };
 
 // Copy for the membership application mails, same structure as EMAIL_COPY
@@ -337,7 +318,7 @@ export const composeApplicationBoardNotification = (application: BoardNotificati
         safeLastName: escapeHtml(application.lastName),
         email: application.emailPrivate,
         safeEmail: escapeHtml(application.emailPrivate),
-        submittedAt: new Date().toLocaleString('de-DE'),
+        submittedAt: new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin' }),
         portalLink: `${frontendBaseUrl()}/membership-applications`,
     });
 

@@ -1,4 +1,4 @@
-import { describe, expect, test, spyOn, afterAll } from 'bun:test'
+import { describe, expect, test, spyOn, afterAll, setSystemTime } from 'bun:test'
 import { resetConfig } from '../../config'
 import deEmail from '../../i18n/locales/de/email.json'
 import enEmail from '../../i18n/locales/en/email.json'
@@ -262,6 +262,25 @@ describe('sending', () => {
       restore()
     }
   })
+})
+
+test('a failed welcome mail keeps the recipient address out of the log', async () => {
+  const send = spyOn(mail.transporter, 'sendMail').mockImplementation((() =>
+    Promise.reject(new Error('550 <erika@example.org> rejected'))) as never)
+  const lines: string[] = []
+  const log = spyOn(console, 'error').mockImplementation((line: string) => void lines.push(line))
+  await expect(mail.sendEmail('erika@example.org', 'emuster')).rejects.toThrow('Email send failed')
+  log.mockRestore()
+  send.mockRestore()
+  expect(lines.join('\n')).toContain('[address]')
+  expect(lines.join('\n')).not.toContain('erika@example.org')
+})
+
+test('the board notification gives the submission time in Berlin', () => {
+  setSystemTime(new Date('2026-03-01T23:30:00Z'))
+  const { text } = mail.composeApplicationBoardNotification({ id: 1, firstName: 'A', lastName: 'B', emailPrivate: 'a@example.org' })
+  setSystemTime()
+  expect(text).toContain('2.3.2026, 00:30')
 })
 
 describe('translations', () => {

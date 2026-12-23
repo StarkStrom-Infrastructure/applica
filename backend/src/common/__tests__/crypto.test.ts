@@ -5,7 +5,7 @@ beforeAll(() => {
   process.env['DATA_ENCRYPTION_KEY'] = Buffer.alloc(32, 7).toString('base64')
 })
 
-const { encrypt, decrypt, decryptSafe, maskIban, generateToken, hashToken, tokenMatches, assertEncryptionKey } =
+const { encrypt, decrypt, decryptSafe, maskIban, generateToken, hashToken, tokenMatches, assertEncryptionKey, fingerprint } =
   await import('../crypto')
 
 describe('encrypt / decrypt', () => {
@@ -78,5 +78,20 @@ describe('confirmation tokens', () => {
 describe('assertEncryptionKey', () => {
   test('accepts a 32 byte key', () => {
     expect(() => assertEncryptionKey()).not.toThrow()
+  })
+})
+
+describe('fingerprint', () => {
+  test('the same account typed with spaces or in lower case is not a new account', () => {
+    expect(fingerprint('de89 3704 0044 0532 0130 00')).toBe(fingerprint('DE89370400440532013000'))
+    expect(fingerprint('DE02120300000000202051')).not.toBe(fingerprint('DE89370400440532013000'))
+  })
+})
+
+describe('authentication tag', () => {
+  test('a shortened tag is refused', () => {
+    const [iv, data, tag] = encrypt('DE89370400440532013000').split(':') as [string, string, string]
+    const short = Buffer.from(tag, 'base64').subarray(0, 4).toString('base64')
+    expect(() => decrypt(`${iv}:${data}:${short}`)).toThrow()
   })
 })

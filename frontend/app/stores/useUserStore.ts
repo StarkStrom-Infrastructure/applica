@@ -38,6 +38,7 @@ export const useUserStore = defineStore('user', () => {
   function logout(): void {
     jwtToken.value = null
     $user.value = null
+    dropSessionStores('user')
   }
 
   return {

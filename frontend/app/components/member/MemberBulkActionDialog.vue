@@ -52,8 +52,8 @@
       />
 
       <div v-if="action === 'terminate' && affected.length > 0">
-        <label class="block text-sm font-semibold mb-2">{{ t('members.bulkDialog.dateLabel') }}</label>
-        <el-date-picker v-model="endDate" format="YYYY-MM-DD" :clearable="false" class="w-full" />
+        <label for="bulk-end-date" class="block text-sm font-semibold mb-2">{{ t('members.bulkDialog.dateLabel') }}</label>
+        <el-date-picker id="bulk-end-date" v-model="endDate" format="YYYY-MM-DD" :clearable="false" class="w-full" />
       </div>
 
       <div v-if="affected.length > 0" class="bg-surface-section rounded p-3 max-h-64 overflow-y-auto">
@@ -218,7 +218,7 @@ async function submit(): Promise<void> {
     emit('done')
     visible.value = false
   } catch (err: any) {
-    notify.error(err?.data?.message || err?.message || t('members.page.bulk.notify.failed'))
+    notify.error(apiErrorMessage(err) || t('members.page.bulk.notify.failed'))
   } finally {
     loading.value = false
   }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { collectionDateProblem, planRun, type MemberForRun, type RunContext } from '../runPlan'
+import { collectionDateProblem, exportRecheck, planRun, type MemberForRun, type RunContext } from '../runPlan'
 import { addDays } from '../targetCalendar'
 
 describe('collectionDateProblem (14 days, TARGET business day)', () => {
@@ -80,8 +80,10 @@ describe('planRun', () => {
     expect(plan.excluded).toEqual([])
   })
 
-  test('a membership ending in the future is still debited', () => {
+  test('a membership ending after the collection date is still debited, one ending before it is not', () => {
     expect(planRun([member(1, { membershipEndDate: '2027-06-30' })], ctx).candidates).toHaveLength(1)
+    // Still a member today, gone when the money would be taken: no notice either
+    expect(planRun([member(1, { membershipEndDate: '2027-03-15' })], ctx).candidates).toHaveLength(0)
   })
 
   test('problems are reported per member id, with the reasons', () => {
@@ -118,5 +120,28 @@ describe('planRun', () => {
     const bad = planRun([member(1)], { ...ctx, creditor: { ...ctx.creditor, creditorId: 'DE00ZZZ1' } })
     expect(bad.global).toContain('creditor.creditorId:invalid_creditor_id')
     expect(bad.excluded).toEqual([])
+  })
+})
+
+describe('a return flag made from a spaced IBAN', () => {
+  const spaced = 'DE89 3704 0044 0532 0130 00'
+  const print = (iban: string, asStored?: boolean): string => (asStored ? `raw:${iban}` : `norm:${iban.replace(/ /g, '')}`)
+  const flagged = member(1, { iban: spaced, invalidIbanFingerprint: `raw:${spaced}` })
+
+  test('still keeps the member out of a run and out of the export', () => {
+    expect(planRun([flagged], { ...ctx, fingerprintOf: print }).excluded).toEqual([{ memberId: 1, reasons: ['iban_invalid'] }])
+    const item = { ibanFingerprint: print(spaced) }
+    expect(exportRecheck({ ...flagged, minimisedAt: null }, item, '2027-03-30', print)).toBe('iban_invalid')
+  })
+})
+
+describe('exportRecheck', () => {
+  const item = { ibanFingerprint: 'fp', mandateSignedOn: '2024-01-15' }
+  const check = (over: Partial<MemberForRun>) => exportRecheck({ ...member(1), minimisedAt: null, ...over }, item, '2027-03-30', () => 'fp')
+
+  test('the mandate must still be the one the item was frozen with', () => {
+    expect(check({})).toBeNull()
+    expect(check({ sepaMandateSignedOn: '2027-03-02' })).toBe('mandate_invalid')
+    expect(check({ sepaMandateSignedOn: null })).toBe('mandate_invalid')
   })
 })

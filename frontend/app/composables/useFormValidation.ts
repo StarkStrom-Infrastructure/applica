@@ -14,8 +14,6 @@ type FormValidation = {
   suggestPhoneNumber: (phone: string) => string | null
   validateIbanFormat: (iban: string) => { valid: boolean; error?: string }
   ibanErrorKey: (iban: string) => string | null
-  validateEmail: (email: string, required?: boolean) => string
-  validatePhone: (phone: string, required?: boolean) => string
 }
 
 export const useFormValidation = (): FormValidation => {
@@ -106,35 +104,11 @@ export const useFormValidation = (): FormValidation => {
     return key ? { valid: false, error: t(key) } : { valid: true }
   }
 
-  /**
-   * Validates form field presence and format
-   * Returns error message or empty string if valid
-   */
-  const validateEmail = (email: string, required: boolean = true): string => {
-    if (!email?.trim()) {
-      return required ? t('validation.email.required') : ''
-    }
-    return isValidEmail(email) ? '' : t('validation.email.invalidFormat')
-  }
-
-  /**
-   * Validates phone field presence and format
-   * Returns error message or empty string if valid
-   */
-  const validatePhone = (phone: string, required: boolean = true): string => {
-    if (!phone?.trim()) {
-      return required ? t('validation.phone.required') : ''
-    }
-    return isValidPhone(phone) ? '' : t('validation.phone.invalidFormat')
-  }
-
   return {
     isValidEmail,
     isValidPhone,
     suggestPhoneNumber,
     validateIbanFormat,
     ibanErrorKey,
-    validateEmail,
-    validatePhone,
   }
 }

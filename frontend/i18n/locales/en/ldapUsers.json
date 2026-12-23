@@ -55,7 +55,7 @@
     },
     "confirm": {
       "deleteTitle": "Confirmation",
-      "deleteMessage": "Are you sure you want to delete user {uid}?",
+      "deleteMessage": "Are you sure you want to delete user {uid}? A linked member record is deleted with it, including application, closed dunning cases and the SSO account.",
       "removeMemberGroupTitle": "Confirmation",
       "removeMemberGroupMessage": "Remove {count} users from the member group? The accounts are kept.",
       "mailboxMailTitle": "Mailbox account",
@@ -89,7 +89,7 @@
     },
     "batchDeleteDialog": {
       "title": "Delete Users",
-      "confirmMessage": "Delete {count} user(s)?",
+      "confirmMessage": "Delete {count} user(s)? Linked member records are deleted with them, including application, closed dunning cases and the SSO account.",
       "cannotUndo": "This action cannot be undone.",
       "usersToDelete": "Users to be deleted:"
     },

@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test'
+import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import { HTTPException } from 'hono/http-exception'
 import { resetConfig } from '../../config'
 
@@ -28,9 +28,12 @@ resetConfig()
 const { overrideDb } = await import('../../db/db')
 const { resetLegalTexts } = await import('../../common/declarations')
 const { generateApplicationPdf } = await import('../pdfService')
+const PDFDocument = (await import('pdfkit')).default
 
 const row = (declarationsVersion: string | null): Record<string, unknown> => ({
   id: 1,
+  // Half past midnight in Berlin
+  createdAt: new Date('2026-03-01T23:30:00Z'),
   firstName: 'Nora',
   lastName: 'Muster',
   courseId: null,
@@ -82,4 +85,13 @@ describe('generateApplicationPdf and legal texts', () => {
       restore?.()
     }
   })
+})
+
+test('a moment in time is printed as the day in Berlin', async () => {
+  stub(null)
+  const text = spyOn(PDFDocument.prototype, 'text')
+  await generateApplicationPdf(1)
+  const printed = text.mock.calls.map((c) => String(c[0])).join('\n')
+  text.mockRestore()
+  expect(printed).toContain('02.03.2026')
 })

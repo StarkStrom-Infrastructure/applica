@@ -12,6 +12,7 @@ import type {
   PublicationConsentState,
 } from '../models/member'
 import { clearBankDetailsForTransfer } from '../models/member'
+import { MAX_IMPORT_ROWS } from './memberCsv'
 import { currentLegalTexts, publicationNeedsReconfirm } from '../common/declarations'
 import type { LdapUserUpdate } from '../models/ldapUser'
 import { logger } from '../common/logger'
@@ -20,7 +21,7 @@ import { HTTPException } from 'hono/http-exception'
 import { StatusCodes } from 'http-status-codes'
 import { useAuditLog } from './auditLog'
 import { sendEmail } from './emailService'
-import { authentikEnabled, enqueueWelcomeMail } from './authentikRecovery'
+import { authentikConfig, authentikEnabled, enqueueWelcomeMail, userExists } from './authentikRecovery'
 import { getLdapClient, safeUnbind, ldapConfig } from '../ldap'
 import { withLdap } from '../withLdap'
 import { Client, Change, Attribute } from 'ldapts'
@@ -116,33 +117,20 @@ export function pgErrorConstraint(err: any): string | undefined {
  */
 export const MEMBERSHIP_NUMBER_LOCK = 7301001
 
-async function generateMembershipNumber(): Promise<string> {
-  try {
-    // Waits for a running CSV import (it holds the same lock until it commits)
-    const allMembers = await db.transaction(async (tx) => {
-      await tx.execute(sql`select pg_advisory_xact_lock(${MEMBERSHIP_NUMBER_LOCK})`)
-      return tx.select({ membershipNumber: members.membershipNumber }).from(members)
-    })
-    
-    // Extract numeric membership numbers
-    const numbers = allMembers
-      .map(m => m.membershipNumber)
-      .filter((m): m is string => m !== null && /^\d{1,9}$/.test(m))
-      .map(m => parseInt(m, 10))
-    
-    const maxNumber = numbers.length > 0 ? Math.max(...numbers) : 0
-    return String(maxNumber + 1)
-  } catch (err) {
-    logger.warn('Failed to generate membership number, using timestamp', { err })
-    return String(Date.now() % 1000000)
-  }
-}
-
-/**
- * Get the next suggested membership number (exported for API use)
- */
 export async function getNextMembershipNumber(): Promise<string> {
-  return generateMembershipNumber()
+  // Waits for a running CSV import (it holds the same lock until it commits)
+  const allMembers = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(${MEMBERSHIP_NUMBER_LOCK})`)
+    return tx.select({ membershipNumber: members.membershipNumber }).from(members)
+  })
+
+  // Extract numeric membership numbers
+  const numbers = allMembers
+    .map(m => m.membershipNumber)
+    .filter((m): m is string => m !== null && /^\d{1,9}$/.test(m))
+    .map(m => parseInt(m, 10))
+
+  return String(Math.max(0, ...numbers) + 1)
 }
 
 /**
@@ -493,6 +481,9 @@ export function memberInsertValues(
   }
 }
 
+const isMembershipNumberTaken = (err: unknown): boolean =>
+  pgErrorCode(err) === '23505' && pgErrorConstraint(err) === 'members_membership_number_unique'
+
 /**
  * Create a new member
  */
@@ -513,7 +504,7 @@ export async function createMember(
     try {
       // Auto-generate membershipNumber if not provided or if we need a retry after a collision
       if (!memberData.membershipNumber || attempt > 1) {
-        memberData.membershipNumber = await generateMembershipNumber()
+        memberData.membershipNumber = await getNextMembershipNumber()
       }
 
       // Create the member - bank details go into the encrypted columns
@@ -527,8 +518,8 @@ export async function createMember(
           await linkMemberFields(newMember.id, fieldIds)
         }
 
-        // Create LDAP user automatically
-        ;({ uid: ldapUid } = await createLdapUser(newMember))
+        // Create LDAP user automatically, unless an existing one was chosen
+        if (!newMember.ldapUid) ({ uid: ldapUid } = await createLdapUser(newMember))
       } catch (stepErr) {
         // No half-created member: drop the row (field links cascade)
         try {
@@ -537,6 +528,10 @@ export async function createMember(
           logger.error('Failed to remove half-created member', { memberId: newMember.id, err: delErr })
         }
         throw stepErr
+      }
+
+      if (newMember.ldapUid) {
+        await db.update(members).set({ ldapEntryUuid: await entryUuidOf(newMember.ldapUid) }).where(eq(members.id, newMember.id))
       }
 
       // Update member with LDAP UID if creation was successful
@@ -574,13 +569,11 @@ export async function createMember(
       }
 
       logger.info('Member created', { id: newMember.id, ldapUid })
-      return toMaskedMember({ ...newMember, ldapUid })
+      return toMaskedMember({ ...newMember, ldapUid: ldapUid ?? newMember.ldapUid })
     } catch (err: any) {
       lastError = err
 
-      const isMembershipNumberConflict =
-        pgErrorCode(err) === '23505' &&
-        pgErrorConstraint(err) === 'members_membership_number_unique'
+      const isMembershipNumberConflict = isMembershipNumberTaken(err)
 
       if (isMembershipNumberConflict && !hasExplicitMembershipNumber && attempt < maxAttempts) {
         logger.warn('Membership number collision during member creation, retrying', {
@@ -603,17 +596,17 @@ export async function createMember(
         })
       }
 
-      logger.error('Failed to create member', { err, data })
+      logger.error('Failed to create member', { err, fields: Object.keys(data) })
       throw new Error('Failed to create member', { cause: err })
     }
   }
 
-  logger.error('Failed to create member after retries', { err: lastError, data })
+  logger.error('Failed to create member after retries', { err: lastError, fields: Object.keys(data) })
   throw new Error('Failed to create member', { cause: lastError })
 }
 
 /** Rows per import request; the route rejects bigger files */
-export const MAX_IMPORT_ROWS = 2000
+export { MAX_IMPORT_ROWS }
 
 /** A row that was not imported: its position and what is wrong, never its data */
 export type ImportRowError = { row: number; message: string }
@@ -701,7 +694,7 @@ export async function bulkCreateMembersFromImport(
         .map((m) => m.membershipNumber)
         .filter((m): m is string => typeof m === 'string' && /^\d+$/.test(m))
         .map((m) => parseInt(m, 10))
-      let nextNumber = String(Math.max(Number(await generateMembershipNumber()), ...csvNumbers.map((n) => n + 1)))
+      let nextNumber = String(Math.max(Number(await getNextMembershipNumber()), ...csvNumbers.map((n) => n + 1)))
       for (const idx of recordsNeedingNumbers) {
         cleanedData[idx].membershipNumber = nextNumber
         nextNumber = String(Number(nextNumber) + 1)
@@ -790,7 +783,10 @@ export async function updateMember(
     const currentMember = existing[0]
     const mergedMember = { ...currentMember, ...data }
 
-    if (currentMember.ldapUid) {
+    // A request that moves or removes the link must not write the new data into the old account
+    const relinked = 'ldapUid' in data && (data.ldapUid ?? null) !== currentMember.ldapUid
+
+    if (currentMember.ldapUid && !relinked) {
       const ldapUpdate: Partial<LdapUserUpdate> = {}
 
       if ('firstName' in data && mergedMember.firstName) {
@@ -819,6 +815,9 @@ export async function updateMember(
       if (Object.keys(ldapUpdate).length > 0) {
         client = await getLdapClient()
         try {
+          if (await isOtherEntry(client, currentMember)) {
+            logger.warn('LDAP not synced: the uid belongs to another entry now', { id })
+          } else {
           const updated = await ldapUserService.updateLdapUser(client, currentMember.ldapUid, ldapUpdate, {
             keepMailboxMail: true,
             signedInAs: options.signedInAs,
@@ -829,6 +828,7 @@ export async function updateMember(
             ldapUid: currentMember.ldapUid,
             fields: Object.keys(ldapUpdate),
           })
+          }
         } catch (err) {
           // Admin accounts stay as they are in LDAP; the member record is still saved
           if (err instanceof AdminAddressError) throw err
@@ -857,7 +857,6 @@ export async function updateMember(
       ...mandateUpdate(currentMember, data),
     }
     // A changed link is stamped with the new entry (or cleared with the link)
-    const relinked = 'ldapUid' in data && (data.ldapUid ?? null) !== currentMember.ldapUid
     const entryStamp = relinked
       ? { ldapEntryUuid: data.ldapUid ? await entryUuidOf(data.ldapUid, client) : null }
       : {}
@@ -880,18 +879,28 @@ export async function updateMember(
       throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Member not found' })
     }
 
-    logger.info('Member updated', { id, data })
+    logger.info('Member updated', { id, fields: Object.keys(data) })
     const masked = toMaskedMember(result[0])
     return { ...masked, ...(ldapMailKept ? { ldapMailKept: true as const } : {}), ...(ldapProtected ? { ldapProtected: true as const } : {}), ...(ldapRefused ? { ldapRefused } : {}) }
   } catch (err) {
-    logger.error('Failed to update member', { err, id, data })
+    logger.error('Failed to update member', { err, id, fields: Object.keys(data) })
     if (err instanceof HTTPException) {
       throw err
+    }
+    if (isMembershipNumberTaken(err)) {
+      throw new HTTPException(StatusCodes.CONFLICT, { message: `Membership number ${data.membershipNumber} already exists` })
     }
     throw new Error('Failed to update member', { cause: err })
   } finally {
     await safeUnbind(client)
   }
+}
+
+/** The uid was reused: the entry answering to it today is not the one the member was linked to */
+async function isOtherEntry(client: Client, member: Pick<RawMember, 'ldapUid' | 'ldapEntryUuid'>): Promise<boolean> {
+  if (!member.ldapUid || !member.ldapEntryUuid) return false
+  const current = await ldapUserService.getLdapEntryUuid(client, member.ldapUid)
+  return current !== null && current !== member.ldapEntryUuid
 }
 
 /**
@@ -981,9 +990,13 @@ export async function deleteMember(id: number): Promise<void> {
       })
     }
 
+    let otherEntry = false
     if (member.ldapUid) {
       client = await getLdapClient()
-      if (await ldapUserService.getLdapUserByUid(client, member.ldapUid)) {
+      if (await isOtherEntry(client, member)) {
+        otherEntry = true
+        logger.warn('The uid belongs to another entry now, deleting the member only', { id })
+      } else if (await ldapUserService.getLdapUserByUid(client, member.ldapUid)) {
         await ldapUserService.deleteLdapUserOnly(client, member.ldapUid)
       } else {
         logger.warn('LDAP user of the member no longer exists, deleting the member only', { id })
@@ -1034,7 +1047,7 @@ export async function deleteMember(id: number): Promise<void> {
     logger.info('Member deleted', { id, ldapUid: member.ldapUid || null })
 
     // Last and never fatal: the member is gone either way
-    if (member.ldapUid) await deleteAuthentikUser(member.ldapUid)
+    if (member.ldapUid && !otherEntry) await deleteAuthentikUser(member.ldapUid)
   } catch (err) {
     logger.error('Failed to delete member', { err, id })
     if (err instanceof HTTPException) throw err
@@ -1074,6 +1087,34 @@ function generateLdapUid(firstName: string, lastName: string): string {
   return base
 }
 
+/**
+ * A name is free only if nothing still refers to it: a group entry would hand its
+ * rights to the new account, a member link or authentik user its predecessor's data
+ */
+async function uidTaken(client: Client, uid: string): Promise<boolean> {
+  if (await ldapUserService.getLdapUserByUid(client, uid)) return true
+  if ((await ldapUserService.getGroupDnsOfUid(client, uid)).length > 0) return true
+  if (await ldapUserService.isListedByDn(client, uid)) return true
+  const linked = await db.select({ id: members.id }).from(members).where(sql`lower(${members.ldapUid}) = ${uid}`).limit(1)
+  if (linked.length > 0) return true
+  const cfg = authentikConfig()
+  if (!cfg) return false
+  // Best effort: an authentik outage must not stop new accounts
+  return userExists(cfg, uid).catch(() => {
+    logger.warn('authentik not asked whether a username is free')
+    return false
+  })
+}
+
+/** `base`, or `base` with the lowest suffix that is free */
+async function freeLdapUid(client: Client, base: string): Promise<string> {
+  for (let n = 0; n < 100; n++) {
+    const uid = n === 0 ? base : `${base}${n}`
+    if (!(await uidTaken(client, uid))) return uid
+  }
+  throw new Error('No free LDAP username')
+}
+
 /** * Add user to LDAP groups by adding memberUid attribute
  */
 async function addUserToGroups(client: Client, uid: string, groupDns: string[]): Promise<void> {
@@ -1105,27 +1146,10 @@ async function createLdapUser(
   let client
   const failSilently = options.failSilently !== false
   try {
-    // Generate LDAP UID
-    let uid = generateLdapUid(member.firstName, member.lastName)
-    
     // Get LDAP client
     client = await getLdapClient()
 
-    // Check if UID already exists
-    const existingUser = await ldapUserService.getLdapUserByUid(client, uid)
-    if (existingUser) {
-      // Try with a suffix
-      let counter = 1
-      while (counter < 100) {
-        const newUid = `${uid}${counter}`
-        const check = await ldapUserService.getLdapUserByUid(client, newUid)
-        if (!check) {
-          uid = newUid
-          break
-        }
-        counter++
-      }
-    }
+    const uid = await freeLdapUid(client, generateLdapUid(member.firstName, member.lastName))
 
     // Generate uidNumber based on current date (yyyymmdd format)
     // If that's taken, increment until finding available number

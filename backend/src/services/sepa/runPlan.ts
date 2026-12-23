@@ -46,6 +46,12 @@ export type MemberForRun = {
   invalidIbanFingerprint?: string | null
 }
 
+type Fingerprint = (iban: string, asStored?: boolean) => string
+
+/** A flag from before 1.33.0 carries the fingerprint of the IBAN as stored, spaces included */
+const isFlaggedIban = (iban: string, flag: string | null | undefined, fingerprintOf: Fingerprint): boolean =>
+  !!flag && (fingerprintOf(iban) === flag || fingerprintOf(iban, true) === flag)
+
 export type ExclusionReason =
   | 'no_membership_number'
   | 'invalid_mandate_reference'
@@ -69,8 +75,8 @@ export const isActiveOn = (member: Pick<MemberForRun, 'membershipEndDate'>, toda
   !member.membershipEndDate || member.membershipEndDate > today
 
 /** Members who are expected to pay by direct debit; everybody else is not part of a run and not "excluded" */
-export const isDirectDebitMember = (member: MemberForRun, today: string): boolean =>
-  member.paymentMethod === 'direct_debit' && member.payment !== false && isActiveOn(member, today)
+export const isDirectDebitMember = (member: MemberForRun, on: string): boolean =>
+  member.paymentMethod === 'direct_debit' && member.payment !== false && isActiveOn(member, on)
 
 export const debtorOf = (m: MemberForRun): SepaParty => ({
   name: m.accountHolder?.trim() || `${m.firstName} ${m.lastName}`.trim(),
@@ -100,7 +106,7 @@ export type RunContext = {
   /** Members who are already in another open run with this collection date */
   inOtherRun?: ReadonlySet<number>
   /** Keyed IBAN fingerprint; needed to apply `invalidIbanFingerprint` */
-  fingerprintOf?: (iban: string) => string
+  fingerprintOf?: Fingerprint
   endToEndId: (member: MemberForRun) => string
 }
 
@@ -118,7 +124,7 @@ export const planRun = (
   const excluded: Excluded[] = []
   const prepared: RunCandidate[] = []
 
-  for (const member of members.filter((m) => isDirectDebitMember(m, ctx.today))) {
+  for (const member of members.filter((m) => isDirectDebitMember(m, ctx.collectionDate))) {
     const reasons: ExclusionReason[] = []
     let mandateRef = ''
     if (!member.membershipNumber) reasons.push('no_membership_number')
@@ -132,7 +138,7 @@ export const planRun = (
     if (!member.sepaMandateSignedOn) reasons.push('no_mandate_date')
     else if (member.invalidMandateSignedOn && member.invalidMandateSignedOn === member.sepaMandateSignedOn) reasons.push('mandate_invalid')
     if (!member.iban) reasons.push('no_iban')
-    else if (member.invalidIbanFingerprint && ctx.fingerprintOf?.(member.iban) === member.invalidIbanFingerprint) reasons.push('iban_invalid')
+    else if (ctx.fingerprintOf && isFlaggedIban(member.iban, member.invalidIbanFingerprint, ctx.fingerprintOf)) reasons.push('iban_invalid')
     if (!member.email) reasons.push('no_email')
     if (ctx.inOtherRun?.has(member.id)) reasons.push('in_other_run')
     if (reasons.length > 0) {
@@ -211,7 +217,7 @@ export const exportRecheck = (
   member: (MemberForRun & { minimisedAt: Date | null }) | null,
   item: { ibanFingerprint: string | null; mandateSignedOn?: string },
   collectionDate: string,
-  fingerprintOf: (iban: string) => string
+  fingerprintOf: Fingerprint
 ): string | null => {
   if (!member) return 'member_gone'
   if (member.minimisedAt) return 'member_minimised'
@@ -219,9 +225,11 @@ export const exportRecheck = (
   if (!isActiveOn(member, collectionDate)) return 'membership_ended'
   if (!member.iban) return 'no_iban'
   if (!item.ibanFingerprint || fingerprintOf(member.iban) !== item.ibanFingerprint) return 'iban_changed'
+  // Cleared or changed since the notice: the file would carry a mandate that no longer stands
+  if (item.mandateSignedOn && member.sepaMandateSignedOn !== item.mandateSignedOn) return 'mandate_invalid'
   // A return debit (in another run) voided the mandate or the IBAN after this item was noticed
   const voidMandate = member.invalidMandateSignedOn
   if (voidMandate && (voidMandate === member.sepaMandateSignedOn || voidMandate === item.mandateSignedOn)) return 'mandate_invalid'
-  if (member.invalidIbanFingerprint && fingerprintOf(member.iban) === member.invalidIbanFingerprint) return 'iban_invalid'
+  if (isFlaggedIban(member.iban, member.invalidIbanFingerprint, fingerprintOf)) return 'iban_invalid'
   return null
 }

@@ -1,7 +1,8 @@
 {
   "notify": {
     "api": {
-      "genericError": "An error occurred: {status}"
+      "genericError": "An error occurred: {status}",
+      "unknownError": "status {code}"
     }
   }
 }

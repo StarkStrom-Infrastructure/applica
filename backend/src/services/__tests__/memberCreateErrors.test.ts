@@ -64,6 +64,8 @@ const restoreDb = overrideDb({
     select: (): unknown => chain(() => [application]),
     update: (): unknown => chain(() => []),
     delete: (): unknown => chain(() => []),
+    // Membership number lookup
+    transaction: (): Promise<unknown> => Promise.resolve([]),
     insert: (): unknown => ({
       values: (v: Row) => ({
         returning: (): Promise<unknown> => {

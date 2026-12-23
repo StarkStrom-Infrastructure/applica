@@ -119,17 +119,18 @@
                 >
                   <div class="text-xs font-semibold mb-2 text-text-color">{{ t('members.linkLdapBulkDialog.alternatives') }}</div>
                   <div class="space-y-1">
-                    <div
+                    <button
                       v-for="alt in row.alternativeMatches"
                       :key="alt.uid"
-                      class="p-2 bg-surface-section rounded cursor-pointer hover:bg-surface-hover text-text-color"
+                      type="button"
+                      class="block w-full text-left border-none p-2 bg-surface-section rounded cursor-pointer hover:bg-surface-hover text-text-color"
                       @click="handleUserSelect(alt, row.memberId)"
                     >
-                      <div class="text-xs font-semibold">
+                      <span class="block text-xs font-semibold">
                         {{ alt.givenName }} {{ alt.sn }}
-                      </div>
+                      </span>
                       <code class="text-xs bg-surface-ground px-1 rounded">{{ alt.uid }}</code>
-                    </div>
+                    </button>
                   </div>
                 </div>
 
@@ -355,7 +356,7 @@ const loadProposals = async (): Promise<void> => {
     }
   } catch (err) {
     logger.error('Failed to load proposals', err)
-    notify.error(err instanceof Error ? err.message : t('members.linkLdapBulkDialog.notify.loadProposalsFailed'))
+    notify.error(apiErrorMessage(err) || t('members.linkLdapBulkDialog.notify.loadProposalsFailed'))
   } finally {
     loading.value = false
   }
@@ -427,25 +428,9 @@ const handleLink = async (): Promise<void> => {
       errorDetail = err.data.errors
         .map((e: any) => `${e.path?.[0] || 'Field'}: ${e.message}`)
         .join(', ')
-    }
-    // Check if error data is the message directly (some endpoints)
-    else if (err?.data?.message) {
-      errorDetail = err.data.message
-    }
-    // Fall back to error message
-    else if (err?.message) {
-      try {
-        const parsed = JSON.parse(err.message)
-        if (Array.isArray(parsed)) {
-          errorDetail = parsed
-            .map((e: any) => `${e.path?.[0] || 'Error'}: ${e.message}`)
-            .join(', ')
-        } else {
-          errorDetail = err.message
-        }
-      } catch {
-        errorDetail = err.message || t('members.linkLdapBulkDialog.notify.genericError')
-      }
+    } else {
+      // Errors thrown above carry their text in `message`
+      errorDetail = apiErrorMessage(err) || (err?.data === undefined && !err?.request ? err?.message : '') || errorDetail
     }
 
     notify.error(errorDetail)
