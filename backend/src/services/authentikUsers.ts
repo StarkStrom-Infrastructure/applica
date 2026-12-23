@@ -1,6 +1,8 @@
+import { HTTPException } from 'hono/http-exception'
 import { logger } from '../common/logger'
 import { authentikConfig, AuthentikError, type AuthentikConfig } from './authentikRecovery'
 import { getConfig } from '../config'
+import { ProtectedAccountError, writeAuthentikUser, type AuthentikUser } from './protectedAccounts'
 
 /**
  * Removes the authentik user of a deleted member (opt-in: AUTHENTIK_DELETE_USERS=true,
@@ -42,11 +44,11 @@ export async function deleteAuthentikUser(username: string, fetchFn: Fetch = fet
       return 'error'
     }
 
-    const data = (await lookup.json().catch(() => null)) as { results?: { pk: number; username: string }[] } | null
+    const data = (await lookup.json().catch(() => null)) as { results?: AuthentikUser[] } | null
     const user = data?.results?.find((u) => u.username.toLowerCase() === username.toLowerCase())
     if (!user) return 'not_found'
 
-    const res = await fetchFn(`${cfg.baseUrl}/api/v3/core/users/${encodeURIComponent(String(user.pk))}/`, init('DELETE'))
+    const res = await writeAuthentikUser(cfg, user, { kind: 'delete' }, fetchFn)
     if (res.status === 403) {
       logger.warn('authentik user not deleted: token lacks delete_user')
       return 'forbidden'
@@ -59,7 +61,8 @@ export async function deleteAuthentikUser(username: string, fetchFn: Fetch = fet
 
     logger.info('authentik user deleted with its member', { username })
     return 'deleted'
-  } catch {
+  } catch (err) {
+    if (err instanceof ProtectedAccountError) return 'forbidden'
     // Never log the original error: it can quote the URL
     logger.warn('authentik user not deleted: authentik unreachable')
     return 'error'
@@ -98,15 +101,17 @@ export async function setAuthentikPassword(
 
   const lookup = await call(`${cfg.baseUrl}/api/v3/core/users/?username=${encodeURIComponent(username)}`, { headers })
   if (!lookup.ok) throw fail(lookup, 'view users')
-  const data = (await lookup.json().catch(() => null)) as { results?: { pk: number; username: string }[] } | null
+  const data = (await lookup.json().catch(() => null)) as { results?: AuthentikUser[] } | null
   const user = data?.results?.find((u) => u.username.toLowerCase() === username.toLowerCase())
   if (!user) return 'not_found'
 
-  const res = await call(`${cfg.baseUrl}/api/v3/core/users/${encodeURIComponent(String(user.pk))}/set_password/`, {
-    method: 'POST',
-    headers: { ...headers, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ password }),
-  })
+  let res: Response
+  try {
+    res = await writeAuthentikUser(cfg, user, { kind: 'setPassword', password }, fetchFn)
+  } catch (err) {
+    if (err instanceof HTTPException) throw err
+    throw new AuthentikError('authentik unreachable', true)
+  }
   if (res.status === 404) return 'not_found'
   // 400: authentik's password policy or validation refused it
   if (!res.ok) throw fail(res, 'set the password (reset_user_password)')

@@ -57,6 +57,7 @@ export async function setLdapUserPassword(
     try {
       result = await setAuthentikPassword(cfg, user.uid, password, opts.fetchFn)
     } catch (err) {
+      if (err instanceof HTTPException) throw err
       logger.warn('authentik refused to set the password', { uid: user.uid, reason: err instanceof Error ? err.message : 'unexpected error' })
       throw new HTTPException(StatusCodes.BAD_GATEWAY, { message: 'authentik did not accept the password change' })
     }

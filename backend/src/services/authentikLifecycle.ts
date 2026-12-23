@@ -1,5 +1,6 @@
 import { logger } from '../common/logger'
 import { authentikConfig } from './authentikRecovery'
+import { ProtectedAccountError, writeAuthentikUser, type AuthentikUser } from './protectedAccounts'
 
 /**
  * authentik side of the account lifecycle (services/accountLifecycle.ts): list
@@ -92,19 +93,15 @@ export async function setAuthentikActive(
     })
     if (lookup.status === 403) return 'forbidden'
     if (!lookup.ok) return 'error'
-    const data = (await lookup.json().catch(() => null)) as { results?: { pk: number; username: string }[] } | null
+    const data = (await lookup.json().catch(() => null)) as { results?: AuthentikUser[] } | null
     const user = data?.results?.find((u) => u.username.toLowerCase() === username.toLowerCase())
     if (!user) return 'not_found'
-    const res = await fetchFn(`${cfg.baseUrl}/api/v3/core/users/${encodeURIComponent(String(user.pk))}/`, {
-      method: 'PATCH',
-      headers: headers(cfg.token),
-      body: JSON.stringify({ is_active: active }),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    })
+    const res = await writeAuthentikUser(cfg, user, { kind: 'setActive', active }, fetchFn)
     if (res.status === 403) return 'forbidden'
     if (res.status === 404) return 'not_found'
     return res.ok ? 'changed' : 'error'
-  } catch {
+  } catch (err) {
+    if (err instanceof ProtectedAccountError) return 'forbidden'
     logger.warn('authentik user not changed: authentik unreachable')
     return 'error'
   }

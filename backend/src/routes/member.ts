@@ -430,7 +430,7 @@ app.put(
     
     // Log member update for audit trail
     const { logMemberUpdated, logLdapUserUpdated } = useAuditLog()
-    if (before?.ldapUid && (touchesLdapIdentity || (touchesLdapMail && syncLdapMail))) {
+    if (!member.ldapProtected && before?.ldapUid && (touchesLdapIdentity || (touchesLdapMail && syncLdapMail))) {
       const mailWritten = touchesLdapMail && syncLdapMail && !member.ldapMailKept
       const fields = [...(mailWritten ? ['mail'] : []), ...(touchesLdapIdentity ? ['name/phone'] : [])]
       if (fields.length > 0) logLdapUserUpdated(before.ldapUid, fields, operatorUid)

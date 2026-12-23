@@ -1,6 +1,7 @@
 import { Client } from 'ldapts'
 import { getConfig } from './config'
 import { logger } from './common/logger'
+import { guardLdapClient } from './services/protectedAccounts'
 
 // Optional: boardDn (without it nobody can use dunning), memberDn (member
 // self-service), startTls (STARTTLS upgrade of a plaintext ldap:// connection)
@@ -83,7 +84,8 @@ const real: LdapImpl = { createLdapClient: realCreateLdapClient, getLdapClient: 
 let impl: LdapImpl = real
 
 export const createLdapClient = (): Promise<Client> => impl.createLdapClient()
-export const getLdapClient = (): Promise<Client> => impl.getLdapClient()
+// Every writing client goes through the admin account guard (services/protectedAccounts.ts)
+export const getLdapClient = async (): Promise<Client> => guardLdapClient(await impl.getLdapClient())
 export const safeUnbind = (client?: Client): Promise<void> => impl.safeUnbind(client)
 
 /** Tests only: replace parts of the connection layer until the returned function is called */

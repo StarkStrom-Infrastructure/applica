@@ -10,6 +10,7 @@ import { isNotNull, sql } from 'drizzle-orm'
 import { berlinDay } from './sepaMandate'
 import { isMailboxAccount } from './ldapMailbox'
 import { getConfig } from '../config'
+import { ldapProtectedUids } from './protectedAccounts'
 
 const PEOPLE_OU = `${ldapConfig.peopleOu},${ldapConfig.baseDn}`
 
@@ -416,7 +417,7 @@ function classify(uid: string, found: boolean, endDate: string | null, today: st
 
 /** Uids that never count as orphan: board, field leaders (own groups) and LDAP_MEMBER_GROUP_KEEP_UIDS, lowercased */
 async function getKeepUids(client: Client): Promise<Set<string>> {
-  const keep = new Set<string>(ldapConfig.memberGroupKeepUids)
+  const keep = new Set<string>([...ldapConfig.memberGroupKeepUids, ...(await ldapProtectedUids(client))])
   for (const dn of [ldapConfig.boardDn, ldapConfig.fieldLeaderDn]) {
     if (!dn) continue
     for (const uid of await getMemberGroupUids(client, dn)) keep.add(uid.toLowerCase())

@@ -8,6 +8,7 @@ import { getConfig } from '../config'
 import { withLdap } from '../withLdap'
 import { berlinDay } from './sepaMandate'
 import { assertLdapTargetAllowed } from './ldapGuard'
+import { isProtectedAccount } from './protectedAccounts'
 import { getLdapUserByUid, getMemberGroupUids, getMembershipStatus, removeUidFromGroup, removeUidFromListGroups, addUidToGroup } from './ldapUserService'
 import { listActiveAuthentikAccounts, setAuthentikActive, type AuthentikAccount } from './authentikLifecycle'
 import { authentikEnabled } from './authentikRecovery'
@@ -172,6 +173,8 @@ async function gather(client: Client, config: AccountLifecycleConfig, now: Date)
   const cutoff = addDays(today, -config.graceDays)
   for (const r of rows) {
     if (!r.endDate || r.endDate >= cutoff) continue
+    // Outside the try: when admins cannot be told apart the run ends, nothing is locked
+    if (await isProtectedAccount(client, r.ldapUid)) continue
     try {
       const user = await assertLdapTargetAllowed(client, r.ldapUid, 'system')
       allowed.add(r.ldapUid.toLowerCase())

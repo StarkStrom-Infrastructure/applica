@@ -10,6 +10,7 @@ import { getConfig } from '../config'
 import { withLdap } from '../withLdap'
 import { berlinDay } from './sepaMandate'
 import { assertLdapTargetAllowed } from './ldapGuard'
+import { isProtectedAccount } from './protectedAccounts'
 import { getMemberGroupUids, removeUidFromGroup } from './ldapUserService'
 import { getAuthentikState, setAuthentikActive } from './authentikLifecycle'
 import { authentikEnabled } from './authentikRecovery'
@@ -206,7 +207,7 @@ async function assess(client: Client, row: Row, ctx: Context): Promise<Verdict> 
   if (ctx.openDunning.has(row.id)) return { reason: 'openDunning' }
 
   const uid = row.ldapUid.toLowerCase()
-  if (ctx.keep.has(uid)) return { reason: 'protectedAccount' }
+  if (ctx.keep.has(uid) || (await isProtectedAccount(client, uid))) return { reason: 'protectedAccount' }
   let user
   try {
     user = await assertLdapTargetAllowed(client, row.ldapUid, 'system')

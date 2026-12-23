@@ -27,6 +27,7 @@ import { Client, Change, Attribute } from 'ldapts'
 import { z } from 'zod'
 import * as ldapUserService from './ldapUserService'
 import { deleteAuthentikUser } from './authentikUsers'
+import { AdminAddressError, ProtectedAccountError } from './protectedAccounts'
 import { normalizeSpecialCharacters, randomPassword } from '../common/util'
 import { encrypt, decryptSafe, maskIban } from '../common/crypto'
 import { initialMandate, mandateUpdate, type MandateDateSource } from './sepaMandate'
@@ -409,8 +410,14 @@ export async function updateOwnMember(
     try {
       await withLdap((client) => ldapUserService.updateLdapUser(client, ldapUid, { mobile }))
     } catch (err) {
-      logger.warn('LDAP sync failed during own record update', { id: row.id, err: String(err) })
-      throw new HTTPException(StatusCodes.BAD_REQUEST, { message: 'LDAP update failed' })
+      if (err instanceof ProtectedAccountError) {
+        // Admin accounts stay as they are in LDAP; nothing to restore later either
+        logger.warn('LDAP not synced: admin account', { id: row.id })
+        ldapRestore = null
+      } else {
+        logger.warn('LDAP sync failed during own record update', { id: row.id, err: String(err) })
+        throw new HTTPException(StatusCodes.BAD_REQUEST, { message: 'LDAP update failed' })
+      }
     }
   }
   let result
@@ -762,9 +769,10 @@ export async function updateMember(
   id: number,
   data: UpdateMemberType,
   options: { syncLdapMail?: boolean } = {}
-): Promise<MemberWithMaskedBank & { ldapMailKept?: true }> {
+): Promise<MemberWithMaskedBank & { ldapMailKept?: true; ldapProtected?: true }> {
   const syncLdapMail = options.syncLdapMail ?? true
   let ldapMailKept = false
+  let ldapProtected = false
   let client
   try {
     const existing = await db
@@ -819,15 +827,22 @@ export async function updateMember(
             fields: Object.keys(ldapUpdate),
           })
         } catch (err) {
-          const message = err instanceof Error ? err.message : String(err)
-          logger.warn('LDAP sync failed during member update', {
-            id,
-            ldapUid: currentMember.ldapUid,
-            err: message,
-          })
-          throw new HTTPException(StatusCodes.BAD_REQUEST, {
-            message: 'LDAP update failed',
-          })
+          // Admin accounts stay as they are in LDAP; the member record is still saved
+          if (err instanceof AdminAddressError) throw err
+          if (err instanceof ProtectedAccountError) {
+            ldapProtected = true
+            logger.warn('LDAP not synced: admin account', { id })
+          } else {
+            const message = err instanceof Error ? err.message : String(err)
+            logger.warn('LDAP sync failed during member update', {
+              id,
+              ldapUid: currentMember.ldapUid,
+              err: message,
+            })
+            throw new HTTPException(StatusCodes.BAD_REQUEST, {
+              message: 'LDAP update failed',
+            })
+          }
         }
       }
     }
@@ -863,7 +878,7 @@ export async function updateMember(
 
     logger.info('Member updated', { id, data })
     const masked = toMaskedMember(result[0])
-    return ldapMailKept ? { ...masked, ldapMailKept: true } : masked
+    return { ...masked, ...(ldapMailKept ? { ldapMailKept: true as const } : {}), ...(ldapProtected ? { ldapProtected: true as const } : {}) }
   } catch (err) {
     logger.error('Failed to update member', { err, id, data })
     if (err instanceof HTTPException) {

@@ -37,7 +37,8 @@ const modified: string[] = []
 const deleted: string[] = []
 
 const fakeClient = {
-  search: async (dn: string, opts: { filter: string }): Promise<unknown> => {
+  search: async (dn: string, opts: { scope?: string; filter: string }): Promise<unknown> => {
+    if (opts.filter === '(objectClass=*)') return { searchEntries: groups[dn] ? [{ dn, memberUid: groups[dn] }] : [] }
     const member = /\(memberuid=(.*)\)/i.exec(opts.filter)?.[1]
     if (member !== undefined) return { searchEntries: (groups[dn] ?? []).includes(member) ? [{ dn }] : [] }
     // uid matches case-insensitively like OpenLDAP; memberuid above stays case-exact
@@ -270,6 +271,24 @@ describe('member mail and the LDAP mail', () => {
     expect(body.ldapMailSynced).toBe(false)
     expect(body.ldapMailKept).toBe(true)
     expect(modified).toEqual([])
+  })
+})
+
+describe('member record of an admin', () => {
+  test('is saved without touching LDAP, and the operator is told', async () => {
+    process.env['LDAP_PROTECTED_GROUPS'] = 'cn=admins,dc=example,dc=org'
+    resetConfig()
+    try {
+      groups['cn=admins,dc=example,dc=org'] = ['anna']
+      selectRows = [{ id: 1, ldapUid: 'anna', firstName: 'A', lastName: 'B', membershipNumber: '1', paymentMethod: 'transfer' }]
+      const res = await call('PUT', '/api/members/1', 'boss', { firstName: 'Anna' })
+      expect(res.status).toBe(200)
+      expect(await res.json()).toMatchObject({ ldapProtected: true })
+      expect(modified).toEqual([])
+    } finally {
+      delete process.env['LDAP_PROTECTED_GROUPS']
+      resetConfig()
+    }
   })
 })
 

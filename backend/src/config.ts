@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { statSync, openSync, readSync, closeSync } from 'node:fs'
 import { isValidBIC, isValidIBAN } from 'ibantools'
 import { jwtSecretProblem } from './common/jwt'
+import { normalizeDn } from './common/dn'
 
 /**
  * The backend's whole environment, read and validated in one place.
@@ -203,6 +204,7 @@ const schema = z.object({
   LDAP_DEFAULT_GROUPS: optional,
   LDAP_MEMBER_LIST_GROUPS: optional,
   INSTRUCTION_CONFIRMER_GROUPS: optional,
+  LDAP_PROTECTED_GROUPS: optional,
   LDAP_OP_TIMEOUT: int(1, 5_000, { zeroIsDefault: true }),
   LDAP_START_TLS: flag(false),
 
@@ -281,6 +283,7 @@ const schema = z.object({
   AUTHENTIK_URL: optionalTrimmed.transform((v) => v?.replace(/\/+$/, '') || undefined),
   AUTHENTIK_TOKEN: optionalTrimmed,
   AUTHENTIK_DELETE_USERS: flag(false),
+  AUTHENTIK_PROTECTED_GROUPS: optional,
   SLACK_BOT_TOKEN: optionalTrimmed,
   SLACK_SYNC_INTERVAL_MS: int(60_000, 24 * 60 * 60 * 1000),
   PASSWORD_RECOVERY_URL: optionalTrimmed,
@@ -384,6 +387,7 @@ function build(v: Parsed, isProduction: boolean) {
       defaultGroups: (v.LDAP_DEFAULT_GROUPS ?? '').split(';').map((g) => g.trim()).filter((g) => g.length > 0),
       memberListGroups: (v.LDAP_MEMBER_LIST_GROUPS ?? '').split(';').map((g) => g.trim()).filter((g) => g.length > 0),
       instructionConfirmerGroups: (v.INSTRUCTION_CONFIRMER_GROUPS ?? '').split(';').map((g) => g.trim()).filter((g) => g.length > 0),
+      protectedGroups: (v.LDAP_PROTECTED_GROUPS ?? '').split(';').map((g) => g.trim()).filter((g) => g.length > 0),
       opTimeout: v.LDAP_OP_TIMEOUT,
       startTls: v.LDAP_START_TLS,
     },
@@ -479,7 +483,11 @@ function build(v: Parsed, isProduction: boolean) {
     },
     /** Directory with the club's declaration texts; undefined = built-in samples (common/declarations.ts) */
     legalTextsDir: v.LEGAL_TEXTS_DIR,
-    authentik: { connection: authentik, deleteUsers: v.AUTHENTIK_DELETE_USERS && authentik !== null },
+    authentik: {
+      connection: authentik,
+      deleteUsers: v.AUTHENTIK_DELETE_USERS && authentik !== null,
+      protectedGroups: (v.AUTHENTIK_PROTECTED_GROUPS ?? '').split(';').map((g) => g.trim()).filter((g) => g.length > 0),
+    },
     /** Read-only member list of the Slack workspace (services/slackReport.ts); null = feature off */
     slack: v.SLACK_BOT_TOKEN ? { token: v.SLACK_BOT_TOKEN, syncIntervalMs: v.SLACK_SYNC_INTERVAL_MS } : null,
   }
@@ -572,6 +580,19 @@ function crossChecks(v: Parsed, isProduction: boolean, problems: ConfigProblem[]
   if (v.AUTHENTIK_DELETE_USERS && !(v.AUTHENTIK_URL && v.AUTHENTIK_TOKEN)) {
     problems.push({ name: 'AUTHENTIK_DELETE_USERS', message: 'needs AUTHENTIK_URL and AUTHENTIK_TOKEN' })
   }
+
+  // Admin accounts: a protected group that Applica writes itself would lock the job out of every account
+  const protectedDns = (v.LDAP_PROTECTED_GROUPS ?? '').split(';').map((g) => normalizeDn(g)).filter((g) => g.length > 0)
+  const writtenDns = [v.LDAP_MEMBER_GROUP_DN, ...(v.LDAP_DEFAULT_GROUPS ?? '').split(';'), ...(v.LDAP_MEMBER_LIST_GROUPS ?? '').split(';')]
+    .map((g) => normalizeDn(g ?? ''))
+    .filter((g) => g.length > 0)
+  if (writtenDns.some((g) => protectedDns.includes(g))) {
+    problems.push({ name: 'LDAP_PROTECTED_GROUPS', message: 'must not contain the member, default or list groups' })
+  }
+  if (v.AUTHENTIK_PROTECTED_GROUPS && !(v.AUTHENTIK_URL && v.AUTHENTIK_TOKEN)) {
+    problems.push({ name: 'AUTHENTIK_PROTECTED_GROUPS', message: 'needs AUTHENTIK_URL and AUTHENTIK_TOKEN' })
+  }
+  if (isProduction && !v.LDAP_PROTECTED_GROUPS) warnings.push('LDAP_PROTECTED_GROUPS is empty: admin accounts are not protected from changes')
 
   // Deleting accounts: only with a decided window, a member group to check the lock against, and authentik
   if (v.ACCOUNT_DELETE_MODE === 'enforce') {
