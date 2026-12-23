@@ -36,6 +36,7 @@
     "notify": {
       "userUpdated": "Benutzer {uid} aktualisiert",
       "updateFailed": "Benutzer konnte nicht aktualisiert werden",
+      "ownRefused": "Nichts gespeichert: am eigenen Admin-Konto lassen sich nur Name und Telefon ändern, nicht {fields}",
       "userDeleted": "Benutzer {uid} gelöscht",
       "deletedTitle": "Gelöscht",
       "deleteFailed": "Benutzer konnte nicht gelöscht werden",

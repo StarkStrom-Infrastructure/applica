@@ -347,6 +347,7 @@
         "memberUpdated": "Mitglied erfolgreich aktualisiert",
         "ldapMailBoardOnly": "LDAP-Mail ändert nur der Vorstand",
         "ldapProtected": "Admin-Konto: nur der Mitgliedsdatensatz wurde gespeichert, das LDAP-Konto bleibt unverändert",
+        "ldapOwnRefused": "Dein Admin-Konto: nur der Mitgliedsdatensatz wurde gespeichert. Das LDAP-Konto bleibt unverändert, weil sich Folgendes hier nicht ändern lässt: {fields}",
         "ldapMailboxKept": "LDAP-Mail bleibt: Konto mit Postfach",
         "exportFailed": "Mitglieder konnten nicht exportiert werden",
         "importedCount": "{count} Mitglied(er) erfolgreich importiert",

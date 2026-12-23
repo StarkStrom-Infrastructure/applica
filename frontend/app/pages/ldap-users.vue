@@ -339,7 +339,8 @@ const saveUser = async (update: LdapUserUpdate, confirmed = false): Promise<void
       ).then(() => saveUser(update, true)).catch(() => {})
       return
     }
-    notify.error(t('ldapUsers.notify.updateFailed'))
+    const refused = (err as { data?: { refused?: string[] } })?.data?.refused
+    notify.error(refused ? t('ldapUsers.notify.ownRefused', { fields: refused.join(', ') }) : t('ldapUsers.notify.updateFailed'))
   }
 }
 

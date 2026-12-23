@@ -6,6 +6,8 @@ export type Member = {
   ldapMailSynced?: boolean
   ldapMailKept?: boolean
   ldapProtected?: boolean
+  /** own admin account: the attributes that kept LDAP from being written */
+  ldapRefused?: string[]
   id: number
   membershipNumber: string | null
   firstName: string

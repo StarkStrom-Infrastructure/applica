@@ -19,6 +19,10 @@ import { escapeLdapFilter } from '../common/util'
  * changes an authentik user. Protected groups themselves are never written and
  * authentik group memberships cannot be set at all, so nobody can be made an
  * admin. Whatever cannot be checked is refused.
+ *
+ * One exception, only for modifyOwnEntry(): an admin who is signed in may
+ * change OWN_ATTRIBUTES of their own entry. Every other write call, and every
+ * caller that does not name the signed-in uid, is refused as above.
  */
 
 const REQUEST_TIMEOUT_MS = 10_000
@@ -26,6 +30,14 @@ const REQUEST_TIMEOUT_MS = 10_000
 export class ProtectedAccountError extends HTTPException {
   constructor() {
     super(StatusCodes.FORBIDDEN, { message: 'Admin accounts and admin groups cannot be changed here' })
+  }
+}
+
+/** The signed-in admin asked for more than OWN_ATTRIBUTES on their own entry: nothing of the write happened */
+export class OwnEntryError extends ProtectedAccountError {
+  constructor(readonly refused: string[]) {
+    super()
+    this.message = `On your own admin account only name and phone can be changed, nothing was written (refused: ${refused.join(', ')})`
   }
 }
 
@@ -208,19 +220,86 @@ async function assertAddresses(client: Client, found: Protected, dn: string, add
   }
 }
 
+/** Contact data an admin may change on their own entry. Lowercase. Never anything that decides login, mail or rights */
+const OWN_ATTRIBUTES = ['cn', 'givenname', 'sn', 'mobile']
+
+/**
+ * Is `dn` the entry of the person signed in as `signedInAs` (the uid claim of
+ * the session)? The uid must be spelled as stored or all lowercase, and exactly
+ * one entry below the base DN may answer to it. Anything unclear is a no
+ */
+async function isOwnEntry(client: Client, dn: string, signedInAs: string): Promise<boolean> {
+  if (!signedInAs || signedInAs !== signedInAs.trim()) return false
+  const { baseDn, peopleOu } = getConfig().ldap
+  const target = normalizeDn(dn)
+  if (!target.endsWith(`,${normalizeDn(`${peopleOu},${baseDn}`)}`)) return false
+  let found: Array<Entry & { dn: string }>
+  try {
+    const { searchEntries } = await client.search(baseDn, {
+      scope: 'sub',
+      filter: `(uid=${escapeLdapFilter(signedInAs)})`,
+      attributes: ['uid'],
+    })
+    found = searchEntries
+  } catch {
+    return false
+  }
+  if (found.length !== 1 || normalizeDn(found[0]!.dn) !== target) return false
+  const uids = values(found[0]!['uid'])
+  if (uids.length !== 1) return false
+  const uid = uids[0]!
+  if (rdnUid(dn).some((name) => name.toLowerCase() !== uid.toLowerCase())) return false
+  return signedInAs === uid || signedInAs === uid.toLowerCase()
+}
+
+const sameValues = (a: string[], b: string[]): boolean =>
+  a.length === b.length && [...a].sort().every((v, i) => v === [...b].sort()[i])
+
+/**
+ * The changes an admin may not make to their own entry. A replace with exactly
+ * the stored values changes nothing and passes: the edit forms send every field
+ */
+async function refusedOwnChanges(client: Client, dn: string, changes: Change[]): Promise<string[]> {
+  const current = await readEntry(client, dn, changes.map((c) => c.modification.type))
+  const stored = new Map(Object.entries(current ?? {}).map(([k, v]) => [k.toLowerCase(), values(v)]))
+  const refused = changes.filter(({ operation, modification }) => {
+    const name = modification.type.toLowerCase()
+    if (OWN_ATTRIBUTES.includes(name) && (operation === 'replace' || (operation === 'delete' && name === 'mobile'))) return false
+    return !(operation === 'replace' && sameValues(values(modification.values), stored.get(name) ?? []))
+  })
+  return [...new Set(refused.map((c) => c.modification.type))]
+}
+
+/** A modify by the person signed in as `signedInAs`, on what may be their own entry */
+type OwnModify = { signedInAs: string; changes: Change[] }
+
 /**
  * Refuses a write to `dn` that is a protected group or belongs to an admin, and
  * a write that puts an admin's uid or DN anywhere (a second entry with that
  * uid, a membership)
  */
-async function assertLdapWrite(client: Client, dn: string, written: Record<string, string[]>): Promise<void> {
+async function assertLdapWrite(client: Client, dn: string, written: Record<string, string[]>, own?: OwnModify): Promise<void> {
   if (!protectionEnabled()) return
   const found = await readProtected(client)
   const target = normalizeDn(dn)
   if (found.groups.has(target)) throw refuse('protected group')
-  if (found.dns.has(target)) throw refuse('admin entry')
+  const ownEntry = own !== undefined && (await isOwnEntry(client, dn, own.signedInAs))
+  if (found.dns.has(target) && !ownEntry) throw refuse('admin entry')
 
   const uids = new Set(await entryUids(client, dn))
+  if (ownEntry) {
+    let admin = found.dns.has(target)
+    for (const uid of uids) admin ||= await isProtectedUid(found, uid)
+    if (admin) {
+      const refused = await refusedOwnChanges(client, dn, own.changes)
+      if (refused.length > 0) {
+        logger.warn('Write to a protected account refused', { reason: 'own admin entry', attributes: refused })
+        throw new OwnEntryError(refused)
+      }
+      logger.info('Admin changes their own entry', { attributes: own.changes.map((c) => c.modification.type) })
+      return
+    }
+  }
   const addresses: string[] = []
   for (const [type, list] of Object.entries(written)) {
     const name = type.toLowerCase()
@@ -250,7 +329,28 @@ function passwordModifyTarget(value: unknown): string {
   throw unknown('password request without a readable target')
 }
 
-type Change = { modification: { type: string; values: unknown[] } }
+type Change = { operation?: string; modification: { type: string; values: unknown[] } }
+
+const writtenBy = (changes: Change[]): Record<string, string[]> => {
+  const written: Record<string, string[]> = {}
+  for (const c of changes) {
+    written[c.modification.type] = [...(written[c.modification.type] ?? []), ...values(c.modification.values)]
+  }
+  return written
+}
+
+type GuardedClient = Client & { modifyOwnEntry?: (signedInAs: string, dn: string, changes: Change[]) => Promise<void> }
+
+/**
+ * client.modify() for the request paths that edit a person: `signedInAs` is the
+ * uid claim of the session, never taken from input or a member record. Without
+ * it, or on anyone else's entry, this is an ordinary guarded modify
+ */
+export async function modifyOwnEntry(client: Client, signedInAs: string | undefined, dn: string, changes: Change[]): Promise<void> {
+  const own = (client as GuardedClient).modifyOwnEntry
+  if (signedInAs && own) await own(signedInAs, dn, changes)
+  else await client.modify(dn, changes as Parameters<Client['modify']>[1])
+}
 
 /** The same client, with every write checked first */
 export function guardLdapClient(client: Client): Client {
@@ -266,12 +366,12 @@ export function guardLdapClient(client: Client): Client {
       return call('add', [dn, entry, ...rest])
     },
     modify: async (dn: string, changes: Change | Change[], ...rest: unknown[]) => {
-      const written: Record<string, string[]> = {}
-      for (const c of Array.isArray(changes) ? changes : [changes]) {
-        written[c.modification.type] = [...(written[c.modification.type] ?? []), ...values(c.modification.values)]
-      }
-      await assertLdapWrite(client, dn, written)
+      await assertLdapWrite(client, dn, writtenBy(Array.isArray(changes) ? changes : [changes]))
       return call('modify', [dn, changes, ...rest])
+    },
+    modifyOwnEntry: async (signedInAs: string, dn: string, changes: Change[]) => {
+      await assertLdapWrite(client, dn, writtenBy(changes), { signedInAs, changes })
+      return call('modify', [dn, changes])
     },
     del: async (dn: string, ...rest: unknown[]) => {
       await assertLdapWrite(client, dn, {})

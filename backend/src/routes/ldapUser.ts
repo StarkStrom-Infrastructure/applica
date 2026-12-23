@@ -6,11 +6,12 @@ import { ldapConfig } from '../ldap'
 import { withLdap } from '../withLdap'
 import { logger } from '../common/logger'
 import { getConfig } from '../config'
+import { OwnEntryError } from '../services/protectedAccounts'
 import { setLdapUserPassword } from '../services/ldapPassword'
 import { useAuditLog } from '../services/auditLog'
 import { isMailboxAccount } from '../services/ldapMailbox'
 import { assertLdapTargetAllowed, assertOperatorIsBoard } from '../services/ldapGuard'
-import { requireFieldLeader, getOperatorUid, isFieldLeader, isBoardMember } from '../middleware/auth'
+import { requireFieldLeader, getOperatorUid, signedInUid, isFieldLeader, isBoardMember } from '../middleware/auth'
 import { rateLimit } from '../middleware/rateLimit'
 import {
   LdapUserFilterSchema,
@@ -151,7 +152,7 @@ app.put('/:uid', zValidator('json', LdapUserUpdateSchema), async (c) => {
         })
       }
 
-      const updatedUser = await updateLdapUser(ldapClient, uid, update)
+      const updatedUser = await updateLdapUser(ldapClient, uid, update, { signedInAs: signedInUid(c) })
 
       logger.info('LDAP user updated', {
         uid,
@@ -164,6 +165,7 @@ app.put('/:uid', zValidator('json', LdapUserUpdateSchema), async (c) => {
       return c.json(updatedUser)
     })
   } catch (err) {
+    if (err instanceof OwnEntryError) return c.json({ message: err.message, refused: err.refused }, err.status)
     if (err instanceof HTTPException) throw err
 
     const message = err instanceof Error ? err.message : String(err)

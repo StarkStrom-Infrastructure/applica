@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { StatusCodes } from 'http-status-codes'
 import { zValidator } from '@hono/zod-validator'
-import { getOperatorUid, requireMember } from '../middleware/auth'
+import { getOperatorUid, requireMember, signedInUid } from '../middleware/auth'
 import { findOwnRow, getOwnMember, updateOwnMember, setOwnPublicationConsent, PublicationTextMissingError } from '../services/memberService'
 import { useAuditLog } from '../services/auditLog'
 import { UpdateOwnMember, OwnPublicationConsent } from '../models/member'
@@ -72,7 +72,7 @@ app.get('/', async (c) => {
  */
 app.patch('/', zValidator('json', UpdateOwnMember), async (c) => {
   const uid = getOperatorUid(c)
-  const result = await updateOwnMember(uid, c.req.valid('json'))
+  const result = await updateOwnMember(uid, c.req.valid('json'), signedInUid(c))
   const failure = lookupFailure(c, result)
   if (failure) return failure
   const { member, changed, id } = result as Exclude<typeof result, null | string>

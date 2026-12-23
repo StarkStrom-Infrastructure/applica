@@ -230,3 +230,9 @@ export function requireBoard(): (c: Context, next: Next) => Promise<Response | v
 export function getOperatorUid(c: Context): string {
   return (c.get('jwtPayload') as { sub?: string } | undefined)?.sub || 'system'
 }
+
+/** The uid claim of the verified session, undefined when there is none: for checks that must not fall back */
+export function signedInUid(c: Context): string | undefined {
+  const sub: unknown = (c.get('jwtPayload') as { sub?: unknown } | undefined)?.sub
+  return typeof sub === 'string' && sub ? sub : undefined
+}

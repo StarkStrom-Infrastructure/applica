@@ -27,7 +27,7 @@ import { Client, Change, Attribute } from 'ldapts'
 import { z } from 'zod'
 import * as ldapUserService from './ldapUserService'
 import { deleteAuthentikUser } from './authentikUsers'
-import { AdminAddressError, ProtectedAccountError } from './protectedAccounts'
+import { AdminAddressError, OwnEntryError, ProtectedAccountError } from './protectedAccounts'
 import { normalizeSpecialCharacters, randomPassword } from '../common/util'
 import { encrypt, decryptSafe, maskIban } from '../common/crypto'
 import { initialMandate, mandateUpdate, type MandateDateSource } from './sepaMandate'
@@ -374,10 +374,10 @@ export async function getOwnMember(ldapUid: string): Promise<OwnMember | null | 
 }
 
 /** Best effort: the database write failed after LDAP got the new phone number */
-async function restoreLdapMobile(ldapUid: string, previous: string | null, id: number): Promise<void> {
+async function restoreLdapMobile(ldapUid: string, previous: string | null, id: number, signedInAs?: string): Promise<void> {
   if (previous === null) return
   try {
-    await withLdap((client) => ldapUserService.updateLdapUser(client, ldapUid, { mobile: previous }))
+    await withLdap((client) => ldapUserService.updateLdapUser(client, ldapUid, { mobile: previous }, { signedInAs }))
   } catch (err) {
     logger.error('Could not restore the LDAP mobile after a failed own record update', { id, err: String(err) })
   }
@@ -391,7 +391,8 @@ async function restoreLdapMobile(ldapUid: string, previous: string | null, id: n
  */
 export async function updateOwnMember(
   ldapUid: string,
-  data: UpdateOwnMemberType
+  data: UpdateOwnMemberType,
+  signedInAs?: string
 ): Promise<{ member: OwnMember; changed: string[]; id: number } | null | 'ambiguous' | 'mismatch'> {
   const row = await findOwnRow(ldapUid)
   if (!row || typeof row === 'string') return row
@@ -408,7 +409,7 @@ export async function updateOwnMember(
     const mobile = merged.phoneMobile || merged.phoneLandline || ''
     ldapRestore = row.phoneMobile || row.phoneLandline || ''
     try {
-      await withLdap((client) => ldapUserService.updateLdapUser(client, ldapUid, { mobile }))
+      await withLdap((client) => ldapUserService.updateLdapUser(client, ldapUid, { mobile }, { signedInAs }))
     } catch (err) {
       if (err instanceof ProtectedAccountError) {
         // Admin accounts stay as they are in LDAP; nothing to restore later either
@@ -428,11 +429,11 @@ export async function updateOwnMember(
       .where(and(eq(members.id, row.id), eq(members.ldapUid, ldapUid)))
       .returning()
   } catch (err) {
-    await restoreLdapMobile(ldapUid, ldapRestore, row.id)
+    await restoreLdapMobile(ldapUid, ldapRestore, row.id, signedInAs)
     throw err
   }
   if (result.length === 0) {
-    await restoreLdapMobile(ldapUid, ldapRestore, row.id)
+    await restoreLdapMobile(ldapUid, ldapRestore, row.id, signedInAs)
     throw new HTTPException(StatusCodes.NOT_FOUND, { message: 'Member not found' })
   }
   return { member: toOwnMember(result[0]), changed, id: row.id }
@@ -768,11 +769,12 @@ function cleanPhoneNumber(phone: string | null | undefined): string | null {
 export async function updateMember(
   id: number,
   data: UpdateMemberType,
-  options: { syncLdapMail?: boolean } = {}
-): Promise<MemberWithMaskedBank & { ldapMailKept?: true; ldapProtected?: true }> {
+  options: { syncLdapMail?: boolean; signedInAs?: string } = {}
+): Promise<MemberWithMaskedBank & { ldapMailKept?: true; ldapProtected?: true; ldapRefused?: string[] }> {
   const syncLdapMail = options.syncLdapMail ?? true
   let ldapMailKept = false
   let ldapProtected = false
+  let ldapRefused: string[] | undefined
   let client
   try {
     const existing = await db
@@ -819,6 +821,7 @@ export async function updateMember(
         try {
           const updated = await ldapUserService.updateLdapUser(client, currentMember.ldapUid, ldapUpdate, {
             keepMailboxMail: true,
+            signedInAs: options.signedInAs,
           })
           ldapMailKept = updated.mailKept === true
           logger.info('LDAP user synced from member update', {
@@ -829,6 +832,7 @@ export async function updateMember(
         } catch (err) {
           // Admin accounts stay as they are in LDAP; the member record is still saved
           if (err instanceof AdminAddressError) throw err
+          if (err instanceof OwnEntryError) ldapRefused = err.refused
           if (err instanceof ProtectedAccountError) {
             ldapProtected = true
             logger.warn('LDAP not synced: admin account', { id })
@@ -878,7 +882,7 @@ export async function updateMember(
 
     logger.info('Member updated', { id, data })
     const masked = toMaskedMember(result[0])
-    return { ...masked, ...(ldapMailKept ? { ldapMailKept: true as const } : {}), ...(ldapProtected ? { ldapProtected: true as const } : {}) }
+    return { ...masked, ...(ldapMailKept ? { ldapMailKept: true as const } : {}), ...(ldapProtected ? { ldapProtected: true as const } : {}), ...(ldapRefused ? { ldapRefused } : {}) }
   } catch (err) {
     logger.error('Failed to update member', { err, id, data })
     if (err instanceof HTTPException) {

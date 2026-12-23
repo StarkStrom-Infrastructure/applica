@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { StatusCodes } from 'http-status-codes'
-import { requireFieldLeader, getOperatorUid, isBoardMember } from '../middleware/auth'
+import { requireFieldLeader, getOperatorUid, signedInUid, isBoardMember } from '../middleware/auth'
 import { assertLdapTargetAllowed, isLdapTargetAllowed } from '../services/ldapGuard'
 import { useAuditLog } from '../services/auditLog'
 import * as memberService from '../services/memberService'
@@ -420,7 +420,7 @@ app.put(
 
     let member
     try {
-      member = await memberService.updateMember(id, data, { syncLdapMail })
+      member = await memberService.updateMember(id, data, { syncLdapMail, signedInAs: signedInUid(c) })
     } catch (err) {
       if (isUniqueViolation(err) && data.ldapUid) {
         return c.json({ message: 'This LDAP user is already linked to another member' }, StatusCodes.CONFLICT)

@@ -347,6 +347,7 @@
         "memberUpdated": "Member updated successfully",
         "ldapMailBoardOnly": "The LDAP mail was not changed: only the board changes it",
         "ldapProtected": "Admin account: only the member record was saved, the LDAP account is unchanged",
+        "ldapOwnRefused": "Your admin account: only the member record was saved. The LDAP account is unchanged, because this cannot be changed here: {fields}",
         "ldapMailboxKept": "The LDAP mail was kept: the account has a mailbox",
         "exportFailed": "Failed to export members",
         "importedCount": "{count} member(s) imported successfully",

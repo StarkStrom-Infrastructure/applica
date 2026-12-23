@@ -36,6 +36,7 @@
     "notify": {
       "userUpdated": "User {uid} updated",
       "updateFailed": "Failed to update user",
+      "ownRefused": "Nothing was saved: on your own admin account only name and phone can be changed, not {fields}",
       "userDeleted": "User {uid} deleted",
       "deletedTitle": "Deleted",
       "deleteFailed": "Failed to delete user",

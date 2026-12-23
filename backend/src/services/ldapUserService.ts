@@ -10,7 +10,7 @@ import { isNotNull, sql } from 'drizzle-orm'
 import { berlinDay } from './sepaMandate'
 import { isMailboxAccount } from './ldapMailbox'
 import { getConfig } from '../config'
-import { ldapProtectedUids } from './protectedAccounts'
+import { ldapProtectedUids, modifyOwnEntry } from './protectedAccounts'
 
 const PEOPLE_OU = `${ldapConfig.peopleOu},${ldapConfig.baseDn}`
 
@@ -188,7 +188,7 @@ export async function updateLdapUser(
   client: Client,
   uid: string,
   update: Partial<LdapUserUpdate>,
-  options: { keepMailboxMail?: boolean } = {}
+  options: { keepMailboxMail?: boolean; signedInAs?: string } = {}
 ): Promise<LdapUser & { mailKept?: true }> {
   // First get the user to verify they exist
   const user = await getLdapUserByUid(client, uid)
@@ -286,7 +286,7 @@ export async function updateLdapUser(
   }
 
   if (changes.length > 0) {
-    await client.modify(user.dn, changes)
+    await modifyOwnEntry(client, options.signedInAs, user.dn, changes)
   }
 
   const changedAttributes = changes
