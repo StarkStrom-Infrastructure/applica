@@ -23,6 +23,7 @@ const isDark = computed(() => colorMode.value === 'dark')
 
 const applicationsStore = useMembershipApplicationsStore()
 const dunningStore = useDunningStore()
+const groupsStore = useGroupsStore()
 
 const myDataStore = useMyDataStore()
 const instructionsStore = useInstructionsStore()
@@ -35,6 +36,7 @@ const navItems = computed(() =>
         { path: '/members', label: t('header.nav.members') },
         { path: '/membership-applications', label: t('header.nav.applications'), badge: applicationsStore.pendingCount },
         { path: '/ldap-users', label: t('header.nav.ldap') },
+        ...(groupsStore.allowed ? [{ path: '/groups', label: t('header.nav.groups') }] : []),
         ...(dunningStore.allowed ? [{ path: '/dunning', label: t('header.nav.dunning') }] : []),
         ...(userStore.isBoard ? [{ path: '/sepa', label: t('header.nav.sepa') }] : []),
         ...(userStore.isBoard && settings.value.slackEnabled ? [{ path: '/slack', label: t('header.nav.slack') }] : []),
@@ -51,6 +53,7 @@ onMounted(() => {
   if (userStore.isLoggedIn && !userStore.isMember) {
     applicationsStore.fetchPendingCount()
     dunningStore.fetchAccess()
+    groupsStore.fetchGroups()
     instructionsStore.fetchAccess()
     // Only when the backend has self-service switched on
     useNuxtApp()

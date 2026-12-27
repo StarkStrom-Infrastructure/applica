@@ -3,6 +3,7 @@ import { statSync, openSync, readSync, closeSync } from 'node:fs'
 import { isValidBIC, isValidIBAN } from 'ibantools'
 import { jwtSecretProblem } from './common/jwt'
 import { normalizeDn } from './common/dn'
+import { managedGroupProblems, parseManagedGroups } from './common/managedGroups'
 
 /**
  * The backend's whole environment, read and validated in one place.
@@ -205,6 +206,7 @@ const schema = z.object({
   LDAP_MEMBER_LIST_GROUPS: optional,
   INSTRUCTION_CONFIRMER_GROUPS: optional,
   LDAP_PROTECTED_GROUPS: optional,
+  LDAP_MANAGED_GROUPS: optional,
   LDAP_OP_TIMEOUT: int(1, 5_000, { zeroIsDefault: true }),
   LDAP_START_TLS: flag(false),
 
@@ -388,6 +390,7 @@ function build(v: Parsed, isProduction: boolean) {
       memberListGroups: (v.LDAP_MEMBER_LIST_GROUPS ?? '').split(';').map((g) => g.trim()).filter((g) => g.length > 0),
       instructionConfirmerGroups: (v.INSTRUCTION_CONFIRMER_GROUPS ?? '').split(';').map((g) => g.trim()).filter((g) => g.length > 0),
       protectedGroups: (v.LDAP_PROTECTED_GROUPS ?? '').split(';').map((g) => g.trim()).filter((g) => g.length > 0),
+      managedGroups: parseManagedGroups(v.LDAP_MANAGED_GROUPS),
       opTimeout: v.LDAP_OP_TIMEOUT,
       startTls: v.LDAP_START_TLS,
     },
@@ -593,6 +596,8 @@ function crossChecks(v: Parsed, isProduction: boolean, problems: ConfigProblem[]
     problems.push({ name: 'AUTHENTIK_PROTECTED_GROUPS', message: 'needs AUTHENTIK_URL and AUTHENTIK_TOKEN' })
   }
   if (isProduction && !v.LDAP_PROTECTED_GROUPS) warnings.push('LDAP_PROTECTED_GROUPS is empty: admin accounts are not protected from changes')
+
+  problems.push(...managedGroupProblems(v).map((message) => ({ name: 'LDAP_MANAGED_GROUPS', message })))
 
   // Deleting accounts: only with a decided window, a member group to check the lock against, and authentik
   if (v.ACCOUNT_DELETE_MODE === 'enforce') {

@@ -99,6 +99,7 @@ export default defineNuxtConfig({
           'en/slack.json',
           'en/sepa.json',
           'en/instructions.json',
+          'en/groups.json',
         ],
       },
       {
@@ -121,6 +122,7 @@ export default defineNuxtConfig({
           'de/slack.json',
           'de/sepa.json',
           'de/instructions.json',
+          'de/groups.json',
         ],
       },
     ],

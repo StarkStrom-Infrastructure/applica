@@ -1,0 +1,22 @@
+{
+  "groups": {
+    "title": "Groups",
+    "select": "Choose a group",
+    "none": "There is no group you can manage.",
+    "hint": "Connected services apply a change at their next sync. Whoever is removed loses access to the group's folders, synchronised copies included.",
+    "addPlaceholder": "Search a person (at least 2 characters)",
+    "add": "Add",
+    "remove": "Remove",
+    "confirmRemove": "Remove {user} from the group {group}?",
+    "added": "Added to the group",
+    "removed": "Removed from the group",
+    "empty": "No members",
+    "noAccount": "No person account",
+    "loadFailed": "The group could not be loaded",
+    "saveFailed": "The change was not saved",
+    "columns": {
+      "name": "Name",
+      "uid": "Username"
+    }
+  }
+}

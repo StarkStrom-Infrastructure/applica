@@ -1,0 +1,22 @@
+{
+  "groups": {
+    "title": "Gruppen",
+    "select": "Gruppe wählen",
+    "none": "Es gibt keine Gruppe, die du verwalten kannst.",
+    "hint": "Änderungen wirken in den angeschlossenen Diensten erst nach deren nächstem Abgleich. Wer entfernt wird, verliert den Zugriff auf die Ordner der Gruppe, auch auf synchronisierte Kopien.",
+    "addPlaceholder": "Person suchen (mindestens 2 Zeichen)",
+    "add": "Hinzufügen",
+    "remove": "Entfernen",
+    "confirmRemove": "{user} aus der Gruppe {group} entfernen?",
+    "added": "Zur Gruppe hinzugefügt",
+    "removed": "Aus der Gruppe entfernt",
+    "empty": "Keine Mitglieder",
+    "noAccount": "Ohne Personenkonto",
+    "loadFailed": "Gruppe konnte nicht geladen werden",
+    "saveFailed": "Änderung nicht gespeichert",
+    "columns": {
+      "name": "Name",
+      "uid": "Benutzername"
+    }
+  }
+}

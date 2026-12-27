@@ -3,6 +3,7 @@
     "nav": {
       "members": "Mitglieder",
       "ldap": "LDAP",
+      "groups": "Gruppen",
       "applications": "Anträge",
       "dunning": "Mahnungen",
       "sepa": "SEPA",

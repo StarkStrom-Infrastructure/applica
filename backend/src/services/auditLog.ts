@@ -46,6 +46,9 @@ export const AUDIT_ACTIONS = [
   'INSTRUCTION_SIGNED',
   'INSTRUCTION_UNASSIGNED',
   'INSTRUCTION_UPDATED',
+  'LDAP_GROUP_CHANGE_FAILED',
+  'LDAP_GROUP_MEMBER_ADDED',
+  'LDAP_GROUP_MEMBER_REMOVED',
   'LDAP_USER_CREATED',
   'LDAP_USER_DELETED',
   'LDAP_USER_MEMBER_GROUP_REMOVED',
@@ -137,6 +140,15 @@ export async function storeAccountDeleted(
   })
 }
 
+/** What was tried on /groups; group and uid as asked for, the reason a text of the server */
+export type GroupAttempt = {
+  change: 'read' | 'add' | 'remove'
+  group?: string | undefined
+  ldapUid?: string | undefined
+  status: number
+  reason: string
+}
+
 export const useAuditLog = (): {
   logMemberCreated: (memberId: number, membershipNumber: string, operatorUid?: string) => void
   logMemberUpdated: (memberId: number, membershipNumber: string, changedFields: string[], operatorUid?: string) => void
@@ -149,6 +161,8 @@ export const useAuditLog = (): {
   logLdapUserUpdated: (uid: string, changedFields: string[], operatorUid?: string) => void
   logLdapUserDeleted: (uid: string, operatorUid?: string) => void
   logLdapUserMemberGroupRemoved: (uid: string, operatorUid?: string) => void
+  logLdapGroupMember: (change: 'added' | 'removed', group: string, uid: string, operatorUid: string) => void
+  logLdapGroupRefused: (operatorUid: string, attempt: GroupAttempt) => void
   logAccountLifecycle: (kind: 'locked' | 'unlocked', uid: string, details: { group: boolean; authentik: boolean }, operatorUid?: string) => void
   logLdapUserCreated: (uid: string, operatorUid?: string) => void
   logSlackRefreshed: (operatorUid?: string) => void
@@ -386,6 +400,26 @@ export const useAuditLog = (): {
     persist({ action: 'LDAP_USER_MEMBER_GROUP_REMOVED', actorUid: operatorUid || 'system', targetType: 'ldap_user', details: { ldapUid: uid } })
   }
 
+  /** A person added to or removed from a managed group (services/groupManagement.ts) */
+  const logLdapGroupMember = (change: 'added' | 'removed', group: string, uid: string, operatorUid: string): void => {
+    const action = change === 'added' ? 'LDAP_GROUP_MEMBER_ADDED' : 'LDAP_GROUP_MEMBER_REMOVED'
+    logger.warn(`AUDIT: LDAP group member ${change}`, {
+      action,
+      group,
+      ldapUid: uid,
+      operator: operatorUid,
+      timestamp: new Date().toISOString(),
+    })
+    persist({ action, actorUid: operatorUid, targetType: 'ldap_group', details: { group, ldapUid: uid } })
+  }
+
+  /** A request on /groups that was refused (403: ACCESS_DENIED) or a change that did not happen */
+  const logLdapGroupRefused = (operatorUid: string, attempt: GroupAttempt): void => {
+    const action = attempt.status === 403 ? 'ACCESS_DENIED' : 'LDAP_GROUP_CHANGE_FAILED'
+    logger.warn('AUDIT: LDAP group request refused', { action, ...attempt, operator: operatorUid, timestamp: new Date().toISOString() })
+    persist({ action, actorUid: operatorUid, targetType: 'ldap_group', details: attempt })
+  }
+
   /** Log a manual fetch of the Slack member list (operator only, no Slack data) */
   const logSlackRefreshed = (operatorUid?: string): void => {
     logger.info('AUDIT: Slack member list refreshed', {
@@ -617,6 +651,8 @@ export const useAuditLog = (): {
     logLdapUserUpdated,
     logLdapUserDeleted,
     logLdapUserMemberGroupRemoved,
+    logLdapGroupMember,
+    logLdapGroupRefused,
     logAccountLifecycle,
     logSlackRefreshed,
     logAuthenticationAttempt,

@@ -75,7 +75,7 @@ export async function isBoardMember(uid: string): Promise<boolean> {
   return ldapConfig.boardDn ? isGroupMember(ldapConfig.boardDn, uid) : false
 }
 
-async function isGroupMember(groupDn: string, uid: string): Promise<boolean> {
+export async function isGroupMember(groupDn: string, uid: string): Promise<boolean> {
   return await withLdap(async (ldapClient) => {
     const { searchEntries: groupEntries } = await ldapClient.search(groupDn, {
       scope: 'base',

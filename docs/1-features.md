@@ -16,6 +16,12 @@ single sign-on too and read their own master data under "My data". They may chan
 address, phone numbers and emergency contact themselves and give or withdraw
 the photo/video/social media consent; everything else stays with the board. Details in [Configuration](4-configuration.md#member-self-service).
 
+## Groups
+
+Off unless `LDAP_MANAGED_GROUPS` is set ([Configuration](4-configuration.md#group-management)). The page
+**Groups** lists the members of each group the signed-in user manages (board: all listed ones) and lets
+them add and remove people. Every change is in the audit log.
+
 ## Members
 
 The members page lists all members with search, filters (membership type,

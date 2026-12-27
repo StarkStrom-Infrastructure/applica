@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
 import { prettyJSON } from 'hono/pretty-json';
-import { fields, courses, auth, ldapUser, members, metadata, membershipApplications, dunning, me, auditLog, health, publicSettings, sepa, slack, instructions } from './routes';
+import { fields, courses, auth, ldapUser, members, metadata, membershipApplications, dunning, me, auditLog, health, publicSettings, sepa, slack, instructions, groups } from './routes';
 import { limitBodySize } from './middleware/limitBodySize'
 import { requestIdMiddleware } from './middleware/requestId'
 import { requestLog } from './middleware/requestLog'
@@ -169,6 +169,8 @@ app.route('/', sepa.app);
 app.route('/', slack.app);
 // Board only as well, and it must not sit behind the field-leader catch-all
 app.route('/', auditLog.app);
+// Portal users only, then checked per group; scoped to /groups, so before the catch-all
+app.route('/', groups.app);
 // Member self-service: same reason, the field-leader catch-all must not see it
 app.route('/', instructions.app);
 app.route('/', me.app);

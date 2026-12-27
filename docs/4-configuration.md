@@ -44,6 +44,7 @@ mode is on.
 | `LDAP_DEFAULT_GROUPS` | empty | Semicolon-separated group DNs new users are added to |
 | `LDAP_MEMBER_LIST_GROUPS` | empty | Semicolon-separated group DNs (`memberUid`) that follow the member group: a uid removed from `LDAP_MEMBER_GROUP_DN` (account lifecycle lock, batch removal) is removed from these too, a rollback adds it back. Failures there are logged and never block the removal |
 | `INSTRUCTION_CONFIRMER_GROUPS` | empty | Semicolon-separated group DNs (`memberUid`) of the instructors (Unterweiser) who may confirm signed instructions, besides the board. Members of these groups need no portal access: they confirm on "My data" ([Instructions](9-instructions.md)). Invalid DNs fail the start |
+| `LDAP_MANAGED_GROUPS` | empty (off) | Turns on group management (`/groups`). Semicolon-separated entries `groupDN` or `groupDN\|managerGroupDN` (`posixGroup` with `memberUid`). The board manages every listed group, members of a manager group their own; both must be portal users. See [Group management](#group-management) |
 | `LDAP_START_TLS` | `false` | Upgrade an `ldap://` connection with STARTTLS. In production either this or an `ldaps://` URL is required, otherwise the backend logs an error at startup. |
 | `LDAP_OP_TIMEOUT` | `5000` | Timeout of LDAP operations in ms |
 
@@ -78,6 +79,38 @@ cleaned up separately; with the uid cleared, the later deletion of the member re
 
 `db:account-lifecycle rollback <uid>` is not permanent: the lifecycle job locks the account again on its next run. To keep
 an account, add it to `LDAP_MEMBER_GROUP_KEEP_UIDS`. By hand: `bun run db:account-lifecycle delete-report`.
+
+### Group management
+
+Off while `LDAP_MANAGED_GROUPS` is empty. When set, `/groups` lets the board add and remove members of
+the listed groups, and members of a group's manager group those of that one group. Managers must be able
+to sign in to the portal (`LDAP_LEADER_DN` or `LDAP_BOARD_DN`). Without a manager group only the board
+manages an entry.
+
+```sh
+LDAP_MANAGED_GROUPS=cn=Design,ou=group,dc=example,dc=org|cn=design-leads,ou=group,dc=example,dc=org;cn=Events,ou=group,dc=example,dc=org
+```
+
+- Needs `LDAP_BOARD_DN`, `LDAP_MEMBER_GROUP_DN` and `LDAP_PROTECTED_GROUPS`. The start fails for a list
+  that names a leader, board, member, default, list, instructor, protected, manager or admin group (cn
+  containing `admin`, or an `AUTHENTIK_PROTECTED_GROUPS` name), or a group below the people or services tree.
+  Applica cannot know what else a group grants (folders, ticket or editor roles in other services): check
+  that before listing it.
+- Only current members can be added, nobody can add themselves, leader and board accounts are changed by
+  the board only, admin accounts not at all.
+- The bind account needs write access to `memberUid` of every listed group and no other, e.g. in OpenLDAP
+  `to dn.base="cn=Design,ou=group,..." attrs=memberUid by dn.exact="<bind DN>" =azrscd by * break`.
+- Changes are in the audit log (`LDAP_GROUP_MEMBER_ADDED` / `_REMOVED`), refused requests as `ACCESS_DENIED`,
+  changes that failed otherwise as `LDAP_GROUP_CHANGE_FAILED`.
+- Only plain `posixGroup` entries work; others are refused. Do not list a group that is itself a member of
+  another group. Leaving the member group does not remove a person from the listed groups.
+- **Not a hard boundary towards field leaders:** they can set the password of an ordinary member and create
+  accounts, and could sign in as an account that has a group's access. List a group only if you accept that
+  field leaders can reach its access this way.
+- With `AUTHENTIK_PROTECTED_GROUPS` set (or superusers to protect) every write asks authentik first; while it
+  cannot be reached nothing is changed. No further authentik permission is needed.
+- Services pick the change up at their next LDAP sync. The page shows and changes `memberUid` only: a
+  service that also counts the primary group (`gidNumber`) keeps such a person in the group.
 
 ### Membership applications
 

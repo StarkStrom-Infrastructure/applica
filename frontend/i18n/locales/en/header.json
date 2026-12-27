@@ -3,6 +3,7 @@
     "nav": {
       "members": "Members",
       "ldap": "LDAP",
+      "groups": "Groups",
       "applications": "Applications",
       "dunning": "Reminders",
       "sepa": "SEPA",
