@@ -39,13 +39,17 @@ Check what the backend actually got with
    `JWT_SECRET`, `DATA_ENCRYPTION_KEY`, `ORG_NAME`, `PRIVACY_URL`, the LDAP and
    SMTP settings, `PUBLIC_API_BASE_URL` and `FRONTEND_ORIGIN`, and put your
    legal texts into `./legal-texts`
-   ([The declarations](6-membership-application.md#the-declarations)).
+   ([The declarations](6-membership-application.md#the-declarations)); to try
+   it out, `cp -r docs/examples/legal-texts ./legal-texts` - replace the
+   sample wording before real use. Create the directory before the first
+   start, otherwise Docker creates it empty and owned by root.
    Production refuses to start without the secrets, the name, the texts and the
    privacy link.
 2. Set `APP_HOST` (portal) and `API_HOST` (API) for the Traefik host rules in `docker-compose.yml`; the defaults are placeholders.
    The labels expect an entry point `https` and a certificate resolver `http`
    in your Traefik; change them if yours are named differently.
-3. Start:
+3. Start (`docker network create proxy` first, if your Traefik has not
+   already created that network):
 
    ```bash
    docker compose pull
