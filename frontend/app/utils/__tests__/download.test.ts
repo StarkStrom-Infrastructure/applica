@@ -8,6 +8,12 @@ describe('toCsv', () => {
   })
 })
 
+describe('toCsv with another separator', () => {
+  test('defuses a formula behind a separator', () => {
+    expect(toCsv([['x;=1+1;y', 'a,+b']])).toBe("x;'=1+1;y,\"a,'+b\"")
+  })
+})
+
 describe('saveBlob', () => {
   test('keeps the object URL alive after the click', () => {
     const revoked: string[] = []

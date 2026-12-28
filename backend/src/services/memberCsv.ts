@@ -181,11 +181,11 @@ export function readMemberCsv(bytes: Uint8Array): ParsedCsv {
 
 /**
  * Spreadsheet programs run a cell that starts with = + - @ (or a tab / CR)
- * as a formula: such a cell is written with a leading single quote
- * so it stays text.
+ * as a formula: such a cell is written with a leading single quote. So is a
+ * part behind a separator, for a program that splits at another one.
  */
 export function formulaSafe(value: string): string {
-  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
+  return value.replace(/(^|[;,\t\r\n])(?=[=+\-@])|^(?=[\t\r])/g, "$1'")
 }
 
 /** One CSV cell: formula-safe, quoted when it holds the delimiter, a quote or a line break */

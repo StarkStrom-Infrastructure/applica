@@ -90,6 +90,9 @@ describe('formula safety', () => {
   })
   test('plain text and quoting', () => {
     expect(formulaSafe('Müller')).toBe('Müller')
+    // a program set to another separator starts a cell there
+    expect(formulaSafe('x;=1+1;y,@a\n-2')).toBe("x;'=1+1;y,'@a\n'-2")
+    expect(formulaSafe('Haus 3, Hof - links')).toBe('Haus 3, Hof - links')
     expect(csvCell('a;b')).toBe('"a;b"')
     expect(csvCell('say "x"')).toBe('"say ""x"""')
     expect(csvCell('=HYPERLINK("http://x")')).toBe(`"'=HYPERLINK(""http://x"")"`)

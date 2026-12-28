@@ -6,15 +6,13 @@
  * (e.g. a member's name or notes field). Prefixing with a single quote makes
  * spreadsheet apps treat the value as plain text instead.
  */
-const FORMULA_TRIGGER_CHARS = new Set(['=', '+', '-', '@', '\t', '\r'])
+// The start of the cell, and of any part behind a separator: a spreadsheet
+// set to another separator than ours splits there
+const FORMULA_START = /(^|[;,\t\r\n])(?=[=+\-@])|^(?=[\t\r])/g
 
 export function sanitizeForSpreadsheet(value: unknown): string {
   if (value === null || value === undefined) return ''
-  const str = String(value)
-  if (str.length > 0 && FORMULA_TRIGGER_CHARS.has(str[0] as string)) {
-    return `'${str}`
-  }
-  return str
+  return String(value).replace(FORMULA_START, "$1'")
 }
 
 /** A CSV file from rows of cells (the header is the first row), safe to open in a spreadsheet */
