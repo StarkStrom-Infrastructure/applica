@@ -46,6 +46,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Log in to GitHub Container Registry
@@ -130,6 +131,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ matrix.ref }}
 
       - name: Set up QEMU
@@ -142,15 +144,18 @@ jobs:
 
       - name: Retrieve author data
         id: author
+        env:
+          OWNER_URL: ${{ github.event.repository.owner.url }}
         run: |
-          AUTHOR=$(curl -sSL ${{ github.event.repository.owner.url }} | jq -r '.name')
-          echo "AUTHOR=$AUTHOR" >> $GITHUB_ENV
+          AUTHOR=$(curl -sSL "$OWNER_URL" | jq -r '.name')
+          echo "AUTHOR=$AUTHOR" >> "$GITHUB_ENV"
 
       # As in build.yml: the About page reads public/licenses.json
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+          no-cache: true
 
       - name: Generate third-party license notices
         run: |

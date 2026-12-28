@@ -6,22 +6,26 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
     groups:
       actions: { patterns: ["*"] }
   - package-ecosystem: docker
     directories: [/backend, /frontend]
     schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
     groups:
       docker: { patterns: ["*"] }
   - package-ecosystem: bun
     directory: /backend
     schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
     groups:
       backend: { update-types: [minor, patch] }
       backend-security: { applies-to: security-updates, patterns: ["*"] }
   - package-ecosystem: bun
     directory: /frontend
     schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
     groups:
       frontend: { update-types: [minor, patch] }
       frontend-security: { applies-to: security-updates, patterns: ["*"] }
@@ -35,11 +39,13 @@ updates:
   - package-ecosystem: bun
     directory: /e2e
     schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
     groups:
       e2e: { update-types: [minor, patch] }
       e2e-security: { applies-to: security-updates, patterns: ["*"] }
   - package-ecosystem: pip
     directory: /
     schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
     groups:
       docs: { patterns: ["*"] }
