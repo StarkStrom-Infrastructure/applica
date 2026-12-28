@@ -756,6 +756,20 @@ function cleanPhoneNumber(phone: string | null | undefined): string | null {
   return normalisePhoneNumber(phone.trim())
 }
 
+type MemberMails = { emailUniversity?: string | null; emailPrivate?: string | null }
+
+/**
+ * The address a member update carries into LDAP, or null. Only one this request
+ * changes: the edit form sends every field back, and a stored difference must
+ * not become the account's recovery address through an unrelated save.
+ */
+export function changedLdapMail(current: MemberMails, data: MemberMails): string | null {
+  const merged = { ...current, ...data }
+  const source = merged.emailUniversity ? 'emailUniversity' : 'emailPrivate'
+  const mail = merged[source]
+  return mail && source in data && mail !== current[source] ? mail : null
+}
+
 /**
  * Update a member
  */
@@ -797,14 +811,12 @@ export async function updateMember(
         ldapUpdate.sn = mergedMember.lastName
       }
 
-      if ('emailPrivate' in data || 'emailUniversity' in data) {
-        const mail = mergedMember.emailUniversity || mergedMember.emailPrivate
-        // The LDAP mail is the recovery address of the account: only the board writes it
-        if (mail && syncLdapMail) {
-          ldapUpdate.mail = mail
-        } else if (mail) {
-          logger.info('LDAP mail not synced: operator is not board', { id, ldapUid: currentMember.ldapUid })
-        }
+      const mail = changedLdapMail(currentMember, data)
+      // The LDAP mail is the recovery address of the account: only the board writes it
+      if (mail && syncLdapMail) {
+        ldapUpdate.mail = mail
+      } else if (mail) {
+        logger.info('LDAP mail not synced: operator is not board', { id, ldapUid: currentMember.ldapUid })
       }
 
       if ('phoneMobile' in data || 'phoneLandline' in data) {

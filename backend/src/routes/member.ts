@@ -385,7 +385,7 @@ app.put(
     }
     // Only the board writes the LDAP mail (authentik recovery address); others
     // change the member record only
-    const touchesLdapMail = !!before?.ldapUid && ('emailPrivate' in data || 'emailUniversity' in data)
+    const touchesLdapMail = !!before?.ldapUid && memberService.changedLdapMail(before, data) !== null
     const syncLdapMail = await isBoardMember(operatorUid)
     // Names and phone are synced into the linked account too: same guard, so
     // a leader cannot rewrite a leader or board account through its member
