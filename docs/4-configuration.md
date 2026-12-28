@@ -352,7 +352,7 @@ frontend reads the display values from `GET /api/public/settings`.
 | `ORG_NAME` | `Musterverein e.V.` outside production | Full legal name, in mails and the application form. **Required in production.** |
 | `ORG_SHORT_NAME` | `ORG_NAME` | Short form for greetings. |
 | `ORG_ADDRESS` | none | One line. Printed in the PDF header. |
-| `ORG_LOGO_PATH` | none | PNG or JPEG file (at most 1 MB) for the PDF header and, via `GET /api/public/logo`, the portal header. Checked at startup: it must exist, be readable and start with PNG/JPEG magic bytes. Typically mounted next to the legal texts, e.g. `/legal-texts/logo.png`. Unset: no logo. |
+| `ORG_LOGO_PATH` | none | PNG or JPEG file (at most 1 MB) for the PDF header and, via `GET /api/public/logo`, the portal header and the browser tab icon (a square image works best). Checked at startup: it must exist, be readable and start with PNG/JPEG magic bytes. Typically mounted next to the legal texts, e.g. `/legal-texts/logo.png`. Unset: no logo. |
 | `ORG_MAIL_DOMAIN` | none | Domain of generated LDAP addresses (`first.last@domain`), of the "club mail" filter and of the Slack comparison's address guess. Unset: no address is suggested or guessed, the filter uses the mail flag only. |
 | `SEPA_CREDITOR_ID` | none | SEPA creditor ID, e.g. `DE98ZZZ09999999999` (format is checked). Unset: the application PDF leaves the row out. |
 | `SEPA_CREDITOR_NAME` | `ORG_NAME` | Payee in the direct-debit mandate. |

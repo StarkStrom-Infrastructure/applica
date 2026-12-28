@@ -26,7 +26,17 @@ const pageTitle = (): string => {
   const key = PAGE_TITLES[route.path]
   return key ? `${t(key)} - ${settings.value.appName}` : settings.value.appName
 }
-useHead({ title: pageTitle, htmlAttrs: { lang: locale } })
+// The club's own logo in the browser tab if there is one, else Applica's icon
+useHead({
+  title: pageTitle,
+  htmlAttrs: { lang: locale },
+  link: () => settings.value.logoUrl
+    ? [{ key: 'icon', rel: 'icon', href: settings.value.logoUrl }]
+    : [
+        { key: 'icon', rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
+        { key: 'touch-icon', rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+      ],
+})
 
 // Element Plus's own built-in strings (table empty-state, pagination,
 // date-picker month/weekday names) aren't covered by our $t() messages -
