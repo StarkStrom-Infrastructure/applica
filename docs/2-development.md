@@ -43,17 +43,19 @@ Run these before opening a pull request - CI runs the same checks, and
 builds the frontend as part of the Docker image:
 
 ```bash
-cd backend  && bun run lint && bunx tsc --noEmit && bun test
-cd frontend && bun run lint && bun test && bun run build
+cd backend  && bun run lint && bunx tsc --noEmit && bun run test:isolated
+cd frontend && bun run typecheck && bun run lint && bun test && bun run build
 ```
 
 ## Tests
 
-`bun test` runs them - no test framework to install, it is built into the
-runtime. Tests live next to what they cover, in `__tests__` directories.
+The tests use `bun test` - no test framework to install, it is built into the
+runtime. Tests live next to what they cover, in `__tests__` directories. The
+backend runs one process per file: in a single process some files disturb each
+other and fail.
 
 ```bash
-cd backend && bun test                       # everything
+cd backend && bun run test:isolated          # everything, one file per process
 cd backend && bun test src/common/__tests__  # one directory
 cd backend && bun test --watch               # while working on it
 ```
