@@ -27,8 +27,8 @@ jobs:
         image: [backend, frontend]
     steps:
       # An image reference has to be lower case, and github.repository keeps
-      # the owner's spelling - "GoliathLabs". Trivy could not even parse it:
-      # "could not parse reference: ghcr.io/GoliathLabs/applica-backend".
+      # the owner's spelling, capitals included. Trivy cannot parse that:
+      # "could not parse reference".
       - name: The image to scan
         run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}-${{ matrix.image }}:latest" >> "$GITHUB_ENV"
 
