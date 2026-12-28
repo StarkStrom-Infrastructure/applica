@@ -1,0 +1,28 @@
+name: Bug report
+description: Something does not work as expected. English or German.
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. No real names, addresses, mail addresses, bank
+        details, passwords, tokens or screenshots of member data.
+        Security problems go through the **Security** tab, not here.
+  - type: textarea
+    attributes:
+      label: What happens
+      description: What you did, what you expected and what you got.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Version
+      description: Shown on the About page.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Logs
+      description: Backend log lines around the error, personal data removed.
+      render: text
