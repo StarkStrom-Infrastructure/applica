@@ -8,10 +8,12 @@ import { logger } from '../common/logger'
 import { escapeLdapFilter } from '../common/util'
 import { useAuditLog } from '../services/auditLog'
 import { signToken } from '../common/jwt'
+import { loginFailureLimit } from '../common/loginFailures'
+import { isTrustedAddress, rateLimitKey } from '../common/trustedNetworks'
 import { rateLimit } from '../middleware/rateLimit'
 import { limitBodySize } from '../middleware/limitBodySize'
 import { requireAuth } from '../middleware/auth'
-import { clientIp } from '../common/clientIp'
+import { clientIp, trustProxy } from '../common/clientIp'
 import { setCookie, deleteCookie, getCookie } from 'hono/cookie'
 import {
   oidcConfig,
@@ -170,6 +172,13 @@ app.get('/oidc/callback', async (c) => {
   return c.redirect(`${frontendUrl()}${role === MEMBER_ROLE ? '/my-data' : '/members'}`, StatusCodes.SEE_OTHER)
 })
 
+const loginAttempt = loginFailureLimit(getConfig().rateLimit.loginAccountFailures, 15 * 60_000)
+
+// One answer for every refused password login: an unknown name, a wrong
+// password and an account without access look the same
+const wrongCredentials = (): HTTPException =>
+  new HTTPException(StatusCodes.UNAUTHORIZED, { message: 'Username or password is incorrect' })
+
 // A rejected body gets the same answer as wrong credentials, not the schema's issues
 app.post('/login', zValidator('json', Login, (result, c) => {
   if (!result.success) {
@@ -203,18 +212,27 @@ app.post('/login', zValidator('json', Login, (result, c) => {
       }
     )
 
-    // No user with username found
-    if (userEntries.length === 0) {
-      throw new HTTPException(StatusCodes.UNAUTHORIZED, {
-        message: 'Username or password is incorrect',
-      })
-    }
-
     // The session carries the uid as stored, not as typed: the directory also
     // matches other spellings (case, surrounding blanks), the checks behind
     // the token compare strings
-    const stored = userEntries[0]['uid']
+    const stored = userEntries[0]?.['uid']
     const uid = String(Array.isArray(stored) ? stored[0] : (stored ?? req.userName))
+
+    // Unknown names are counted too, or the limit would tell which exist
+    const ip = clientIp(c)
+    const attempt = loginAttempt(uid.normalize('NFKC').trim().toLowerCase(), rateLimitKey(ip ?? 'unknown'))
+    // Without TRUST_PROXY everybody behind a proxy shares one address, and the
+    // failures of one person would refuse all others
+    if (!attempt.allowed && trustProxy() && ip && !isTrustedAddress(ip)) {
+      throw new HTTPException(StatusCodes.TOO_MANY_REQUESTS, {
+        message: 'Too many failed sign-ins for this account, please try again later',
+      })
+    }
+
+    // No user with username found
+    if (!userEntries[0]) {
+      throw wrongCredentials()
+    }
 
     // Do a LDAP bind to verify the users password
     const ldapUser = await createLdapClient()
@@ -240,10 +258,10 @@ app.post('/login', zValidator('json', Login, (result, c) => {
       const { logAccessDenied } = useAuditLog()
       logAccessDenied(uid, '/auth/login', 'User is not a field leader', clientIp(c))
       
-      throw new HTTPException(StatusCodes.FORBIDDEN, {
-        message: 'Access denied. Only field leaders can login.',
-      })
+      throw wrongCredentials()
     }
+
+    attempt.succeeded()
 
     // Log successful authentication for audit trail
     const { logAuthenticationAttempt } = useAuditLog()
@@ -270,9 +288,7 @@ app.post('/login', zValidator('json', Login, (result, c) => {
     logAuthenticationAttempt(req.userName, false, 'LDAP error', clientIp(c))
 
     // For LDAP specific errors we return a generic unauthorized to avoid leaking details
-    throw new HTTPException(StatusCodes.UNAUTHORIZED, {
-      message: 'Username or password is incorrect',
-    })
+    throw wrongCredentials()
   } finally {
     await safeUnbind(ldapAdmin)
   }

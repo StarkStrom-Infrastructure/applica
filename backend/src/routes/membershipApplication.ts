@@ -3,7 +3,8 @@ import { z } from 'zod'
 import { zValidator } from '@hono/zod-validator'
 import { StatusCodes } from 'http-status-codes'
 import { logger } from '../common/logger'
-import { rateLimit } from '../middleware/rateLimit'
+import { rateLimit, windowBudget } from '../middleware/rateLimit'
+import { isTrustedAddress } from '../common/trustedNetworks'
 import { limitBodySize } from '../middleware/limitBodySize'
 import { clientIp } from '../common/clientIp'
 import { requireFieldLeader, requireBoard, getOperatorUid, isBoardMember } from '../middleware/auth'
@@ -47,6 +48,9 @@ const submitRateLimit = rateLimit({
   max: getConfig().rateLimit.application,
   methods: ['POST'],
 })
+// All submissions of an hour together, however many addresses they come from:
+// each one sends a mail from the club and adds a record
+const submitBudget = windowBudget(getConfig().rateLimit.applicationTotal, HOUR)
 // Attempts per hour to guess a confirmation token. Opening the confirmation
 // page costs two (the status lookup and the button). HEAD is not counted:
 // mail scanners probe links with it, and an answer without a body tells
@@ -129,11 +133,36 @@ app.post(
       return c.json({ message: 'Captcha verification failed' }, StatusCodes.BAD_REQUEST)
     }
 
+    // Trusted networks are outside the hourly total: a registration evening
+    // goes on during a flood
+    const counted = !isTrustedAddress(ip)
+    const limitReached = (wait: number): Response => {
+      // Not "RATE_LIMITED": log watchers ban that address, and this one did nothing wrong
+      logger.warn('AUDIT: Hourly limit for applications reached', {
+        action: 'APPLICATION_LIMIT_REACHED',
+        path: '/membership-applications',
+        timestamp: new Date().toISOString(),
+      })
+      return c.json({ message: 'Too many requests' }, StatusCodes.TOO_MANY_REQUESTS, { 'Retry-After': String(wait) })
+    }
+    // Asked before the duplicate check, so that a full hour answers the same
+    // for every address; counted after it, as only those below are stored
+    const full = counted ? submitBudget.wait() : 0
+    if (full > 0) {
+      return limitReached(full)
+    }
+
     // Same answer either way: the form must not reveal who already applied
     const open = await applicationService.countOpenApplicationsForEmail(data.emailPrivate)
     if (open >= 3) {
       logger.warn('Membership application throttled: too many open applications for this address')
       return c.json({ message: 'Application received' }, StatusCodes.ACCEPTED)
+    }
+
+    // Parallel requests may have filled it meanwhile
+    const wait = counted ? submitBudget.take() : 0
+    if (wait > 0) {
+      return limitReached(wait)
     }
 
     const { application, token } = await applicationService.createApplication(data, ip)

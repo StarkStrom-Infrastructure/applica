@@ -35,7 +35,7 @@ function resize(): void {
   const el = canvas.value
   if (!el || !pad) return
 
-  const ratio = Math.max(window.devicePixelRatio || 1, 1)
+  const ratio = canvasRatio(el.clientWidth, props.height, window.devicePixelRatio)
   const size = canvasPixelSize(el.clientWidth, props.height, ratio)
   if (!size || `${size.width}x${size.height}` === sizedFor) return
   sizedFor = `${size.width}x${size.height}`
@@ -60,9 +60,8 @@ onMounted(() => {
   if (!canvas.value) return
 
   pad = new SignaturePad(canvas.value, {
-    // Always black on a white pad, in both themes. Following the theme
-    // colour meant a signature drawn in dark mode was stored white on
-    // transparent - invisible on the white page of the application PDF.
+    // Always black on a white pad, in both themes: a theme colour would store
+    // white ink in dark mode - invisible on the white page of the PDF.
     penColor: SIGNATURE_INK,
     backgroundColor: 'rgba(0,0,0,0)',
     // Thicker than the library's default (0.5 to 2.5): the canvas is about

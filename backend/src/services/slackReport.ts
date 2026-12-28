@@ -14,8 +14,8 @@ import { fetchSlackUsers, type SlackUser } from './slackClient'
  * request) and kept in memory only, so a restart loses nothing but the cache.
  * Matching is by the lower-cased email address against the member's private
  * and university address, the mail and mailAlias attributes of the linked LDAP
- * account and the club address vorname.nachname@ (only while that is unique
- * among the active members). Accounts and members that stay unmatched but
+ * account and the club address first.last@ORG_MAIL_DOMAIN (only while that is
+ * unique among all members; not guessed when the domain is unset). Accounts and members that stay unmatched but
  * share a unique name are listed as likely matches for review; they are not
  * counted as matched.
  * Off unless SLACK_BOT_TOKEN is set.
@@ -50,8 +50,6 @@ export type SlackReport = {
   /** LDAP could not be read: its addresses were not used, the lists may be too long */
   ldapDegraded: boolean
 }
-
-export const CLUB_DOMAIN = 'club.example'
 
 /** Lower case ASCII letters only, umlauts transliterated: "Müller-Lüdenscheidt" -> "muellerluedenscheidt" */
 export const plainName = (v: string): string =>
@@ -93,12 +91,12 @@ const isActive = (m: MemberRow, today: string): boolean => {
 
 const byName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name, 'de')
 
-export function buildReport(snapshot: Snapshot, rows: MemberRow[], today: string, ldapDegraded = false): SlackReport {
+export function buildReport(snapshot: Snapshot, rows: MemberRow[], today: string, ldapDegraded = false, mailDomain?: string): SlackReport {
   const active = rows.filter((m) => isActive(m, today))
   const clubAddress = (m: MemberRow): string | null => {
     const f = plainName(m.firstName)
     const l = plainName(m.lastName)
-    return f && l ? `${f}.${l}@${CLUB_DOMAIN}` : null
+    return mailDomain && f && l ? `${f}.${l}@${mailDomain}` : null
   }
   // vorname.nachname@club is a guess: only used when exactly one member, active or ended, has it
   // (an ex-member's old club account must not be attributed to a namesake)
@@ -275,7 +273,7 @@ async function loadMembers(): Promise<{ rows: MemberRow[]; ldapOk: boolean }> {
 export async function getSlackReport(now = new Date()): Promise<SlackReport | null> {
   if (!snapshot) return null
   const { rows, ldapOk } = await loadMembers()
-  return buildReport(snapshot, rows, todayBerlin(now), !ldapOk)
+  return buildReport(snapshot, rows, todayBerlin(now), !ldapOk, getConfig().org.mailDomain)
 }
 
 /** Test helper */
@@ -290,6 +288,7 @@ export function resetSlackSnapshot(): void {
 export function startSlackJob(): NodeJS.Timeout | null {
   const cfg = getConfig().slack
   if (!cfg) return null
+  if (!getConfig().org.mailDomain) logger.warn('Slack report: ORG_MAIL_DOMAIN is not set, first.last@ addresses are not matched')
   registerJob('slack', cfg.syncIntervalMs)
   const run = (): void => {
     refreshSlack()

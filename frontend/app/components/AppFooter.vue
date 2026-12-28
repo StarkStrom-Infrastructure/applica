@@ -7,7 +7,7 @@ const { imprintUrl, privacyUrl, appVersion } = useRuntimeConfig().public
 const { t } = useI18n()
 
 // The app is under the GPL - the source belongs one click away
-const SOURCE_URL = 'https://github.com/GoliathLabs/applica'
+const sourceUrl = useSourceUrl()
 </script>
 
 <template>
@@ -19,7 +19,7 @@ const SOURCE_URL = 'https://github.com/GoliathLabs/applica'
       {{ t('common.legal.privacy') }}
     </a>
     <NuxtLink class="underline text-text-secondary hover:text-text-color" to="/about">{{ t('common.legal.about') }}</NuxtLink>
-    <a class="underline text-text-secondary hover:text-text-color" :href="SOURCE_URL" target="_blank" rel="noopener">{{ t('common.legal.source') }}</a>
+    <a class="underline text-text-secondary hover:text-text-color" :href="sourceUrl" target="_blank" rel="noopener">{{ t('common.legal.source') }}</a>
     <span class="font-mono text-xs">{{ appVersion }}</span>
   </footer>
 </template>

@@ -3,6 +3,7 @@ import { isValidIBAN } from 'ibantools'
 import { membershipApplications } from '../db/schema'
 import { isValidPhone, PHONE_FORMAT_MESSAGE } from '../common/phone'
 import { signatureDataUrl, signedPlace } from '../common/signature'
+import { isPlainName } from '../common/personName'
 
 /**
  * Validation of the public membership application form. Stricter than the
@@ -15,6 +16,10 @@ const phoneValidator = z
   .trim()
   .refine(isValidPhone, { message: PHONE_FORMAT_MESSAGE })
 
+const NAME_ADDRESS_MESSAGE = 'Names must not contain web or mail addresses'
+const personName = (required: string, max: number) =>
+  z.string().trim().min(1, required).max(max).refine((v) => isPlainName(v), NAME_ADDRESS_MESSAGE)
+
 const dateString = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)')
 
 // Must be true - the form cannot be submitted without these four declarations
@@ -22,8 +27,8 @@ const requiredConsent = z.literal(true, { message: 'Consent is required' })
 
 export const InsertMembershipApplication = z.object({
   // Person
-  firstName: z.string().trim().min(1, 'First name required').max(100),
-  lastName: z.string().trim().min(1, 'Last name required').max(100),
+  firstName: personName('First name required', 100),
+  lastName: personName('Last name required', 100),
   birthDate: dateString,
   faculty: z.string().trim().min(1, 'Faculty required').max(255),
   studentId: z.string().trim().min(1, 'Student ID required').max(50),
@@ -50,11 +55,14 @@ export const InsertMembershipApplication = z.object({
 
   // Emergency contact - who to call in an accident
   // Optional, but name and phone only together (see refine below)
-  emergencyContactName: z.string().trim().max(200).optional(),
+  emergencyContactName: z.string().trim().max(200)
+    .refine((v) => isPlainName(v, { slashes: true }), NAME_ADDRESS_MESSAGE)
+    .optional(),
   emergencyContactPhone: z.union([phoneValidator, z.literal('')]).optional(),
 
   // SEPA
-  accountHolder: z.string().trim().min(1, 'Account holder required').max(255),
+  accountHolder: z.string().trim().min(1, 'Account holder required').max(255)
+    .refine((v) => isPlainName(v, { slashes: true }), NAME_ADDRESS_MESSAGE),
   iban: z
     .string()
     .trim()

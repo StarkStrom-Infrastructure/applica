@@ -1,7 +1,8 @@
 # Test stack
 
 `docker-compose.test.yml` runs the complete app locally in Docker, with test
-data - built from the working copy, not the published images.
+data - built from the working copy, not the published images. The logins are
+public and all ports listen on 127.0.0.1 only.
 
 ## Quick start
 
@@ -73,7 +74,7 @@ claims the portal reads:
 
 The provider derives its issuer from the host name it is called with, so the
 backend and the browser have to use the same one. The backend reaches it as
-`oidc.local` (an `extra_hosts` entry); a browser needs the same mapping, for
+`oidc.local` (a network alias); a browser needs the same mapping, for
 example Chromium with:
 
 ```bash

@@ -63,11 +63,11 @@ What is covered so far is the code where a mistake is expensive and quiet:
 | Area | Why it is tested |
 | --- | --- |
 | `common/crypto` | bank details at rest: round trip, a fresh IV each time, a tampered value refused, masking, confirmation tokens |
-| `common/logger` | that bank details and passwords never reach a log line (the leak from #90) |
+| `common/logger` | that bank details and passwords never reach a log line |
 | `common/redactUrl`, `middleware/requestLog` | that one-time secrets in URLs (confirmation token, OIDC `code`/`state`) never reach a log line |
-| `common/clientIp` | that `X-Forwarded-For` is ignored unless `TRUST_PROXY` says otherwise (the hole from #84) |
+| `common/clientIp` | that `X-Forwarded-For` is ignored unless `TRUST_PROXY` says otherwise |
 | `common/util` | LDAP filter escaping - the only defence against filter injection |
-| `common/pngInk` | the signature stays the shape it was, in black (#85) |
+| `common/pngInk` | the signature stays the shape it was, in black |
 | `models/member` (payment method) | direct debit by default, transfer needs no bank details, the backend clears them for transfer |
 | `utils/paymentMethod` | the CSV column: empty is direct debit, the German words are read, anything else refuses the row |
 | `routes/membershipApplication` | the confirmation link: `HEAD` and `GET` never confirm, only the button does; a second confirmation is a success, unknown and expired tokens are errors; mail scanners' `HEAD` doesn't use up the rate limit |
@@ -156,7 +156,7 @@ Besides the build, CI runs these on every pull request:
 | gitleaks | Scans the whole history for secrets (`.gitleaks.toml`) | `docker run --rm -v $PWD:/repo zricethezav/gitleaks git /repo --config /repo/.gitleaks.toml` |
 | typos | Spell check; German texts are excluded (`.typos.toml`) | `pip install typos && typos` |
 | bun audit | Fails on advisories in production dependencies; all dependencies are reported only | `bun audit --prod` in `backend/` and `frontend/` |
-| CodeQL | Static analysis of the TypeScript and the workflows | runs only once the repository is public |
+| CodeQL | Static analysis of the TypeScript and the workflows | GitHub only |
 
 Once a week, Trivy additionally scans the published images and fails on
 high or critical vulnerabilities that already have a fix - rebuilding the

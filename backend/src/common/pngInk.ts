@@ -1,8 +1,7 @@
 import { inflateSync, deflateSync } from 'node:zlib'
-import { logger } from './logger'
 
 /**
- * Repaints the visible pixels of a PNG black, keeping transparency as it is.
+ * Checks and repaints drawn signatures.
  *
  * Signatures drawn before the pen colour was fixed followed the page theme:
  * in dark mode they were stored white on a transparent background, which is
@@ -11,8 +10,9 @@ import { logger } from './logger'
  * the evidence and stays untouched. Only the ink colour changes; the shape
  * of the line is not altered.
  *
- * Handles what a browser canvas produces: 8 bits per channel, RGB or RGBA,
- * not interlaced. Anything else is returned unchanged.
+ * Only what a browser canvas produces is accepted: 8 bits per channel, RGB
+ * or RGBA, not interlaced. The PDF renderer only ever sees an image that was
+ * decoded here and written anew.
  */
 
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
@@ -24,46 +24,95 @@ const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 export const MAX_PNG_WIDTH = 3000
 export const MAX_PNG_HEIGHT = 1500
 
-/**
- * Is this a PNG with a sane header? Checks the signature, that IHDR comes
- * first and that the dimensions are within the caps. Nothing is decoded.
- */
-export function isAcceptablePng(png: Buffer): boolean {
-  if (png.length < PNG_MAGIC.length + 8 + 13 || !png.subarray(0, PNG_MAGIC.length).equals(PNG_MAGIC)) {
-    return false
-  }
-
-  const ihdrAt = PNG_MAGIC.length
-  if (png.readUInt32BE(ihdrAt) !== 13 || png.toString('ascii', ihdrAt + 4, ihdrAt + 8) !== 'IHDR') {
-    return false
-  }
-
-  const width = png.readUInt32BE(ihdrAt + 8)
-  const height = png.readUInt32BE(ihdrAt + 12)
-  return width > 0 && height > 0 && width <= MAX_PNG_WIDTH && height <= MAX_PNG_HEIGHT
-}
-
 type Chunk = { type: string; data: Buffer }
 
+/** Every chunk up to IEND, which has to end the buffer */
 function readChunks(png: Buffer): Chunk[] {
+  if (!png.subarray(0, PNG_MAGIC.length).equals(PNG_MAGIC)) {
+    throw new Error('not a PNG')
+  }
+
   const chunks: Chunk[] = []
   let offset = PNG_MAGIC.length
 
-  while (offset + 8 <= png.length) {
+  while (offset + 12 <= png.length) {
     const length = png.readUInt32BE(offset)
-    const type = png.toString('ascii', offset + 4, offset + 8)
+    const type = png.toString('latin1', offset + 4, offset + 8)
     const start = offset + 8
     const end = start + length
 
-    if (end + 4 > png.length) {
-      throw new Error('PNG chunk runs past the end of the buffer')
+    if (!/^[A-Za-z]{4}$/.test(type) || end + 4 > png.length) {
+      throw new Error('broken PNG chunk')
     }
 
     chunks.push({ type, data: png.subarray(start, end) })
     offset = end + 4 // skip the CRC
+
+    if (type === 'IEND') {
+      if (offset !== png.length) throw new Error('data after IEND')
+      return chunks
+    }
   }
 
-  return chunks
+  throw new Error('PNG ends without IEND')
+}
+
+type Decoded = { ihdr: Buffer; width: number; height: number; bpp: number; raw: Buffer }
+
+/**
+ * Walks all chunks and inflates the image data, never beyond the size the
+ * header announces. Throws on anything a canvas would not write: the PDF
+ * library reads every header chunk it finds, so one look at the first is
+ * not enough.
+ */
+function decode(png: Buffer): Decoded {
+  const chunks = readChunks(png)
+
+  const header = chunks[0]!
+  if (header.type !== 'IHDR' || header.data.length !== 13) {
+    throw new Error('IHDR is not first')
+  }
+  // Upper case first letter = critical chunk: it changes what the image is
+  if (chunks.slice(1).some((c) => c.type[0] === c.type[0]!.toUpperCase() && !['IDAT', 'IEND', 'PLTE'].includes(c.type))) {
+    throw new Error('unexpected critical chunk')
+  }
+
+  const width = header.data.readUInt32BE(0)
+  const height = header.data.readUInt32BE(4)
+  if (width === 0 || height === 0 || width > MAX_PNG_WIDTH || height > MAX_PNG_HEIGHT) {
+    throw new Error('dimensions out of range')
+  }
+  const bitDepth = header.data.readUInt8(8)
+  const colorType = header.data.readUInt8(9)
+  // compression, filter method, interlace: 0 is the only supported value
+  if (bitDepth !== 8 || (colorType !== 6 && colorType !== 2) || header.data.subarray(10).some((b) => b !== 0)) {
+    throw new Error('unsupported pixel format')
+  }
+
+  const bpp = colorType === 6 ? 4 : 3
+  const stride = width * bpp + 1
+  const expected = stride * height
+  const raw = inflateSync(Buffer.concat(chunks.filter((c) => c.type === 'IDAT').map((c) => c.data)), {
+    maxOutputLength: expected,
+  })
+  if (raw.length !== expected) {
+    throw new Error('image data does not match the header')
+  }
+  for (let y = 0; y < height; y++) {
+    if (raw[y * stride]! > 4) throw new Error('unknown PNG row filter')
+  }
+
+  return { ihdr: header.data, width, height, bpp, raw }
+}
+
+/** A complete, well-formed signature image within the size caps? */
+export function isAcceptablePng(png: Buffer): boolean {
+  try {
+    decode(png)
+    return true
+  } catch {
+    return false
+  }
 }
 
 const CRC_TABLE = ((): Uint32Array => {
@@ -135,11 +184,9 @@ function unfilter(raw: Buffer, width: number, height: number, bpp: number): Buff
         case 3:
           restored = value + ((left + up) >> 1)
           break
-        case 4:
+        default: // 4, decode() refuses anything higher
           restored = value + paeth(left, up, upLeft)
           break
-        default:
-          throw new Error(`Unknown PNG row filter ${filter}`)
       }
 
       out[outStart + x] = restored & 0xff
@@ -149,41 +196,11 @@ function unfilter(raw: Buffer, width: number, height: number, bpp: number): Buff
   return out
 }
 
-export function blackenPngInk(png: Buffer): Buffer {
+/** The signature with black ink, or null if the image is not acceptable */
+export function blackenPngInk(png: Buffer): Buffer | null {
   try {
-    if (!png.subarray(0, PNG_MAGIC.length).equals(PNG_MAGIC)) {
-      return png
-    }
-
-    const chunks = readChunks(png)
-    const ihdr = chunks.find((c) => c.type === 'IHDR')
-    if (!ihdr) {
-      return png
-    }
-
-    const width = ihdr.data.readUInt32BE(0)
-    const height = ihdr.data.readUInt32BE(4)
-    if (width === 0 || height === 0 || width > MAX_PNG_WIDTH || height > MAX_PNG_HEIGHT) {
-      return png
-    }
-    const bitDepth = ihdr.data.readUInt8(8)
-    const colorType = ihdr.data.readUInt8(9)
-    const interlace = ihdr.data.readUInt8(12)
-
-    // Only what a canvas writes; anything else is left alone
-    if (bitDepth !== 8 || interlace !== 0 || (colorType !== 6 && colorType !== 2)) {
-      return png
-    }
-
-    const bpp = colorType === 6 ? 4 : 3
-    const idat = Buffer.concat(chunks.filter((c) => c.type === 'IDAT').map((c) => c.data))
-    if (idat.length === 0) {
-      return png
-    }
-
-    // Never inflate to more than the header promises
-    const expected = (width * bpp + 1) * height
-    const pixels = unfilter(inflateSync(idat, { maxOutputLength: expected }), width, height, bpp)
+    const { ihdr, width, height, bpp, raw } = decode(png)
+    const pixels = unfilter(raw, width, height, bpp)
 
     // Red, green and blue to zero; alpha, and so the shape, untouched
     for (let i = 0; i < pixels.length; i += bpp) {
@@ -202,13 +219,11 @@ export function blackenPngInk(png: Buffer): Buffer {
 
     return Buffer.concat([
       PNG_MAGIC,
-      writeChunk('IHDR', ihdr.data),
+      writeChunk('IHDR', ihdr),
       writeChunk('IDAT', deflateSync(filtered)),
       writeChunk('IEND', Buffer.alloc(0)),
     ])
-  } catch (err) {
-    // Better a signature in its original colour than no document at all
-    logger.warn('Signature could not be recoloured, using it as it is', { err: String(err) })
-    return png
+  } catch {
+    return null
   }
 }

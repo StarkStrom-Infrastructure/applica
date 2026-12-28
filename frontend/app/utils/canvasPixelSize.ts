@@ -1,3 +1,17 @@
+/** Below the backend's cap for a signature image (3000 x 1500) */
+const MAX_PIXEL_WIDTH = 2800
+const MAX_PIXEL_HEIGHT = 1400
+
+/**
+ * The device pixel ratio to draw with: at least 1, and no more than keeps the
+ * image within the size the backend accepts (high density plus browser zoom).
+ */
+export function canvasRatio(cssWidth: number, cssHeight: number, devicePixelRatio: number): number {
+  const ratio = Math.max(devicePixelRatio || 1, 1)
+  if (!(cssWidth > 0) || !(cssHeight > 0)) return ratio
+  return Math.min(ratio, MAX_PIXEL_WIDTH / cssWidth, MAX_PIXEL_HEIGHT / cssHeight)
+}
+
 /**
  * Pixel size of a high-DPI canvas for a CSS width and height, or null while
  * the element has no width (hidden container), when sizing it would leave

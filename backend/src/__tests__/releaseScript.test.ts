@@ -10,7 +10,7 @@ afterAll(() => rmSync(root, { recursive: true, force: true }))
 
 const run = (cmd: string[], cwd: string, env: Record<string, string> = {}): { code: number; stderr: string } => {
   const proc = Bun.spawnSync(cmd, { cwd, env: { ...process.env, ...env } })
-  return { code: proc.exitCode, stderr: proc.stderr.toString() }
+  return { code: proc.exitCode ?? 1, stderr: proc.stderr.toString() }
 }
 const git = (cwd: string, ...args: string[]): void => {
   const res = run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.org', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', ...args], cwd)

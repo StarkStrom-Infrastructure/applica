@@ -1,3 +1,4 @@
+import { syntheticPng } from '../../__tests__/fixtures'
 import { describe, expect, test, spyOn, beforeEach, afterAll } from 'bun:test'
 import { resetConfig } from '../../config'
 import { Hono } from 'hono'
@@ -112,16 +113,7 @@ async function call(method: string, path: string, as: string, member: boolean, b
   )
 }
 
-// A 1x1 PNG header is all the validation needs (no decoding)
-const PNG = (): string => {
-  const head = Buffer.alloc(8 + 8 + 13)
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(head)
-  head.writeUInt32BE(13, 8)
-  head.write('IHDR', 12, 'ascii')
-  head.writeUInt32BE(10, 16)
-  head.writeUInt32BE(10, 20)
-  return `data:image/png;base64,${head.toString('base64')}`
-}
+const PNG = (): string => `data:image/png;base64,${syntheticPng(10, 10).toString('base64')}`
 
 describe('confirming', () => {
   test('a plain member cannot see or confirm', async () => {

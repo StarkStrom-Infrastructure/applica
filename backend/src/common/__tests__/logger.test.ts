@@ -22,8 +22,8 @@ afterEach(() => {
 })
 
 describe('redaction', () => {
-  // Guards the leak fixed in #90: member creation logs the whole incoming
-  // object, which carries the bank details in clear text
+  // Member creation logs the whole incoming object, which carries the bank
+  // details in clear text
   test('bank details never reach the line', () => {
     const line = capture(() =>
       logger.error('Failed to create member', {

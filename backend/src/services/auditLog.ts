@@ -446,7 +446,7 @@ export const useAuditLog = (): {
         ip: ip || 'unknown',
         timestamp: new Date().toISOString(),
       })
-      // Successful logins stay in the container log only (owner 13.11.2026: no 24-month login history)
+      // Successful logins stay in the container log only (no 24-month login history)
     } else {
       logger.warn('AUDIT: Authentication failed', {
         action: 'AUTH_FAILED',

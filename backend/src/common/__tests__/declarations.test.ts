@@ -100,7 +100,7 @@ describe('LEGAL_TEXTS_DIR', () => {
   })
 
   test('production with it starts', () => {
-    useEnv({ NODE_ENV: 'production', ORG_NAME: 'Beispielverein e.V.', JWT_SECRET: 'x'.repeat(40), DATA_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'), LEGAL_TEXTS_DIR: EXAMPLE })
+    useEnv({ NODE_ENV: 'production', LDAP_ADMIN_PASSWORD: 'o'.repeat(24), ORG_NAME: 'Beispielverein e.V.', JWT_SECRET: 'x'.repeat(40), DATA_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'), LEGAL_TEXTS_DIR: EXAMPLE })
     expect(initLegalTexts().version).toBe('2026-11c')
   })
 

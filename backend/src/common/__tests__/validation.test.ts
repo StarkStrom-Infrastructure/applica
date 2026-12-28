@@ -40,8 +40,7 @@ describe('validationIssues', () => {
 })
 
 describe('PUT /members/:id refused by validation', () => {
-  // The board's case (16.10.2026): an IBAN change on an imported member
-  // whose phone number has no country code
+  // An IBAN change on an imported member whose phone number has no country code
   test('names every field it refuses', async () => {
     const { status, json } = await put({
       firstName: 'Erika',

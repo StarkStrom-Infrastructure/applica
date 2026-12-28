@@ -303,6 +303,15 @@ describe('runAccountDeletion', () => {
     expect(audits).toEqual([])
   })
 
+  test('hands the eligible accounts to the caller, without writing', async () => {
+    former(1, 'gone')
+    former(2, 'back', { endDate: '2026-11-30' })
+    const listed: unknown[] = []
+    await runAccountDeletion({ ...config, mode: 'report' }, NOW, (accounts) => listed.push(...accounts))
+    expect(listed).toEqual([{ uid: 'gone', endDate: '2026-01-31' }])
+    expect(writes).toEqual([])
+  })
+
   test('enforce without a window is refused', async () => {
     former(1, 'gone')
     await expect(run({ afterDays: null })).rejects.toThrow()

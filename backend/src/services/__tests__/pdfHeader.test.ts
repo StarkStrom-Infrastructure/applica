@@ -1,9 +1,10 @@
-import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test'
+import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { getConfig, resetConfig } from '../../config'
 import { syntheticPng } from '../../__tests__/fixtures'
+import { logger } from '../../common/logger'
 
 /** The letterhead of the application PDF: name and address, optional logo, long content */
 const dir = mkdtempSync(join(tmpdir(), 'applica-logo-'))
@@ -35,6 +36,7 @@ const { resetLegalTexts } = await import('../../common/declarations')
 const { generateApplicationPdf } = await import('../pdfService')
 
 let faculty = 'Informatik'
+let signaturePng: string | null = null
 const row = (): Record<string, unknown> => ({
   id: 1,
   firstName: 'Nora',
@@ -42,7 +44,7 @@ const row = (): Record<string, unknown> => ({
   faculty,
   courseId: null,
   declarationsVersion: null,
-  signaturePng: null,
+  signaturePng,
   status: 'pending',
 })
 const fakeDb = (): unknown => {
@@ -59,6 +61,7 @@ beforeAll(() => {
 })
 afterEach(() => {
   faculty = 'Informatik'
+  signaturePng = null
   setEnv('ORG_LOGO_PATH', undefined)
 })
 afterAll(() => {
@@ -111,5 +114,33 @@ describe('application PDF header', () => {
     expect(pages(withLogo)).toBe(pages(without))
     // the logo is on the first page only
     expect(text(withLogo).match(/\/Subtype \/Image/g)).toHaveLength(1)
+  })
+})
+
+describe('application PDF signature', () => {
+  const dataUrl = (png: Buffer): string => `data:image/png;base64,${png.toString('base64')}`
+
+  test('a good signature is embedded', async () => {
+    signaturePng = dataUrl(syntheticPng(600, 200))
+    expect(text(await generateApplicationPdf(1))).toContain('/Subtype /Image')
+  })
+
+  // As a row stored before the images were checked in full could look
+  test('a stored image that fails the check is left out, the document still renders', async () => {
+    const warn = spyOn(logger, 'warn')
+    const good = syntheticPng(4, 4)
+    const header = Buffer.from(good.subarray(8, 33))
+    header.writeUInt32BE(12_000, 8)
+    header.writeUInt32BE(12_000, 12)
+    const twoHeaders = Buffer.concat([good.subarray(0, 33), header, good.subarray(33)])
+    for (const bad of [twoHeaders, good.subarray(0, 40), Buffer.from('no image')]) {
+      signaturePng = dataUrl(bad)
+      const pdf = text(await generateApplicationPdf(1))
+      expect(pdf.startsWith('%PDF')).toBe(true)
+      expect(pdf).not.toContain('/Subtype /Image')
+    }
+    // one warning each, naming the record and nothing of its content
+    expect(warn.mock.calls).toEqual(Array(3).fill(['Stored signature cannot be displayed, left out of the PDF', { applicationId: 1 }]))
+    warn.mockRestore()
   })
 })

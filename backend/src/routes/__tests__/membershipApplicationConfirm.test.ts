@@ -3,9 +3,7 @@ import { resetConfig } from '../../config'
 
 /**
  * The confirmation link of the application mail. Mail scanners open every
- * link with HEAD and GET before the applicant does (seen in production:
- * a HEAD confirmed the application, the applicant then got "invalid link").
- * So only the button's POST may confirm, and confirming twice is a success,
+ * link with HEAD and GET before the applicant does. So only the button's POST may confirm, and confirming twice is a success,
  * not an error.
  *
  * The database is a stand-in that answers the two queries involved; what

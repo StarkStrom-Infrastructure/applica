@@ -9,6 +9,7 @@ import { flushAuditLog } from '../../services/auditLog'
  *   bun run db:account-lifecycle run               as configured (off: nothing)
  *   bun run db:account-lifecycle rollback <uid>... group and authentik back for these accounts
  *   bun run db:account-lifecycle delete-report     deletion counts only, writes nothing, whatever ACCOUNT_DELETE_MODE says
+ *   bun run db:account-lifecycle delete-list       accounts that qualify for deletion now, uid and end date; writes nothing
  *   bun run db:account-lifecycle delete-run        deletion as configured (off: nothing)
  */
 const [cmd, ...uids] = process.argv.slice(2)
@@ -20,6 +21,11 @@ if (cmd === 'report') {
   console.log(JSON.stringify(await runAccountLifecycle(config)))
 } else if (cmd === 'delete-report') {
   console.log(JSON.stringify(await runAccountDeletion({ ...accountDeletionConfig(), mode: 'report' })))
+} else if (cmd === 'delete-list') {
+  // Personal data, for the person at the terminal: check the links by hand before enforce
+  await runAccountDeletion({ ...accountDeletionConfig(), mode: 'report' }, new Date(), (accounts) => {
+    for (const a of accounts) console.log(`${a.uid}\t${a.endDate}`)
+  })
 } else if (cmd === 'delete-run') {
   console.log(JSON.stringify(await runAccountDeletion()))
 } else if (cmd === 'rollback' && uids.length > 0) {
@@ -32,7 +38,7 @@ if (cmd === 'report') {
     }
   }
 } else {
-  console.error('usage: db:account-lifecycle report | run | rollback <uid>... | delete-report | delete-run')
+  console.error('usage: db:account-lifecycle report | run | rollback <uid>... | delete-report | delete-list | delete-run')
   process.exit(2)
 }
 await flushAuditLog()

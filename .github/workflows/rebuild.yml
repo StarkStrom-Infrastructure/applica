@@ -23,7 +23,12 @@ on:
         type: boolean
         default: false
 
+# No BuildKit provenance and no build record: both carry the event that started
+# the run (commit messages, names, mail addresses), in mode=min too. The signed
+# provenance comes from attest-build-provenance below.
 env:
+  DOCKER_BUILD_RECORD_UPLOAD: false
+  DOCKER_BUILD_SUMMARY: false
   REGISTRY: ghcr.io
 
 permissions:
@@ -238,7 +243,7 @@ jobs:
           no-cache-filters: release
           tags: ${{ steps.meta-backend.outputs.tags }}
           labels: ${{ steps.meta-backend.outputs.labels }}
-          provenance: mode=max
+          provenance: false
           sbom: true
           build-args: |
             VERSION=${{ matrix.ref }}
@@ -279,7 +284,7 @@ jobs:
           no-cache-filters: release
           tags: ${{ steps.meta-frontend.outputs.tags }}
           labels: ${{ steps.meta-frontend.outputs.labels }}
-          provenance: mode=max
+          provenance: false
           sbom: true
           build-args: |
             VERSION=${{ matrix.ref }}

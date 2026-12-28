@@ -1,0 +1,11 @@
+const DEFAULT_SOURCE_URL = 'https://github.com/GoliathLabs/applica'
+
+/**
+ * Where the source of the running app is (GPL). A fork or a modified
+ * installation points at its own with NUXT_PUBLIC_SOURCE_URL, a GitHub-style
+ * repository URL (release, commit and LICENSE links are built on it).
+ */
+export function useSourceUrl(): string {
+  const configured = String(useRuntimeConfig().public.sourceUrl ?? '').trim().replace(/\/+$/, '')
+  return /^https?:\/\//i.test(configured) ? configured : DEFAULT_SOURCE_URL
+}

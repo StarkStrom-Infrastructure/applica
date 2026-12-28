@@ -23,6 +23,9 @@ export default defineNuxtConfig({
       imprintUrl: '',
       privacyUrl: '',
       statutesUrl: '',
+      // Source link in the footers and on the About page (NUXT_PUBLIC_SOURCE_URL,
+      // empty: the project's repository)
+      sourceUrl: '',
       // Nuxt automatically maps NUXT_PUBLIC_API_BASE_URL env var to this at runtime
       // Fallback chain: NUXT_PUBLIC_API_BASE_URL → PUBLIC_API_BASE_URL → hardcoded default
       apiBaseURL: process.env.NUXT_PUBLIC_API_BASE_URL || process.env.PUBLIC_API_BASE_URL || process.env.API_BASE_URL || 'http://localhost:8080/api',

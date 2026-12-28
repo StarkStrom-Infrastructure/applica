@@ -97,7 +97,9 @@
       "consentRequired": "Erforderlich",
       "signatureRequired": "Bitte unterschreiben",
       "submitFailed": "Antrag konnte nicht abgesendet werden.",
-      "captchaRequired": "Bitte die Spam-Prüfung abwarten oder abschließen"
+      "captchaRequired": "Bitte die Spam-Prüfung abwarten oder abschließen",
+      "nameNoAddress": "Bitte keine Web- oder E-Mail-Adresse im Namen",
+      "tooMany": "Gerade sind zu viele Anträge eingegangen. Bitte später erneut versuchen."
     },
     "portal": {
       "title": "Mitgliedsanträge",

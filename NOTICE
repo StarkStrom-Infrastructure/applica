@@ -1,0 +1,25 @@
+Applica
+
+Copyright (C) 2024 k3dom (original author, https://github.com/k3dom/applica)
+Copyright (C) 2024-2026 GoliathLabs and contributors
+
+This project is based on k3dom/applica. It has been modified and extended
+since 2025, starting from upstream commit 78b1e91.
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation: version 3 of the License for the parts
+from k3dom/applica, as published there, and for the changes made here
+either version 3 or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program (file LICENSE). If not, see
+<https://www.gnu.org/licenses/>.
+
+Third-party components keep their own licenses; the app lists them on the
+About page.

@@ -97,7 +97,9 @@
       "consentRequired": "Required",
       "signatureRequired": "Please sign",
       "submitFailed": "The application could not be submitted.",
-      "captchaRequired": "Please wait for or complete the spam check"
+      "captchaRequired": "Please wait for or complete the spam check",
+      "nameNoAddress": "Names must not contain web or mail addresses",
+      "tooMany": "Too many applications right now. Please try again later."
     },
     "portal": {
       "title": "Membership applications",

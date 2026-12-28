@@ -2,7 +2,7 @@ import type { Context, Next } from 'hono'
 import { StatusCodes } from 'http-status-codes'
 import { logger } from '../common/logger'
 import { clientIp } from '../common/clientIp'
-import { isTrustedAddress } from '../common/trustedNetworks'
+import { isTrustedAddress, rateLimitKey } from '../common/trustedNetworks'
 
 type Entry = { count: number; reset: number }
 
@@ -48,10 +48,11 @@ export function rateLimit(opts?: { windowMs?: number; max?: number; methods?: st
       }
 
       const now = Date.now()
-      const entry = store.get(ip)
+      const key = rateLimitKey(ip)
+      const entry = store.get(key)
 
       if (!entry || now > entry.reset) {
-        store.set(ip, { count: 1, reset: now + windowMs })
+        store.set(key, { count: 1, reset: now + windowMs })
       } else {
         entry.count += 1
         if (entry.count > max) {
@@ -74,5 +75,33 @@ export function rateLimit(opts?: { windowMs?: number; max?: number; methods?: st
       logger.error('Rate limit middleware failed', { err: String(err) })
       return c.json({ message: 'Rate limit error' }, StatusCodes.INTERNAL_SERVER_ERROR)
     }
+  }
+}
+
+/**
+ * One counter for all callers: how many may pass in a window, whoever they
+ * are. `take` answers 0 and counts, or the seconds until the window ends;
+ * `wait` answers the same without counting. A limit of 0 turns it off.
+ */
+export function windowBudget(max: number, windowMs: number): { wait: () => number; take: () => number } {
+  let count = 0
+  let reset = 0
+
+  const wait = (): number => {
+    const now = Date.now()
+    if (now > reset) {
+      count = 0
+      reset = now + windowMs
+    }
+    return max > 0 && count >= max ? Math.ceil((reset - now) / 1000) : 0
+  }
+
+  return {
+    wait,
+    take(): number {
+      const seconds = wait()
+      if (seconds === 0) count += 1
+      return seconds
+    },
   }
 }

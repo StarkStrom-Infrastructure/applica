@@ -43,9 +43,8 @@ Check what the backend actually got with
    Production refuses to start without the secrets, the name, the texts and the
    privacy link.
 2. Set `APP_HOST` (portal) and `API_HOST` (API) for the Traefik host rules in `docker-compose.yml`; the defaults are placeholders.
-   The labels also name things of your Traefik that you may have to change: the
-   entry points `anubis` (portal, a bot filter in front of it) and `https`
-   (API), the certificate resolver `http` and the middleware `default@file`.
+   The labels expect an entry point `https` and a certificate resolver `http`
+   in your Traefik; change them if yours are named differently.
 3. Start:
 
    ```bash
@@ -86,6 +85,12 @@ docker compose up -d
 | `POSTGRES_PASSWORD` | Only read when the volume is created: change it in PostgreSQL (`\password`) as well as in `.env`. |
 | LDAP, SMTP, OIDC, authentik, Slack, Turnstile | Change it there and in `.env`, then `docker compose up -d`. |
 
+**Running on a data key published in this repository** (the development or
+test value): the backend starts and logs an error. With no bank data stored
+yet, set your own key now. Otherwise keep the key, as there is no way to
+re-encrypt yet, restrict access to the database and its backups, and set
+`CAPTCHA_HMAC_KEY` so that captchas do not depend on it.
+
 ## Health and monitoring
 
 Both endpoints are public and return booleans and timestamps only; the reason of a failure is in the backend log.
@@ -109,6 +114,13 @@ Suggested Uptime Kuma monitors:
 On SIGTERM (`docker compose stop`, redeploy) the backend stops its jobs and accepting requests, lets running requests finish for up to 10 seconds, closes the database connections and exits 0.
 
 ## Updates and rollback
+
+**Your own Traefik and CrowdSec names.** `docker-compose.yml` only expects an
+entry point `https` and a certificate resolver `http`. Keep other entry points,
+`tls` settings and middlewares in a `docker-compose.override.yml` (it overrides
+label by label), otherwise an update of the compose file drops them. The
+CrowdSec parser and scenarios are named `applica/*`: adjust profiles or
+allowlists that use earlier names.
 
 Set `IMAGE_TAG` in `.env` to the version to run - e.g. `1.2.3`, or `1` to
 follow all 1.x releases - and apply it:

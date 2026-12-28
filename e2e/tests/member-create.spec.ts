@@ -2,9 +2,8 @@ import { test, expect } from '@playwright/test'
 import { useGerman, failOnConsoleErrors, expectNoConsoleErrors } from '../helpers/portal'
 
 /**
- * Creating a member (ExampleClub, 19.10.2026): the dialog is mounted already
- * open, and its loader only listened for it opening - courses and fields
- * stayed empty and the membership number was not filled in.
+ * Creating a member: the dialog is mounted already open, and has to load
+ * courses, fields and the next membership number then too.
  */
 test.describe('member create', () => {
   test('the dialog offers courses and fields and suggests the next membership number', async ({ page }) => {

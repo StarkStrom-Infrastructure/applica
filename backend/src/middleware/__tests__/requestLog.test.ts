@@ -37,7 +37,7 @@ describe('request log', () => {
     expect(entry.meta.url).toBe('http://portal.example.org/api/membership-applications/confirm?token=[redacted]')
   })
 
-  // The status route of #108, opened by the confirmation page
+  // The status route, opened by the confirmation page
   test('nor does it on the status route', async () => {
     const [line] = await logged(`/api/membership-applications/confirm/status?token=${TOKEN}`, 'HEAD')
 

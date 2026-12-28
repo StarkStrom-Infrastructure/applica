@@ -5,8 +5,8 @@ import { join } from 'node:path'
 /**
  * docker-compose.yml lists the backend's environment one by one, so a
  * variable set in .env only reaches the container if compose names it.
- * Forgetting one fails silently: TRUST_PROXY=true in .env did nothing for
- * months and every client shared one rate-limit bucket behind the proxy.
+ * Forgetting one fails silently: the backend runs on its default, whatever
+ * .env says.
  */
 
 const ROOT = join(import.meta.dir, '..', '..', '..')

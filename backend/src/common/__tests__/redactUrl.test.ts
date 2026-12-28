@@ -5,7 +5,7 @@ import { isSecretParam, redactUrl } from '../redactUrl'
 const TOKEN = 'not-a-real-token'
 
 describe('redactUrl', () => {
-  // The leak this guards: the confirmation link of a membership application
+  // The confirmation link of a membership application
   test('the confirmation token is masked, the path stays', () => {
     const url = `https://portal.example.org/api/membership-applications/confirm?token=${TOKEN}`
 

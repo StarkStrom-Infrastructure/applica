@@ -98,6 +98,21 @@ function parseAddress(address: string): Uint8Array | null {
   return parseIpv4(address) ?? parseIpv6(address)
 }
 
+/**
+ * What a limit counts by: the IPv4 address, or for IPv6 the /64. That is what
+ * one connection gets, and it can change its address within it at will.
+ */
+export function rateLimitKey(address: string): string {
+  const bytes = parseIpv6(address.split('%')[0]!)
+  if (!bytes) return address
+  // ::ffff:192.0.2.1 is an IPv4 client, not part of one large /64
+  if (bytes.subarray(0, 10).every((b) => b === 0) && bytes[10] === 0xff && bytes[11] === 0xff) {
+    return bytes.subarray(12).join('.')
+  }
+  const groups = [0, 2, 4, 6].map((i) => ((bytes[i]! << 8) | bytes[i + 1]!).toString(16))
+  return `${groups.join(':')}::/64`
+}
+
 /** "192.0.2.0/24", "2001:db8::/32" or a single address */
 export function parseNetwork(entry: string): Network | null {
   const [address, prefixPart] = entry.trim().split('/')

@@ -5,8 +5,7 @@ import { API } from '../helpers/api'
 
 /**
  * The whole way a member comes into being: the public form, the confirmation
- * mail, the board accepting it, and the evidence that goes back out. Every
- * step here has been broken at least once.
+ * mail, the board accepting it, and the evidence that goes back out.
  */
 test('an application travels from the public form to a member', async ({ page }) => {
   // The longest journey in the app: a public form, two mails, a login and
@@ -124,10 +123,8 @@ test('an application travels from the public form to a member', async ({ page })
     expect(link, 'confirmation link in the mail').toBeTruthy()
     const token = new URL(link as string).searchParams.get('token') as string
 
-    // What a mail scanner does before the applicant gets there - in
-    // production a HEAD like this once confirmed the application, and the
-    // applicant then saw "invalid link". The old API link is probed too,
-    // because mails sent before the button existed still point there.
+    // What a mail scanner does before the applicant gets there: none of it may
+    // confirm. The old API link is probed too, mails may still point there.
     const legacyLink = `${API}/membership-applications/confirm?token=${encodeURIComponent(token)}`
     for (const url of [link as string, legacyLink]) {
       await page.request.head(url, { maxRedirects: 0 })

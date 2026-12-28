@@ -17,13 +17,13 @@ function safeUrl(value: unknown): string | undefined {
 const { t, d } = useI18n()
 const { appVersion, appCommit } = useRuntimeConfig().public
 
-const REPO_URL = 'https://github.com/GoliathLabs/applica'
+const sourceUrl = useSourceUrl()
 const isRelease = /^v\d+\.\d+\.\d+/.test(appVersion)
 const shortCommit = appCommit.slice(0, 7)
 const versionUrl = isRelease
-  ? `${REPO_URL}/releases/tag/${appVersion}`
+  ? `${sourceUrl}/releases/tag/${appVersion}`
   : appCommit
-    ? `${REPO_URL}/commit/${appCommit}`
+    ? `${sourceUrl}/commit/${appCommit}`
     : null
 
 type LicenseEntry = {
@@ -124,7 +124,7 @@ const hasCustomLicense = computed(() =>
           <template #license>
             <a
               class="underline"
-              href="https://github.com/GoliathLabs/applica/blob/master/LICENSE"
+              :href="`${sourceUrl}/blob/master/LICENSE`"
               target="_blank"
             >{{ t('about.license.linkText') }}</a>
           </template>

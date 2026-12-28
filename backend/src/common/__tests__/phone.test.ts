@@ -33,7 +33,7 @@ describe('normalisePhone converts what is unambiguous', () => {
     ['0049 0151 2345678', '+491512345678', 'international-00'],
     ['0041 44 123 45 67', '+41441234567', 'international-00'],
     ['0043/1/2345678', '+4312345678', 'international-00'],
-    // a German mobile number without its 0 (the e2e fixture of #109)
+    // a German mobile number without its 0
     ['151 23456789', '+4915123456789', 'mobile-without-0'],
     ['1512345678', '+491512345678', 'mobile-without-0'],
     ['176 12345678', '+4917612345678', 'mobile-without-0'],

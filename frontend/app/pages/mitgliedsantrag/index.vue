@@ -129,6 +129,14 @@ function requireFields(...names: Array<keyof typeof form.value>): boolean {
   return Object.keys(next).length === 0
 }
 
+/** Shows the message on the first of these fields that looks like an address */
+function plainNames(names: Array<'firstName' | 'lastName' | 'emergencyContactName' | 'accountHolder'>): boolean {
+  const slashes = (name: string): boolean => name === 'emergencyContactName' || name === 'accountHolder'
+  const bad = names.find((name) => !isPlainName(form.value[name].trim(), { slashes: slashes(name) }))
+  if (bad) errors.value = { [bad]: t('application.errors.nameNoAddress') }
+  return !bad
+}
+
 function validateStep(): boolean {
   if (step.value === 0) {
     if (
@@ -149,6 +157,7 @@ function validateStep(): boolean {
     ) {
       return false
     }
+    if (!plainNames(['firstName', 'lastName'])) return false
     if (isOtherFaculty.value && !form.value.facultyOther.trim()) {
       errors.value = { facultyOther: t('application.errors.required') }
       return false
@@ -173,6 +182,7 @@ function validateStep(): boolean {
   }
 
   if (step.value === 1) {
+    if (!plainNames(['emergencyContactName'])) return false
     // Optional, but name and phone only together
     const hasName = Boolean(form.value.emergencyContactName.trim())
     const hasPhone = Boolean(form.value.emergencyContactPhone.trim())
@@ -191,6 +201,7 @@ function validateStep(): boolean {
     if (!requireFields('accountHolder', 'iban', 'bic')) {
       return false
     }
+    if (!plainNames(['accountHolder'])) return false
     const iban = validateIbanFormat(form.value.iban)
     if (!iban.valid) {
       errors.value = { iban: iban.error || t('validation.iban.invalid') }
@@ -248,11 +259,11 @@ async function submit(): Promise<void> {
     })
     submittedTo.value = form.value.emailPrivate
   } catch (err: unknown) {
-    const data = (err as { data?: { errors?: Array<{ path: string; message: string }>; message?: string } })?.data
+    const { data, statusCode } = err as { data?: { errors?: Array<{ path: string; message: string }>; message?: string }; statusCode?: number }
     if (data?.errors?.length) {
       errors.value = Object.fromEntries(data.errors.map((e) => [e.path, e.message]))
     }
-    notify.error(data?.message || t('application.errors.submitFailed'))
+    notify.error(statusCode === 429 ? t('application.errors.tooMany') : data?.message || t('application.errors.submitFailed'))
   } finally {
     // The token was spent whatever the outcome; a retry needs a fresh one
     if (!submittedTo.value) captcha.value?.reset()

@@ -7,12 +7,12 @@
 const { imprintUrl, privacyUrl } = useRuntimeConfig().public
 const { t } = useI18n()
 
-const SOURCE_URL = 'https://github.com/GoliathLabs/applica'
+const sourceUrl = useSourceUrl()
 </script>
 
 <template>
   <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 mt-6 text-xs text-text-secondary">
-    <a class="underline text-text-secondary hover:text-text-color" :href="SOURCE_URL" target="_blank" rel="noopener">{{ t('common.legal.source') }}</a>
+    <a class="underline text-text-secondary hover:text-text-color" :href="sourceUrl" target="_blank" rel="noopener">{{ t('common.legal.source') }}</a>
     <a v-if="imprintUrl" class="underline text-text-secondary hover:text-text-color" :href="imprintUrl" target="_blank" rel="noopener">
       {{ t('common.legal.imprint') }}
     </a>

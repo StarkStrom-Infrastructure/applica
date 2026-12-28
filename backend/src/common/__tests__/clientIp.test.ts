@@ -28,8 +28,8 @@ describe('trustProxy', () => {
 })
 
 describe('clientIp without a trusted proxy', () => {
-  // The hole fixed in #84: the header is free for anyone to set, so every
-  // per-IP limit could be walked around by varying it
+  // The header is free for anyone to set, so it must not steer the per-IP
+  // limits
   test('X-Forwarded-For is ignored', () => {
     const ip = clientIp(contextWith({ 'x-forwarded-for': '1.2.3.4' }))
     expect(ip).not.toBe('1.2.3.4')

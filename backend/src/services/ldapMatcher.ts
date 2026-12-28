@@ -104,7 +104,7 @@ export async function bulkLinkMembers(
         linked.push(memberId)
         logger.info('Member linked to LDAP user', { memberId, ldapUid })
         // Note: LDAP attributes are NOT synced during auto-linking to avoid overwriting
-        // existing LDAP data (e.g., ExampleClub mail). Manual sync can be done in the
+        // existing LDAP data (e.g., club mail). Manual sync can be done in the
         // admin UI if needed.
       }
     } catch (err) {

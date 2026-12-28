@@ -106,7 +106,9 @@ describe('buildReport', () => {
     const r = buildReport(
       { users: [slack('U1', 'jose.mueller@club.example'), slack('U2', 'sam.lee@club.example')], fetchedAt: at },
       [named('José', 'Müller'), named('Sam', 'Lee'), named('Sam', 'Lee')],
-      today
+      today,
+      false,
+      'club.example'
     )
     expect(r.slackWithoutMembership.map((a) => a.email)).toEqual(['sam.lee@club.example'])
     expect(r.membersWithoutSlack.map((m) => m.name)).toEqual(['Sam Lee', 'Sam Lee'])
@@ -143,10 +145,17 @@ describe('buildReport', () => {
 
   test('a club address is not given to a namesake of an ended member', () => {
     const named = (end: string | null): MemberRow => ({ ...member('Sam', null, end), lastName: 'Lee' })
-    const r = buildReport({ users: [slack('U1', 'sam.lee@club.example')], fetchedAt: at }, [named('2024-01-01'), named(null)], today)
+    const r = buildReport({ users: [slack('U1', 'sam.lee@club.example')], fetchedAt: at }, [named('2024-01-01'), named(null)], today, false, 'club.example')
     expect(r.slackWithoutMembership).toHaveLength(1)
-    const alone = buildReport({ users: [slack('U1', 'sam.lee@club.example')], fetchedAt: at }, [named('2024-01-01')], today)
+    const alone = buildReport({ users: [slack('U1', 'sam.lee@club.example')], fetchedAt: at }, [named('2024-01-01')], today, false, 'club.example')
     expect(alone.slackWithoutMembership.map((a) => a.endDate)).toEqual(['2024-01-01'])
+  })
+
+  test('no club address is guessed without a mail domain', () => {
+    const row = { ...member('Sam', null), lastName: 'Lee' }
+    const r = buildReport({ users: [slack('U1', 'sam.lee@club.example')], fetchedAt: at }, [row], today)
+    expect(r.slackWithoutMembership).toHaveLength(1)
+    expect(r.membersWithoutSlack).toHaveLength(1)
   })
 
   test('degraded LDAP is passed through', () => {

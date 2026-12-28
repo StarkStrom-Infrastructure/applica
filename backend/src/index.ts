@@ -15,6 +15,7 @@ import { ZodError } from 'zod';
 
 import { logger as appLogger } from './common/logger'
 import { getConfig } from './config'
+import { publishedDataKeyWarning } from './common/publishedSecrets'
 import { verifyMailServer } from './services/emailService'
 import { authMode, oidcEnabled, oidcConfig } from './auth/oidc'
 import { checkLegalTexts } from './services/legalTexts'
@@ -42,6 +43,9 @@ if (config.isProduction && !config.http.trustProxy) {
 if (config.isProduction && !config.ldap.url.startsWith('ldaps://') && !config.ldap.startTls) {
   appLogger.error('LDAP_URL is not using ldaps:// and LDAP_START_TLS is not set in production; LDAP traffic (including bind passwords) will be sent in cleartext')
 }
+
+const dataKeyWarning = config.isProduction ? publishedDataKeyWarning(config.dataEncryptionKey) : null
+if (dataKeyWarning) appLogger.error(dataKeyWarning)
 
 // Deletes membership applications that were never confirmed or were
 // rejected long ago (docs/6-membership-application.md)
@@ -96,8 +100,8 @@ const MAX_BODY_BYTES = 50 * 1024 * 1024
 
 const FRONTEND_ORIGINS = config.http.frontendOrigins
 
-// CORS: Allow no-origin requests (curl, server-to-server, non-browser clients)
-// Set ALLOW_NO_ORIGIN=false in production if you want to restrict to browsers only
+// CORS headers for requests without an Origin (curl, server-to-server). Not an
+// access control: with ALLOW_NO_ORIGIN=false they are still served.
 const ALLOW_NO_ORIGIN = config.http.allowNoOrigin
 
 // Log configured origins at startup to aid debugging in production

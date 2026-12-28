@@ -1,4 +1,4 @@
-import { describe, expect, test, beforeEach, afterAll } from 'bun:test'
+import { describe, expect, test, spyOn, beforeEach, afterAll } from 'bun:test'
 import { resetConfig } from '../../config'
 import { Hono } from 'hono'
 import { signToken } from '../../common/jwt'
@@ -68,7 +68,8 @@ globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit): Pro
 }) as typeof fetch
 
 const { slack } = await import('../index')
-const { resetSlackSnapshot } = await import('../../services/slackReport')
+const { resetSlackSnapshot, startSlackJob, refreshSlack } = await import('../../services/slackReport')
+const { logger } = await import('../../common/logger')
 const { flushAuditLog } = await import('../../services/auditLog')
 const app = new Hono().basePath('/api')
 app.route('/', slack.app)
@@ -170,5 +171,34 @@ describe('/slack', () => {
     expect(body.report?.emailsMissing).toBe(true)
     expect(body.report?.slackWithoutMembership).toEqual([])
     expect(body.report?.membersWithoutSlack).toEqual([])
+  })
+})
+
+describe('startSlackJob', () => {
+  const warnings = async (mailDomain: string | undefined): Promise<string[]> => {
+    const before = process.env['ORG_MAIL_DOMAIN']
+    if (mailDomain === undefined) delete process.env['ORG_MAIL_DOMAIN']
+    else process.env['ORG_MAIL_DOMAIN'] = mailDomain
+    enable()
+    const warn = spyOn(logger, 'warn').mockImplementation(() => undefined)
+    try {
+      const timer = startSlackJob()
+      if (timer) clearInterval(timer)
+      await refreshSlack()
+      return warn.mock.calls.map((c) => String(c[0]))
+    } finally {
+      warn.mockRestore()
+      if (before === undefined) delete process.env['ORG_MAIL_DOMAIN']
+      else process.env['ORG_MAIL_DOMAIN'] = before
+      resetConfig()
+    }
+  }
+
+  test('warns once when ORG_MAIL_DOMAIN is not set', async () => {
+    expect((await warnings(undefined)).filter((m) => m.includes('ORG_MAIL_DOMAIN'))).toHaveLength(1)
+  })
+
+  test('is quiet with a mail domain', async () => {
+    expect(await warnings('example.org')).toEqual([])
   })
 })

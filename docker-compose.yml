@@ -19,15 +19,18 @@ services:
       - NUXT_PUBLIC_IMPRINT_URL=${IMPRINT_URL}
       - NUXT_PUBLIC_PRIVACY_URL=${PRIVACY_URL}
       - NUXT_PUBLIC_STATUTES_URL=${STATUTES_URL:-}
+      # Source link of the app (GPL); set it if you run a modified version
+      - NUXT_PUBLIC_SOURCE_URL=${SOURCE_URL:-}
       - NUXT_PUBLIC_CAPTCHA_PROVIDER=${CAPTCHA_PROVIDER:-none}
       # API address for server-side rendering; empty = the public one
       - NUXT_API_BASE_URL=${NUXT_API_BASE_URL:-}
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.mitgliederportal.entrypoints=anubis"
+      - "traefik.http.routers.mitgliederportal.entrypoints=https"
+      - "traefik.http.routers.mitgliederportal.tls=true"
+      - "traefik.http.routers.mitgliederportal.tls.certresolver=http"
       - "traefik.http.routers.mitgliederportal.rule=Host(`${APP_HOST:-mitglieder.example.org}`)"
       - "traefik.http.routers.mitgliederportal.service=mitgliederportal"
-#      - "traefik.http.routers.mitgliederportal.middlewares=default@file"
       - "traefik.http.services.mitgliederportal.loadbalancer.server.port=3000"
       - "traefik.docker.network=proxy"
     networks:
@@ -110,6 +113,7 @@ services:
       - OIDC_ALLOW_INSECURE=${OIDC_ALLOW_INSECURE:-false}
       - OIDC_BUTTON_LABEL=${OIDC_BUTTON_LABEL:-}
       - COOKIE_DOMAIN=${COOKIE_DOMAIN:-}
+      - ALLOW_PUBLISHED_SECRETS=${ALLOW_PUBLISHED_SECRETS:-false}
       - DATA_ENCRYPTION_KEY=${DATA_ENCRYPTION_KEY}
       # The club's declaration texts, mounted below (docs/6-membership-application.md)
       - LEGAL_TEXTS_DIR=${LEGAL_TEXTS_DIR:-/legal-texts}
@@ -147,7 +151,9 @@ services:
       - RATE_LIMIT_MAX=${RATE_LIMIT_MAX:-}
       - RATE_LIMIT_WINDOW_MS=${RATE_LIMIT_WINDOW_MS:-}
       - LOGIN_RATE_LIMIT=${LOGIN_RATE_LIMIT:-}
+      - LOGIN_ACCOUNT_FAILURE_LIMIT=${LOGIN_ACCOUNT_FAILURE_LIMIT:-}
       - APPLICATION_RATE_LIMIT=${APPLICATION_RATE_LIMIT:-}
+      - APPLICATION_TOTAL_RATE_LIMIT=${APPLICATION_TOTAL_RATE_LIMIT:-}
       - APPLICATION_CONFIRM_RATE_LIMIT=${APPLICATION_CONFIRM_RATE_LIMIT:-}
       - CAPTCHA_CHALLENGE_RATE_LIMIT=${CAPTCHA_CHALLENGE_RATE_LIMIT:-}
       - RATE_LIMIT_TRUSTED_NETWORKS=${RATE_LIMIT_TRUSTED_NETWORKS:-}
@@ -182,7 +188,6 @@ services:
       - "traefik.http.routers.bwapi.tls=true"
       - "traefik.http.routers.bwapi.tls.certresolver=http"
       - "traefik.http.routers.bwapi.service=bwapi"
-      - "traefik.http.routers.bwapi.middlewares=default@file"
       - "traefik.http.services.bwapi.loadbalancer.server.port=8080"
       - "traefik.docker.network=proxy"
 

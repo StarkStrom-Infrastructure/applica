@@ -96,7 +96,7 @@ describe('editing a member', () => {
     expect(edit(importedMember({ iban: 'DE89 **** 3000' }), true)).toEqual([])
   })
 
-  // The board's case: the phone number was stored without the country code
+  // A phone number stored without the country code
   test('a phone number without country code is flagged at its field', () => {
     expect(edit(importedMember({ phoneMobile: '0151 1234567', iban: 'DE89370400440532013000' }))).toEqual([
       { field: 'phoneMobile', key: 'members.form.errors.invalidPhoneFormat' },

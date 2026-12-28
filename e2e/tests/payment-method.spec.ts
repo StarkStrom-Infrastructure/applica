@@ -3,7 +3,7 @@ import { useGerman, rowAction, failOnConsoleErrors, expectNoConsoleErrors, colle
 import { recreateTransferMember, getMember, TRANSFER_MEMBER } from '../helpers/api'
 
 /**
- * A member without bank details (ExampleClub, 18.10.2026): paying by
+ * A member without bank details: paying by
  * transfer hides the bank fields, deletes what was stored, and keeps the
  * member out of the SEPA runs.
  */

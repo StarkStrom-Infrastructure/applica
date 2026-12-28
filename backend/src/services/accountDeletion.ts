@@ -329,10 +329,16 @@ export function accountDeletionConfig(): AccountDeletionConfig {
   return getConfig().accountDeletion
 }
 
-/** null when off; otherwise the counts, and in enforce mode the deletions as well */
+export type EligibleAccount = { uid: string; endDate: string }
+
+/**
+ * null when off; otherwise the counts, and in enforce mode the deletions as well.
+ * `onEligible` gets the accounts that qualify, for the terminal only: never log them.
+ */
 export async function runAccountDeletion(
   config: AccountDeletionConfig = accountDeletionConfig(),
-  now = new Date()
+  now = new Date(),
+  onEligible?: (accounts: EligibleAccount[]) => void
 ): Promise<AccountDeletionResult | null> {
   if (config.mode === 'off') return null
   const mode = config.mode
@@ -366,6 +372,7 @@ export async function runAccountDeletion(
       else result[verdict.reason]++
     }
     result.eligible = eligible.length
+    onEligible?.(eligible.map((r) => ({ uid: r.ldapUid, endDate: r.endDate as string })))
 
     if (mode === 'enforce') {
       let attempted = 0

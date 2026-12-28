@@ -17,7 +17,7 @@ export function firstNameMatches(member: MemberIdentity, ldapUser: LdapUser): bo
 /**
  * Generate proposed LDAP UID from member name
  * Format: first letter of firstName + lastName (lowercase)
- * Example: Erika Mustermann -> emustermann
+ * Example: John Doe -> jdoe
  */
 function generateProposedLdapUid(firstName: string, lastName: string): string {
   const firstLetter = firstName.charAt(0).toLowerCase()

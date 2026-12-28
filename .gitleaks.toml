@@ -4,7 +4,7 @@ title = "applica gitleaks configuration"
 [extend]
 useDefault = true
 
-[allowlist]
+[[allowlists]]
 description = "Generated files, and the deliberately public dev/test values"
 paths = [
   '''(^|/)bun\.lock$''',
@@ -14,9 +14,13 @@ paths = [
   '''^\.env\.test$''',
   '''^backend/\.env\.development$''',
 ]
-# A random-looking fake token in two test files, replaced by an obviously
-# fake one in the next commit. Allowlisted by commit, not by path, so those
-# files stay scanned.
-commits = [
-  '7d2639adc013b3541e99e2138e1e9bd77af3d651',
+
+[[allowlists]]
+# A random-looking fake token in an earlier version of two log redaction tests.
+# Only this rule is off for them, every other rule still scans them.
+description = "Fake token in the log redaction tests"
+targetRules = ["generic-api-key"]
+paths = [
+  '''^backend/src/middleware/__tests__/requestLog\.test\.ts$''',
+  '''^backend/src/common/__tests__/redactUrl\.test\.ts$''',
 ]

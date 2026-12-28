@@ -48,12 +48,11 @@ const onSubmit = handleSubmit(async (values) => {
     navigateTo('/');
   } catch (error) {
     // Only the status: the fetch error also carries the request body (password)
-    logger.warn("Login failed", { status: (error as { statusCode?: number })?.statusCode });
+    const status = (error as { statusCode?: number })?.statusCode;
+    logger.warn("Login failed", { status });
     resetForm();
-    setErrors({
-      userName: t('login.errors.invalidCredentials'),
-      password: t('login.errors.invalidCredentials'),
-    });
+    const message = t(status === 429 ? 'login.errors.tooManyAttempts' : 'login.errors.invalidCredentials');
+    setErrors({ userName: message, password: message });
   }
 });
 </script>

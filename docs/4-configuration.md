@@ -78,7 +78,8 @@ Applica cannot undo a deletion: restore the entry from an LDAP backup. The deact
 cleaned up separately; with the uid cleared, the later deletion of the member record does not remove it.
 
 `db:account-lifecycle rollback <uid>` is not permanent: the lifecycle job locks the account again on its next run. To keep
-an account, add it to `LDAP_MEMBER_GROUP_KEEP_UIDS`. By hand: `bun run db:account-lifecycle delete-report`.
+an account, add it to `LDAP_MEMBER_GROUP_KEEP_UIDS`. By hand: `bun run db:account-lifecycle delete-report` (counts) and `delete-list` (the accounts that qualify now: uid and
+end date). Check that list before switching to `enforce`: a record linked to the wrong account is not noticed otherwise.
 
 ### Group management
 
@@ -137,17 +138,21 @@ LDAP_MANAGED_GROUPS=cn=Design,ou=group,dc=example,dc=org|cn=design-leads,ou=grou
 | `ACCOUNT_DELETE_MAX_PER_RUN` | `5` | Deletions in any 24 hours, counted from the audit log over all runs (restarts, by hand), at most `25` |
 | `AUDIT_LOG_RETENTION_MONTHS` | `24` | Months after which entries of the persistent audit log (`audit_log` table) are deleted by the daily retention job. At least `1` |
 | `LEGAL_TEXTS_DIR` | built-in samples (development only) | Directory with the club's legal declaration texts: `declarations.json` (current version, contains its `version`) and `declarations-archive/<version>.json` for every earlier version. Read and validated once at startup. **Required in production**: the built-in texts are samples for a fictional club and the backend refuses to start with them. The bundled compose file mounts `LEGAL_TEXTS_HOST_DIR` (default `./legal-texts`) at `/legal-texts`. See [The declarations](6-membership-application.md#the-declarations) |
+| `ALLOW_PUBLISHED_SECRETS` | `false` | In production the backend refuses to start when `JWT_SECRET` or `LDAP_ADMIN_PASSWORD` is a value published in this repository; `true` lifts that. Meant for the test stack. A published `DATA_ENCRYPTION_KEY` does not stop the start but is logged as an error each time, see [Secrets](5-deployment.md) |
 
 ### Rate limits
 
-Every limit counts per client address.
+Every limit but the total counts per client address; an IPv6 client counts by
+its /64.
 
 | Variable | Default | Applies to |
 | --- | --- | --- |
 | `RATE_LIMIT_MAX` | `60` | Requests per window, across the whole API |
 | `RATE_LIMIT_WINDOW_MS` | `60000` | Length of that window in milliseconds |
 | `LOGIN_RATE_LIMIT` | `10` | Login attempts a minute |
+| `LOGIN_ACCOUNT_FAILURE_LIMIT` | `10` | Failed password logins of one account in 15 minutes, from all addresses. Above it, an address that itself failed 3 times for that account is refused until the window ends; other addresses keep their 3 attempts. So the failures of others do not keep the owner out, unless they share the owner's address. **Only with `TRUST_PROXY=true`**: otherwise addresses cannot be told apart and nothing is refused per account. Trusted networks are exempt |
 | `APPLICATION_RATE_LIMIT` | `5` | Applications submitted an hour |
+| `APPLICATION_TOTAL_RATE_LIMIT` | `60` | Applications stored an hour from all addresses together; `0` turns it off. Once reached, everyone outside the trusted networks is turned away until the hour ends, so a flood also holds up real applicants. Dropped duplicates and rejected requests do not count |
 | `APPLICATION_CONFIRM_RATE_LIMIT` | `20` | Confirmation attempts an hour - opening the confirmation page and pressing its button count one each; HEAD requests of mail scanners don't count |
 | `CAPTCHA_CHALLENGE_RATE_LIMIT` | `60` | Captcha challenges handed out an hour |
 | `RATE_LIMIT_TRUSTED_NETWORKS` | empty | Addresses and CIDR ranges that skip all of the above |
@@ -206,7 +211,7 @@ default.
 | `CAPTCHA_ALTCHA_COST` | `2000` | How much work the browser does. About 1-2 seconds on a laptop; raise it to make mass submissions dearer, at the cost of slow phones. |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | required for Turnstile | From the Cloudflare dashboard |
 
-**`altcha`** runs entirely on our own servers: the browser solves a small
+**`altcha`** is recommended for a form open to the internet. It runs entirely on our own servers: the browser solves a small
 proof-of-work puzzle, nothing is loaded from a third party and no data about
 the visitor leaves the club. It needs no entry in the privacy declaration and
 no consent. It stops scripted mass submissions; it does not stop someone
@@ -273,7 +278,7 @@ login attempt.
 | --- | --- | --- |
 | `JWT_SECRET` | required in production | Secret for the login tokens, at least 32 bytes (`openssl rand -base64 48`). Without it, or with a shorter one, the backend exits in production. |
 | `FRONTEND_ORIGIN` | `http://localhost:3000` | Allowed CORS origin(s), comma-separated. The first one is the portal's public address, used for links in mails. |
-| `ALLOW_NO_ORIGIN` | `true` | Accept requests without an `Origin` header (curl, server-to-server). Set to `false` to allow browsers only. |
+| `ALLOW_NO_ORIGIN` | `true` | Send CORS headers to requests without an `Origin` header (curl, server-to-server). Not an access control: they are served either way. |
 
 ### Mail
 
@@ -316,7 +321,7 @@ membership (to deactivate by hand, which also keeps a free or nonprofit
 workspace under its member limit) and which active members are not in Slack
 (to invite). Applica only reads; deactivating and inviting happen in Slack's
 admin UI. Accounts are matched by email address (trimmed and lower case, no plus-address or Gmail-dot normalisation; a guest account with a member's address counts as being in Slack) against the member's
-private and university address, the `mail` and `mailAlias` attributes of the linked LDAP account and the club address `vorname.nachname@club.example` (only if unique). Unmatched accounts and members with the same unique name are listed as "Likely matches" for review and are not counted as matched. Ended memberships count from the day
+private and university address, the `mail` and `mailAlias` attributes of the linked LDAP account and the club address `first.last@ORG_MAIL_DOMAIN` (not guessed if unset; only if unique). Unmatched accounts and members with the same unique name are listed as "Likely matches" for review and are not counted as matched. Ended memberships count from the day
 after the end date. Bots, Slackbot and deactivated accounts are ignored; guests
 are listed separately. Only the Slack user id, names, email and flags are kept,
 in memory (lost on restart, fetched again at startup).
@@ -348,7 +353,7 @@ frontend reads the display values from `GET /api/public/settings`.
 | `ORG_SHORT_NAME` | `ORG_NAME` | Short form for greetings. |
 | `ORG_ADDRESS` | none | One line. Printed in the PDF header. |
 | `ORG_LOGO_PATH` | none | PNG or JPEG file (at most 1 MB) for the PDF header and, via `GET /api/public/logo`, the portal header. Checked at startup: it must exist, be readable and start with PNG/JPEG magic bytes. Typically mounted next to the legal texts, e.g. `/legal-texts/logo.png`. Unset: no logo. |
-| `ORG_MAIL_DOMAIN` | none | Domain of generated LDAP addresses (`first.last@domain`) and of the "club mail" filter. Unset: no address is suggested, the filter uses the mail flag only. |
+| `ORG_MAIL_DOMAIN` | none | Domain of generated LDAP addresses (`first.last@domain`), of the "club mail" filter and of the Slack comparison's address guess. Unset: no address is suggested or guessed, the filter uses the mail flag only. |
 | `SEPA_CREDITOR_ID` | none | SEPA creditor ID, e.g. `DE98ZZZ09999999999` (format is checked). Unset: the application PDF leaves the row out. |
 | `SEPA_CREDITOR_NAME` | `ORG_NAME` | Payee in the direct-debit mandate. |
 | `SEPA_MANDATE_PREFIX` | `ORG_SHORT_NAME` in capitals, A-Z0-9 only | Prefix of the mandate reference (`<prefix><membership number>`). |
@@ -379,6 +384,7 @@ frontend reads the display values from `GET /api/public/settings`.
 | `NUXT_API_BASE_URL` | Optional. API URL for requests the frontend server makes itself (server-side rendering), when the public URL isn't reachable from there - e.g. `http://backend:8080/api` inside Docker. Defaults to the public URL. |
 | `NUXT_PUBLIC_IMPRINT_URL`, `NUXT_PUBLIC_PRIVACY_URL` | Imprint and privacy policy of the club, shown in the footer and on the application form. Required by law once the form is public; in production the frontend refuses to start without `NUXT_PUBLIC_PRIVACY_URL`; the imprint link is left out when not configured. `docker-compose.yml` sets them from `IMPRINT_URL` / `PRIVACY_URL`. |
 | `NUXT_PUBLIC_STATUTES_URL` | Deprecated, removed in the next release: use `STATUTES_URL` (backend). Still used when the backend has none. |
+| `NUXT_PUBLIC_SOURCE_URL` | Source code of the running app, linked in the footers and on the About page (GPL). Set it if you run a modified version, as a GitHub-style repository URL; default: the project's repository. `docker-compose.yml` sets it from `SOURCE_URL`. |
 | `NUXT_PUBLIC_CAPTCHA_PROVIDER` | Same value as the backend's `CAPTCHA_PROVIDER`; it only decides what the frontend's Content-Security-Policy lets through (ALTCHA worker, Turnstile). `docker-compose.yml` sets it from `CAPTCHA_PROVIDER`. |
 
 ## Deployment

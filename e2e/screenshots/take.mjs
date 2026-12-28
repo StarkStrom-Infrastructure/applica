@@ -454,7 +454,7 @@ async function mailLink(email) {
 
 async function drawOnPad(page) {
   await page.waitForTimeout(800)
-  // The pad must size itself when the dialog opens (#222): fail if the canvas is still 0 px wide
+  // The pad must size itself when the dialog opens: fail if the canvas is still 0 px wide
   const w = await page.locator('canvas').evaluate((c) => c.width)
   if (!(w > 0)) throw new Error(`signature canvas has width ${w}`)
   const canvas = page.locator('canvas')

@@ -4,9 +4,8 @@ import { useGerman, rowAction, failOnConsoleErrors, expectNoConsoleErrors } from
 import { recreateLegacyMember, LEGACY_MEMBER } from '../helpers/api'
 
 /**
- * Editing a member the CSV import left incomplete. The board's case from
- * 16.10.2026: changing the IBAN of such a member did nothing, and the form
- * didn't say why.
+ * Editing a member the CSV import left incomplete. The form has to name
+ * the field that keeps a change from being saved.
  */
 test.describe('member edit', () => {
   test.beforeAll(async ({ request }) => {

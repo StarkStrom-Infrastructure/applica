@@ -5,6 +5,6 @@
 # Adjust container_name to match your compose project.
 source: docker
 container_name:
-  - applica-backend
+  - backend
 labels:
   type: applica

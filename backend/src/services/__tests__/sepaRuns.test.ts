@@ -469,7 +469,12 @@ describe.skipIf(!TEST_DB)('SEPA runs in PostgreSQL (TEST_DATABASE_URL)', () => {
     await db.update(schema.sepaRunItems).set({ prenotifyClaimedAt: new Date() }).where((await import('drizzle-orm')).isNull(schema.sepaRunItems.prenotifiedAt))
     sendMail.mockClear()
     expect(await runs.resumePrenotifications(0)).toEqual([run.id])
-    for (let i = 0; i < 60 && (await runs.getRun(run.id)).run.status !== 'prenotified'; i++) await Bun.sleep(50)
+    // The worker sets the status first and releases its lock after that
+    const done = async (): Promise<boolean> => {
+      const { status, prenotifying } = (await runs.getRun(run.id)).run
+      return status === 'prenotified' && !prenotifying
+    }
+    for (let i = 0; i < 60 && !(await done()); i++) await Bun.sleep(50)
     expect((await runs.getRun(run.id)).run).toMatchObject({ status: 'prenotified', prenotifying: false })
     expect(sendMail).toHaveBeenCalledTimes(1)
     // Nothing left to resume

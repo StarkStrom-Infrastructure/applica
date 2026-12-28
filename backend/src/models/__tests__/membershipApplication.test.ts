@@ -1,15 +1,15 @@
 import { describe, expect, test } from 'bun:test'
 import { InsertMembershipApplication } from '../membershipApplication'
+import { syntheticPng } from '../../__tests__/fixtures'
 
-/** Magic + IHDR only: the schema checks the header, it does not decode */
+/** A real image; sizes beyond the caps are only claimed in the header */
 function pngDataUrl(width: number, height: number, magic = true): string {
-  const head = Buffer.alloc(8 + 8 + 13)
-  if (magic) Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(head, 0)
-  head.writeUInt32BE(13, 8)
-  head.write('IHDR', 12, 'ascii')
-  head.writeUInt32BE(width, 16)
-  head.writeUInt32BE(height, 20)
-  return `data:image/png;base64,${head.toString('base64')}`
+  const fits = width <= 3000 && height <= 1500
+  const png = syntheticPng(fits ? width : 1, fits ? height : 1)
+  png.writeUInt32BE(width, 16)
+  png.writeUInt32BE(height, 20)
+  if (!magic) png[0] = 0
+  return `data:image/png;base64,${png.toString('base64')}`
 }
 
 const valid = {
@@ -93,5 +93,17 @@ describe('InsertMembershipApplication', () => {
   test('data that is not a PNG is rejected', () => {
     const result = InsertMembershipApplication.safeParse({ ...valid, signaturePng: pngDataUrl(600, 200, false) })
     expect(result.success).toBe(false)
+  })
+})
+
+describe('names on the public form', () => {
+  test.each(['firstName', 'lastName', 'accountHolder', 'emergencyContactName'])('%s must not look like an address', (field) => {
+    const result = InsertMembershipApplication.safeParse({ ...valid, [field]: 'www.example.org' })
+    expect(result.success).toBe(false)
+    expect(result.error?.issues.map((i) => i.path.join('.'))).toEqual([field])
+  })
+
+  test('real names with punctuation and accents pass', () => {
+    expect(InsertMembershipApplication.safeParse({ ...valid, firstName: 'Zoë-Marie J.', lastName: "St. John O'Neill" }).success).toBe(true)
   })
 })

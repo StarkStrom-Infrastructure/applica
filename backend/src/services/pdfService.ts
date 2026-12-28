@@ -169,7 +169,14 @@ function drawSignatureImage(doc: PDFKit.PDFDocument, signaturePng: string | null
   try {
     // Recoloured to black: signatures drawn before the pen colour was
     // fixed followed the page theme and are white in dark mode
-    const signature = blackenPngInk(Buffer.from(signaturePng.split(',')[1], 'base64'))
+    const signature = blackenPngInk(Buffer.from(signaturePng.split(',')[1] ?? '', 'base64'))
+    // Never hand the original to pdfkit: it decodes whatever it is given
+    if (!signature) {
+      // The record id only; the image itself stays in the database
+      logger.warn('Stored signature cannot be displayed, left out of the PDF', logContext)
+      doc.font('Helvetica').fontSize(9).text('-', 50)
+      return
+    }
     const top = doc.y + 4
     doc.image(signature, 50, top, { fit: [SIGNATURE_WIDTH, SIGNATURE_HEIGHT] })
     const baseline = top + SIGNATURE_HEIGHT + 4

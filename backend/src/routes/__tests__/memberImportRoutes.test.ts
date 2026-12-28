@@ -126,7 +126,8 @@ describe('member CSV import routes are board-only', () => {
     const res = await send('GET', '/api/members/import/template', 'boss')
     expect(res.status).toBe(200)
     expect(res.headers.get('content-disposition')).toContain('attachment')
-    const text = await res.text()
+    // Response.text() drops the byte order mark, so look at the bytes
+    const text = Buffer.from(await res.arrayBuffer()).toString('utf8')
     expect(text.startsWith('\uFEFFMitgliedsnummer;Vorname;Nachname')).toBe(true)
   })
 

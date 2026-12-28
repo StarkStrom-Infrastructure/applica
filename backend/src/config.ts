@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { statSync, openSync, readSync, closeSync } from 'node:fs'
 import { isValidBIC, isValidIBAN } from 'ibantools'
 import { jwtSecretProblem } from './common/jwt'
+import { publishedSecrets } from './common/publishedSecrets'
 import { normalizeDn } from './common/dn'
 import { managedGroupProblems, parseManagedGroups } from './common/managedGroups'
 
@@ -235,11 +236,15 @@ const schema = z.object({
   RATE_LIMIT_TRUSTED_NETWORKS: withDefault(''),
   JWT_SECRET: optional,
   DATA_ENCRYPTION_KEY: optional,
+  // For the test stack, which runs the production image with the values of .env.test
+  ALLOW_PUBLISHED_SECRETS: flag(false),
 
   RATE_LIMIT_WINDOW_MS: int(1, 60_000),
   RATE_LIMIT_MAX: int(1, 60),
   LOGIN_RATE_LIMIT: int(1, 10),
+  LOGIN_ACCOUNT_FAILURE_LIMIT: int(1, 10),
   APPLICATION_RATE_LIMIT: int(1, 5),
+  APPLICATION_TOTAL_RATE_LIMIT: int(0, 60),
   APPLICATION_CONFIRM_RATE_LIMIT: int(1, 20),
   CAPTCHA_CHALLENGE_RATE_LIMIT: int(1, 60),
 
@@ -424,7 +429,9 @@ function build(v: Parsed, isProduction: boolean) {
       windowMs: v.RATE_LIMIT_WINDOW_MS,
       max: v.RATE_LIMIT_MAX,
       login: v.LOGIN_RATE_LIMIT,
+      loginAccountFailures: v.LOGIN_ACCOUNT_FAILURE_LIMIT,
       application: v.APPLICATION_RATE_LIMIT,
+      applicationTotal: v.APPLICATION_TOTAL_RATE_LIMIT,
       applicationConfirm: v.APPLICATION_CONFIRM_RATE_LIMIT,
       captchaChallenge: v.CAPTCHA_CHALLENGE_RATE_LIMIT,
     },
@@ -514,6 +521,13 @@ function crossChecks(v: Parsed, isProduction: boolean, problems: ConfigProblem[]
   else {
     const problem = jwtSecretProblem(v.JWT_SECRET)
     if (problem) strict('JWT_SECRET', 'is shorter than 32 bytes (openssl rand -base64 48)')
+  }
+
+  if (isProduction && !v.ALLOW_PUBLISHED_SECRETS) {
+    // The data key cannot be changed once data is stored: src/index.ts logs it
+    for (const name of publishedSecrets(v).filter((n) => n !== 'DATA_ENCRYPTION_KEY')) {
+      problems.push({ name, message: 'is a value published in the repository; set your own' })
+    }
   }
 
   if (!v.DATA_ENCRYPTION_KEY) strict('DATA_ENCRYPTION_KEY', 'is not set; membership applications will fail')

@@ -152,7 +152,13 @@ The public endpoints are the first ones reachable without a login, so:
   per hour, 20 confirmation attempts - status lookups and button presses;
   `HEAD` requests are not counted)
 - a honeypot field plus a minimum fill-in time against bots
-- optionally a captcha (`CAPTCHA_PROVIDER`, see the configuration page)
+- an hourly limit on submissions from all addresses together
+  (`APPLICATION_TOTAL_RATE_LIMIT`)
+- names that look like a web or mail address are refused: they end up in mails
+  from the club. This is best effort: only common domain endings are known, and
+  a title such as `Dr.` before one is read as a title
+- a captcha, `altcha` recommended (`CAPTCHA_PROVIDER`, see the configuration
+  page)
 - the body size limit that already exists, lowered for these routes
 - the confirmation token only as a hash in the database, compared in
   constant time

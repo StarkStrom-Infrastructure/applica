@@ -2,6 +2,8 @@ import { describe, expect, test } from 'bun:test'
 import { deflateSync, inflateSync } from 'node:zlib'
 import { blackenPngInk, isAcceptablePng } from '../pngInk'
 
+const blacken = (png: Buffer): Buffer => blackenPngInk(png)!
+
 /**
  * Builds a small RGBA PNG by hand: one row of `colour`, one transparent row,
  * written with filter 0. Enough to check the recolouring without a decoder.
@@ -52,6 +54,32 @@ function makePng(colour: [number, number, number, number], width = 4, height = 2
   return Buffer.concat([magic, chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))])
 }
 
+const PNG_HEAD = 8
+/** Splits a PNG into its chunks, CRC included */
+function chunksOf(png: Buffer): Buffer[] {
+  const out: Buffer[] = []
+  for (let at = PNG_HEAD; at < png.length; at += 12 + png.readUInt32BE(at)) out.push(png.subarray(at, at + 12 + png.readUInt32BE(at)))
+  return out
+}
+/** The decoder does not look at CRCs, so zeros do */
+function chunk(type: string, data: Buffer): Buffer {
+  const out = Buffer.alloc(12 + data.length)
+  out.writeUInt32BE(data.length, 0)
+  out.write(type, 4, 'ascii')
+  data.copy(out, 8)
+  return out
+}
+const join = (chunks: Buffer[]): Buffer => Buffer.concat([makePng([0, 0, 0, 255]).subarray(0, PNG_HEAD), ...chunks])
+function header(width: number, height: number, { depth = 8, colour = 6, interlace = 0 } = {}): Buffer {
+  const data = Buffer.alloc(13)
+  data.writeUInt32BE(width, 0)
+  data.writeUInt32BE(height, 4)
+  data.writeUInt8(depth, 8)
+  data.writeUInt8(colour, 9)
+  data.writeUInt8(interlace, 12)
+  return chunk('IHDR', data)
+}
+
 /** Reads back the first pixel and the alpha of the second row */
 function firstPixel(png: Buffer): { rgb: [number, number, number]; alpha: number } {
   let offset = 8
@@ -70,34 +98,71 @@ function firstPixel(png: Buffer): { rgb: [number, number, number]; alpha: number
 }
 
 describe('blackenPngInk', () => {
-  // The bug from #85: a signature drawn in dark mode was stored white on
-  // transparent, which is invisible on the white page of the PDF
+  // White ink on transparent (a signature pad in dark mode) would be
+  // invisible on the white page of the PDF
   test('white ink becomes black', () => {
     const before = makePng([255, 255, 255, 255])
     expect(firstPixel(before).rgb).toEqual([255, 255, 255])
 
-    expect(firstPixel(blackenPngInk(before)).rgb).toEqual([0, 0, 0])
+    expect(firstPixel(blacken(before)).rgb).toEqual([0, 0, 0])
   })
 
   test('black ink stays black, so running it twice is safe', () => {
-    const once = blackenPngInk(makePng([0, 0, 0, 255]))
-    expect(firstPixel(blackenPngInk(once)).rgb).toEqual([0, 0, 0])
+    const once = blacken(makePng([0, 0, 0, 255]))
+    expect(firstPixel(blacken(once)).rgb).toEqual([0, 0, 0])
   })
 
   test('opacity is untouched, so the shape of the line does not change', () => {
-    const half = blackenPngInk(makePng([200, 30, 30, 128]))
+    const half = blacken(makePng([200, 30, 30, 128]))
     expect(firstPixel(half).alpha).toBe(128)
   })
 
-  test('something that is not a PNG comes back unchanged', () => {
-    const notAPng = Buffer.from('this is not a png at all')
-    expect(blackenPngInk(notAPng)).toEqual(notAPng)
+  test('something that is not a PNG gives nothing', () => {
+    expect(blackenPngInk(Buffer.from('this is not a png at all'))).toBeNull()
   })
 
-  test('a truncated PNG comes back unchanged instead of throwing', () => {
-    const broken = makePng([255, 255, 255, 255]).subarray(0, 30)
-    expect(() => blackenPngInk(broken)).not.toThrow()
-    expect(blackenPngInk(broken)).toEqual(broken)
+  test('a truncated PNG gives nothing instead of throwing', () => {
+    expect(blackenPngInk(makePng([255, 255, 255, 255]).subarray(0, 30))).toBeNull()
+  })
+})
+
+describe('chunk checks', () => {
+  const [ihdr, idat, iend] = chunksOf(makePng([0, 0, 0, 255], 4, 2)) as [Buffer, Buffer, Buffer]
+  const image = (raw: Buffer): Buffer => chunk('IDAT', deflateSync(raw))
+
+  const refused: [string, Buffer][] = [
+    ['a second, larger header', join([ihdr, header(12_000, 12_000), idat, iend])],
+    ['a second header after the data', join([ihdr, idat, header(12_000, 12_000), iend])],
+    ['a header that is not first', join([chunk('tEXt', Buffer.from('a')), ihdr, idat, iend])],
+    ['palette colour', join([header(4, 2, { colour: 3 }), idat, iend])],
+    ['grey', join([header(4, 2, { colour: 0 }), idat, iend])],
+    ['16 bits', join([header(4, 2, { depth: 16 }), idat, iend])],
+    ['interlaced', join([header(4, 2, { interlace: 1 }), idat, iend])],
+    ['too wide', join([header(3001, 1), image(Buffer.alloc(3001 * 4 + 1)), iend])],
+    ['more data than announced', join([ihdr, image(Buffer.alloc(5_000_000)), iend])],
+    ['less data than announced', join([ihdr, image(Buffer.alloc(17)), iend])],
+    ['no image data', join([ihdr, iend])],
+    ['an unknown row filter', join([ihdr, image(Buffer.alloc(34, 9)), iend])],
+    ['an unknown critical chunk', join([ihdr, chunk('ABCD', Buffer.alloc(1)), idat, iend])],
+    ['no IEND', join([ihdr, idat])],
+    ['data after IEND', Buffer.concat([join([ihdr, idat, iend]), header(12_000, 12_000)])],
+    ['a chunk running past the end', join([ihdr, idat.subarray(0, idat.length - 6)])],
+  ]
+
+  test.each(refused)('refuses %s', (_name, png) => {
+    expect(isAcceptablePng(png)).toBe(false)
+    expect(blackenPngInk(png)).toBeNull()
+  })
+
+  test('takes the extra chunks and split image data browsers write', () => {
+    const data = idat.subarray(8, idat.length - 4)
+    const png = join([ihdr, chunk('sRGB', Buffer.alloc(1)), chunk('pHYs', Buffer.alloc(9)), chunk('eXIf', Buffer.alloc(4)), chunk('IDAT', data.subarray(0, 3)), chunk('IDAT', data.subarray(3)), iend])
+    expect(isAcceptablePng(png)).toBe(true)
+  })
+
+  test('takes the largest canvas the form draws, and RGB', () => {
+    expect(isAcceptablePng(makePng([0, 0, 0, 255], 2800, 1400))).toBe(true)
+    expect(isAcceptablePng(join([header(4, 2, { colour: 2 }), image(Buffer.alloc(26)), iend]))).toBe(true)
   })
 })
 
@@ -111,9 +176,8 @@ describe('size caps', () => {
     return png
   }
 
-  test('a header claiming a huge image is returned unchanged, nothing allocated', () => {
-    const bomb = bombPng(60_000, 60_000)
-    expect(blackenPngInk(bomb).equals(bomb)).toBe(true)
+  test('a header claiming a huge image gives nothing, nothing allocated', () => {
+    expect(blackenPngInk(bombPng(60_000, 60_000))).toBeNull()
   })
 
   test('isAcceptablePng takes a normal signature and refuses oversized or malformed ones', () => {

@@ -18,12 +18,18 @@ on:
       - "deploy/**"
       - "scripts/**"
       - "LICENSE"
+      - "NOTICE"
       - ".gitleaks.toml"
       - ".typos.toml"
       - ".github/dependabot.yml"
       - ".github/release.yml"
 
+# No BuildKit provenance and no build record: both carry the event that started
+# the run (commit messages, names, mail addresses), in mode=min too. The signed
+# provenance comes from attest-build-provenance below.
 env:
+  DOCKER_BUILD_RECORD_UPLOAD: false
+  DOCKER_BUILD_SUMMARY: false
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
 
@@ -222,7 +228,7 @@ jobs:
           no-cache-filters: release
           tags: ${{ steps.meta-backend.outputs.tags }}
           labels: ${{ steps.meta-backend.outputs.labels }}
-          provenance: ${{ steps.push.outputs.value == 'true' && 'mode=max' || 'false' }}
+          provenance: false
           sbom: ${{ steps.push.outputs.value == 'true' }}
           build-args: |
             VERSION=${{ github.head_ref || github.ref_name }}
@@ -272,7 +278,7 @@ jobs:
           no-cache-filters: release
           tags: ${{ steps.meta-frontend.outputs.tags }}
           labels: ${{ steps.meta-frontend.outputs.labels }}
-          provenance: ${{ steps.push.outputs.value == 'true' && 'mode=max' || 'false' }}
+          provenance: false
           sbom: ${{ steps.push.outputs.value == 'true' }}
           build-args: |
             VERSION=${{ github.head_ref || github.ref_name }}

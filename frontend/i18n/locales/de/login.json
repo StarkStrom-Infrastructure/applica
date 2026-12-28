@@ -7,7 +7,8 @@
     "errors": {
       "usernameRequired": "Bitte Benutzernamen eingeben",
       "passwordRequired": "Bitte Passwort eingeben",
-      "invalidCredentials": "Benutzername oder Passwort ist falsch"
+      "invalidCredentials": "Benutzername oder Passwort ist falsch",
+      "tooManyAttempts": "Zu viele Fehlversuche. Bitte später erneut versuchen."
     },
     "applicationHint": "Noch kein Mitglied?",
     "applicationLink": "Mitgliedsantrag stellen",

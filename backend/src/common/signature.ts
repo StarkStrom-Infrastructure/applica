@@ -11,7 +11,8 @@ export const signatureDataUrl = z
   .regex(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/, 'Signature must be a PNG data URL')
   .max(500_000, 'Signature is too large')
   .refine(
-    (v) => isAcceptablePng(Buffer.from(v.slice('data:image/png;base64,'.length), 'base64')),
+    // The length again: zod runs this check even when max() has failed
+    (v) => v.length <= 500_000 && isAcceptablePng(Buffer.from(v.slice('data:image/png;base64,'.length), 'base64')),
     'Signature is not a valid PNG of acceptable size'
   )
 
