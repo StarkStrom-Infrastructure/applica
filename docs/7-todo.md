@@ -31,11 +31,10 @@ Then remove the pin and the ignore rule, update, and check
 
 ## TypeScript 7 held back
 
-Both apps stay on TypeScript 6. The Vue/Nuxt tooling doesn't fully support
-even TS 6 yet: `vue-tsc` fails with `ERR_PACKAGE_PATH_NOT_EXPORTED`, so
-`nuxt typecheck` doesn't run for the frontend at the moment (plain `tsc`
-still checks the `.ts` files). Update once `vue-tsc` supports TS 7, and
-close Dependabot's pull request for the major update until then.
+Both apps stay on TypeScript 6. The tooling around them doesn't support TS 7
+yet: `typescript-eslint` stops with "does not support TS 7.0", and `vue-tsc`
+can't find `typescript/lib/tsc`. Update once both do, and close Dependabot's
+pull request for the major update until then.
 
 ## Drop the old confirmation route
 
