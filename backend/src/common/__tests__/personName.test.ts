@@ -35,3 +35,10 @@ describe('isPlainName', () => {
     expect(body('../../../../frontend/app/utils/personName.ts')).toBe(body('../personName.ts'))
   })
 })
+
+test('oversized input is refused without being scanned', () => {
+  const value = '\uFDFA'.repeat(400_000)
+  const start = performance.now()
+  expect(isPlainName(value)).toBe(false)
+  expect(performance.now() - start).toBeLessThan(50)
+})

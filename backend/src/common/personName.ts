@@ -29,6 +29,9 @@ const ADDRESS = new RegExp(
   'iu'
 )
 
+/** Longer than any field that takes a name */
+const MAX_CHECKED_LENGTH = 1000
+
 /** Line breaks and other control characters would let a name shape the mail */
 const CONTROL = /[\p{Cc}\u2028\u2029]/u
 
@@ -37,6 +40,8 @@ const CONTROL = /[\p{Cc}\u2028\u2029]/u
  * as in "c/o" or a joint account holder; a person's name has none.
  */
 export function isPlainName(value: string, { slashes = false } = {}): boolean {
+  // zod runs this even when max() has failed, and NFKC can grow the text
+  if (value.length > MAX_CHECKED_LENGTH) return false
   // Full-width letters and dots, and invisible characters, must not hide one
   const text = value.normalize('NFKC').replace(/\p{Cf}/gu, '').replace(/\u3002/g, '.')
   if (CONTROL.test(text) || (!slashes && /[/\\]/.test(text))) return false
