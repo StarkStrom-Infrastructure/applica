@@ -1093,7 +1093,7 @@ export async function getActiveMembersCount(): Promise<number> {
 function generateLdapUid(firstName: string, lastName: string): string {
   const normalizedFirstName = normalizeSpecialCharacters(firstName)
   const normalizedLastName = normalizeSpecialCharacters(lastName)
-  const firstLetter = normalizedFirstName.charAt(0).toLowerCase()
+  const firstLetter = normalizedFirstName.toLowerCase().replace(/[^a-z0-9]/g, '').charAt(0)
   const lastNameLower = normalizedLastName.toLowerCase().replace(/[^a-z0-9]/g, '')
   const base = `${firstLetter}${lastNameLower}`.substring(0, 32)
   return base
