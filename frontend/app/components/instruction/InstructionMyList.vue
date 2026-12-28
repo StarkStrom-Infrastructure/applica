@@ -1,3 +1,7 @@
+<!--
+  SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
 <script setup lang="ts">
 /** The member's instructions with status; signing uses the application's signature pad and place field. */
 import type { OwnInstruction, InstructionStatus } from '~/types/instructions'

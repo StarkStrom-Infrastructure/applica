@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * The names of the public form end up in mails sent from the club's address,
  * and mail programs turn anything that looks like an address into a link. So

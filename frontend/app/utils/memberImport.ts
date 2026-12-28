@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 /** Shapes of the CSV member import API (backend routes/memberImport.ts) and small helpers for the dialog */
 
 export type ImportRowStatus = 'create' | 'skip-duplicate' | 'error'

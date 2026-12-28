@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { DEFAULT_PUBLIC_SETTINGS, type PublicSettings } from '~/composables/usePublicSettings'
 
 // Runs after plugins/api.ts. On the server the values are fetched and

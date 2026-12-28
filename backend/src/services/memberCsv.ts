@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * CSV for the member import: reading (encoding, separator, quoted fields),
  * the column list with its German headers, and writing (template, error

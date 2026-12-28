@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { createCipheriv, createDecipheriv, randomBytes, timingSafeEqual, createHash, createHmac, hkdfSync } from 'crypto'
 import { logger } from './logger'
 import { getConfig } from '../config'

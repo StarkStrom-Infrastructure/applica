@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 /** Below the backend's cap for a signature image (3000 x 1500) */
 const MAX_PIXEL_WIDTH = 2800
 const MAX_PIXEL_HEIGHT = 1400

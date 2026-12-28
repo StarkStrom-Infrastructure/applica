@@ -1,10 +1,12 @@
 Applica
 
+Copyright (C) 2025-2026 GoliathLabs (https://github.com/GoliathLabs)
+and contributors
 Copyright (C) 2024 k3dom (original author, https://github.com/k3dom/applica)
-Copyright (C) 2024-2026 GoliathLabs and contributors
 
-This project is based on k3dom/applica. It has been modified and extended
-since 2025, starting from upstream commit 78b1e91.
+Applica is developed and maintained by GoliathLabs. It started from
+k3dom/applica, upstream commit 78b1e91, and has been largely rewritten and
+extended since 2025. The source files name their authors in the header.
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by

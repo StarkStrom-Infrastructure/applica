@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Content-Security-Policy for the rendered pages. Nuxt emits a few inline
 // scripts (import map, colour-mode bootstrap, runtime config), so every
 // <script> of a response gets a fresh nonce instead of 'unsafe-inline'.

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -31,7 +33,7 @@ describe('isPlainName', () => {
   })
 
   test('the frontend has the same rule', () => {
-    const body = (path: string): string => readFileSync(join(import.meta.dir, path), 'utf8').replace(/^\/\*\*[\s\S]*?\*\/\n/, '')
+    const body = (path: string): string => readFileSync(join(import.meta.dir, path), 'utf8').replace(/^(?:\/\/.*\n)*\/\*\*[\s\S]*?\*\/\n/, '')
     expect(body('../../../../frontend/app/utils/personName.ts')).toBe(body('../personName.ts'))
   })
 })

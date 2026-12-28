@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { HTTPException } from 'hono/http-exception'
 import { NoSuchObjectError, type Client } from 'ldapts'
 import { and, eq, gt, inArray, sql } from 'drizzle-orm'

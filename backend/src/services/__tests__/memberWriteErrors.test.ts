@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, test, afterAll, beforeEach, spyOn } from 'bun:test'
 
 /** Membership numbers and write errors of the member service, with a fake database */

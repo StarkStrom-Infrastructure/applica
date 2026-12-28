@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 // The public application form links the club's privacy policy, which the
 // privacy notice refers to. In production a missing NUXT_PUBLIC_PRIVACY_URL
 // stops the server at start instead of serving a form without the link

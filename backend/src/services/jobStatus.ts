@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * In-memory run record of the background jobs, reported by /api/ready.
  * Lost on restart on purpose: the job runs once at startup anyway.

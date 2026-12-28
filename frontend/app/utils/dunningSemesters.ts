@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 /** The latest semesters, newest first, as "WS 2025/26" / "SS 2026"; the same choice for every dunning form */
 export function recentSemesters(now = new Date()): string[] {
   const month = now.getMonth() + 1

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { test, expect, type Browser, type Page } from '@playwright/test'
 import { useGerman, failOnConsoleErrors, expectNoConsoleErrors } from '../helpers/portal'
 import { recreateSelfServiceMember, SELF_SERVICE_MEMBER } from '../helpers/api'

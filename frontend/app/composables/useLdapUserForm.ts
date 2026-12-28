@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { computed, reactive, ref, watch, type ComputedRef, type Ref } from 'vue'
 import type { LdapUser } from '~/types/ldapUser'
 import type { LdapUserUpdate } from '~/stores/useLdapUsersStore'

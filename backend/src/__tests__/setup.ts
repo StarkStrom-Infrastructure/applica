@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * The variables the backend needs to start (src/config.ts), so that unit
  * tests of a single module can read the configuration without setting them

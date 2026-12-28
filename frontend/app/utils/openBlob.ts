@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * Opens a fetched file through a link click, which popup blockers allow more
  * often than window.open after an await, and releases the URL again.

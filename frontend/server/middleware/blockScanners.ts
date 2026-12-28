@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Bots constantly probe for PHP/CMS endpoints we don't have (wp-login.php,
 // xmlrpc.php, .env, etc). Letting those fall through to Nuxt's SSR error page
 // hits a pinia hydration bug there and turns a harmless 404 into a 500.

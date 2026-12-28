@@ -1,3 +1,7 @@
+<!--
+  SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
 <script setup lang="ts">
 // Imprint and privacy policy are legally required as soon as the public
 // application form is reachable (§ 5 DDG, Art. 13 GDPR). Both point at the

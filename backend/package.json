@@ -2,6 +2,7 @@
   "name": "backend",
   "module": "./src/index.ts",
   "type": "module",
+  "author": "GoliathLabs (https://github.com/GoliathLabs)",
   "license": "GPL-3.0-only",
   "scripts": {
     "dev": "bun --hot src/index.ts",

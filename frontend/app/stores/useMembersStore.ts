@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs and contributors <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-only
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { Member, MemberCreate, MemberUpdate, MemberFilter, MemberStats } from '../types/member'

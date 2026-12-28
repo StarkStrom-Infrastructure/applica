@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { mandateReference } from './mandate'
 import { addDays, isTargetBusinessDay, parseIsoDate } from './targetCalendar'
 import { validatePain008 } from './validate'

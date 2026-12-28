@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { Hono } from 'hono'
 import { createHash } from 'node:crypto'
 import { getConfig } from '../config'

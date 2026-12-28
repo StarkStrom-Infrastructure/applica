@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 export function getMembershipTypeLabel(type: string, t: (key: string) => string): string {
   const keys: Record<string, string> = {
     regular: 'members.form.membershipType.options.regular',

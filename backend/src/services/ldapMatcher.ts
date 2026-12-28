@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { Client } from 'ldapts'
 import type { MemberIdentity } from './memberService'
 import * as ldapUserService from './ldapUserService'

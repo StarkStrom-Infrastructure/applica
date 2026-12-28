@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 /** Value of the "other course" entry in the pickers; never sent to the backend */
 export const OTHER_COURSE = 0
 

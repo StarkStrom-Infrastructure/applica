@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { and, eq, lt, lte, sql } from 'drizzle-orm'
 import { db } from '../db/index'
 import { authentikRecoveryJobs, members } from '../db/schema'
