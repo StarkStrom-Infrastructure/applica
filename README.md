@@ -65,4 +65,5 @@ GoliathLabs.
 Licensed under the [GNU General Public License v3.0](LICENSE); the changes
 made here also under later versions. Copyright and credits are in
 [NOTICE](NOTICE). Third-party licenses are listed
-in the app under **About**.
+in the app under **About**. Names and logos of clubs are not covered by the
+license; use your own.

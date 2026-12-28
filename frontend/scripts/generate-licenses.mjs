@@ -4,7 +4,7 @@
 // shipped. Run via `bun run licenses:generate`; CI generates it before the frontend image build (not in git).
 
 import { execFileSync } from 'node:child_process'
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -29,7 +29,7 @@ function scan(startDir, { productionOnly }) {
     '--json',
     '--excludePrivatePackages',
     '--limitAttributes',
-    'licenses,repository,publisher',
+    'licenses,repository,publisher,licenseFile',
     '--start',
     startDir,
   ]
@@ -48,6 +48,7 @@ function scan(startDir, { productionOnly }) {
         license: Array.isArray(info.licenses) ? info.licenses.join(', ') : (info.licenses ?? 'UNKNOWN'),
         repository: info.repository ?? null,
         publisher: info.publisher ?? null,
+        licenseFile: info.licenseFile ?? null,
       }
     })
     .filter((entry) => !isPlatformBinaryPackage(entry.name))
@@ -64,6 +65,15 @@ const output = {
   frontend: scan(join(repoRoot, 'frontend'), { productionOnly: false }),
   backend: scan(join(repoRoot, 'backend'), { productionOnly: true }),
 }
+
+// MIT, BSD, ISC and Apache-2.0 want their texts shipped with the minified bundle.
+// A README is what the checker falls back to and is not a license text.
+const notices = [...output.frontend, ...output.backend].map(({ name, version, license, licenseFile }) => {
+  const text = licenseFile && !/readme/i.test(licenseFile) ? readFileSync(licenseFile, 'utf8').trim() : ''
+  return `${name}@${version} (${license})\n\n${text}`.trim()
+})
+writeFileSync(join(frontendDir, 'public', 'third-party-notices.txt'), [...new Set(notices)].join('\n\n----\n\n') + '\n')
+for (const entry of [...output.frontend, ...output.backend]) delete entry.licenseFile
 
 const outFile = join(frontendDir, 'public', 'licenses.json')
 writeFileSync(outFile, JSON.stringify(output, null, 2) + '\n')

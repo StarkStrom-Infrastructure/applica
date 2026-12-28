@@ -161,7 +161,10 @@ jobs:
       - name: Generate third-party license notices
         run: |
           (cd backend && bun install --frozen-lockfile)
-          cd frontend && bun install --frozen-lockfile && bun run licenses:generate
+          (cd frontend && bun install --frozen-lockfile && bun run licenses:generate)
+          # GPL: the license travels with both images
+          cp LICENSE NOTICE backend/
+          cp LICENSE NOTICE frontend/public/
 
       # Only push to the registry on pushes to master and release tags (not on
       # PR builds); PR builds still build the image (via load) to validate the
@@ -208,6 +211,7 @@ jobs:
             org.opencontainers.image.authors=${{ env.AUTHOR }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=GPL-3.0-only
             org.opencontainers.image.base.name=${{ steps.base.outputs.backend-name }}
             org.opencontainers.image.base.digest=${{ steps.base.outputs.backend-digest }}
 
@@ -261,6 +265,7 @@ jobs:
             org.opencontainers.image.authors=${{ env.AUTHOR }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=GPL-3.0-only
             org.opencontainers.image.base.name=${{ steps.base.outputs.frontend-name }}
             org.opencontainers.image.base.digest=${{ steps.base.outputs.frontend-digest }}
 

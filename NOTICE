@@ -22,4 +22,10 @@ along with this program (file LICENSE). If not, see
 <https://www.gnu.org/licenses/>.
 
 Third-party components keep their own licenses; the app lists them on the
-About page.
+About page, the frontend serves their texts at /third-party-notices.txt.
+The Open Sans font is under the SIL Open Font License 1.1
+(frontend/public/licenses/open-sans-OFL.txt).
+
+Names, logos and trademarks of clubs and other organisations are not
+licensed under the GNU General Public License, no rights to use them are
+granted (section 7(e)). Use your own.

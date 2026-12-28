@@ -41,6 +41,9 @@ echo "Building v$VER from $SHORT"
 BUN=$(sed -n 's/^FROM \([^ ]*\).*/\1/p' "$WT/backend/Dockerfile" | head -n1)
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$WT:/w" -w /w "$BUN" sh -c \
   '(cd backend && bun install --frozen-lockfile >/dev/null) && cd frontend && bun install --frozen-lockfile >/dev/null && bun run licenses:generate >/dev/null && bun -e '\''const l = require("./public/licenses.json"); if (!l.frontend?.length || !l.backend?.length) process.exit(1)'\'''
+# GPL: the license travels with both images
+cp "$WT/LICENSE" "$WT/NOTICE" "$WT/backend/"
+cp "$WT/LICENSE" "$WT/NOTICE" "$WT/frontend/public/"
 echo "licenses.json $(wc -c < "$WT/frontend/public/licenses.json") bytes"
 AUTHOR=$(gh api "users/$OWNER" -q '.name // .login')
 CREATED=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
@@ -60,6 +63,7 @@ for img in backend frontend; do
     --label "org.opencontainers.image.source=https://github.com/$SLUG" \
     --label "org.opencontainers.image.created=$CREATED" \
     --label "org.opencontainers.image.revision=$SHA" \
+    --label "org.opencontainers.image.licenses=GPL-3.0-only" \
     --label "org.opencontainers.image.version=$VER" \
     --label "org.opencontainers.image.base.name=${ref%@*}" \
     --label "org.opencontainers.image.base.digest=${ref##*@}" \

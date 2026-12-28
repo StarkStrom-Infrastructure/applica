@@ -155,7 +155,10 @@ jobs:
       - name: Generate third-party license notices
         run: |
           (cd backend && bun install --frozen-lockfile)
-          cd frontend && bun install --frozen-lockfile && bun run licenses:generate
+          (cd frontend && bun install --frozen-lockfile && bun run licenses:generate)
+          # GPL: the license travels with both images
+          cp LICENSE NOTICE backend/
+          cp LICENSE NOTICE frontend/public/
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -225,6 +228,7 @@ jobs:
             org.opencontainers.image.authors=${{ env.AUTHOR }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ steps.tags.outputs.sha }}
+            org.opencontainers.image.licenses=GPL-3.0-only
             org.opencontainers.image.base.name=${{ steps.tags.outputs.backend-name }}
             org.opencontainers.image.base.digest=${{ steps.tags.outputs.backend-digest }}
 
@@ -268,6 +272,7 @@ jobs:
             org.opencontainers.image.authors=${{ env.AUTHOR }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ steps.tags.outputs.sha }}
+            org.opencontainers.image.licenses=GPL-3.0-only
             org.opencontainers.image.base.name=${{ steps.tags.outputs.frontend-name }}
             org.opencontainers.image.base.digest=${{ steps.tags.outputs.frontend-digest }}
 

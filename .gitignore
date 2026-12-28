@@ -6,3 +6,9 @@ site/
 # Documents like the membership application form - they belong in the club's
 # document storage, not in a public repository
 *.pdf
+
+# Copied into the build contexts by CI
+/backend/LICENSE
+/backend/NOTICE
+/frontend/public/LICENSE
+/frontend/public/NOTICE
