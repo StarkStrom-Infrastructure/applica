@@ -1,11 +1,11 @@
 # Deployment
 
-CI builds the images and pushes them to `ghcr.io/goliathlabs/applica-backend`
-and `ghcr.io/goliathlabs/applica-frontend`. The server only pulls them.
+CI builds the images and pushes them to `ghcr.io/starkstrom-infrastructure/applica-backend`
+and `ghcr.io/starkstrom-infrastructure/applica-frontend`. The server only pulls them.
 
 | Tag | Built from | Use |
 | --- | --- | --- |
-| `1.2.3`, `1.2`, `1` | the [release](https://github.com/GoliathLabs/applica/releases) `v1.2.3` | pin a version (recommended) |
+| `1.2.3`, `1.2`, `1` | the [release](https://github.com/StarkStrom-Infrastructure/applica/releases) `v1.2.3` | pin a version (recommended) |
 | `latest` | the newest release | follow releases, not every commit |
 | `master` | every push to `master` | the newest state, before it is released |
 | `1.2.3-r1` | a rebuild of that release for security updates of the base image | pin an exact rebuild |
@@ -243,7 +243,7 @@ not just on what the reverse proxy sees. A proxy log shows a 401; these lines
 show that a password was wrong, which account was tried, and that a captcha
 was rejected.
 
-Ready-made configuration is in [`deploy/crowdsec/`](https://github.com/GoliathLabs/applica/tree/master/deploy/crowdsec):
+Ready-made configuration is in [`deploy/crowdsec/`](https://github.com/StarkStrom-Infrastructure/applica/tree/master/deploy/crowdsec):
 
 ```bash
 cp deploy/crowdsec/parsers/s01-parse/applica.yaml /etc/crowdsec/parsers/s01-parse/

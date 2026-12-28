@@ -1,6 +1,6 @@
 services:
   frontend:
-    image: ghcr.io/goliathlabs/applica-frontend:${IMAGE_TAG:-latest}
+    image: ghcr.io/starkstrom-infrastructure/applica-frontend:${IMAGE_TAG:-latest}
     container_name: frontend
     restart: unless-stopped
     # The image runs as the unprivileged user "bun" and writes nothing but /tmp
@@ -39,7 +39,7 @@ services:
 
 
   backend:
-    image: ghcr.io/goliathlabs/applica-backend:${IMAGE_TAG:-latest}
+    image: ghcr.io/starkstrom-infrastructure/applica-backend:${IMAGE_TAG:-latest}
     container_name: backend
     restart: unless-stopped
     # The image runs as the unprivileged user "bun" and writes nothing but /tmp

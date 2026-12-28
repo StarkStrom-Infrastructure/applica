@@ -1,9 +1,9 @@
 site_name: Applica
 site_description: Membership management for university clubs
 strict: true
-repo_name: GoliathLabs/applica
-repo_url: https://github.com/GoliathLabs/applica
-site_url: https://goliathlabs.github.io/applica/
+repo_name: StarkStrom-Infrastructure/applica
+repo_url: https://github.com/StarkStrom-Infrastructure/applica
+site_url: https://starkstrom-infrastructure.github.io/applica/
 edit_uri: edit/master/docs/
 
 nav:

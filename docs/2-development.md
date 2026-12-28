@@ -188,7 +188,7 @@ git push origin v1.2.0
 ```
 
 CI then builds the images, tags them `1.2.0`, `1.2` and `1`, and creates the
-[GitHub release](https://github.com/GoliathLabs/applica/releases) with notes
+[GitHub release](https://github.com/StarkStrom-Infrastructure/applica/releases) with notes
 generated from the merged pull requests (grouped by `.github/release.yml`).
 
 If GitHub Actions is unavailable, `scripts/release-local.sh build|push 1.2.0`

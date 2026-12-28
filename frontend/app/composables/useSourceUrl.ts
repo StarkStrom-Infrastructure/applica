@@ -1,4 +1,4 @@
-const DEFAULT_SOURCE_URL = 'https://github.com/GoliathLabs/applica'
+const DEFAULT_SOURCE_URL = 'https://github.com/StarkStrom-Infrastructure/applica'
 
 /**
  * Where the source of the running app is (GPL). A fork or a modified

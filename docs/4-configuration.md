@@ -2,7 +2,7 @@
 
 Both apps are configured with environment variables. In production they come
 from the `.env` file next to `docker-compose.yml` - start from
-[`.env.example`](https://github.com/GoliathLabs/applica/blob/master/.env.example).
+[`.env.example`](https://github.com/StarkStrom-Infrastructure/applica/blob/master/.env.example).
 
 `docker-compose.yml` lists each service's environment explicitly, so a
 variable in `.env` only reaches a container if compose names it. Every

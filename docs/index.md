@@ -19,4 +19,4 @@ accounts and the login.
 - [Instructions](9-instructions.md) - safety instructions with signature
 - [Known issues & TODO](7-todo.md) - what's deliberately postponed
 
-The source code is on [GitHub](https://github.com/GoliathLabs/applica).
+The source code is on [GitHub](https://github.com/StarkStrom-Infrastructure/applica).
