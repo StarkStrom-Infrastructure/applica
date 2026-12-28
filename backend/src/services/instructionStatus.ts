@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * Status of one member under one instruction. Pure: the caller loads the
  * instruction, the member's acknowledgements and the clock.

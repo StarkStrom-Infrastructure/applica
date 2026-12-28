@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 // No lookalike characters (0/O, 1/l/I); 56 symbols, 20 chars ~ 116 bits
 const ALPHABET = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 

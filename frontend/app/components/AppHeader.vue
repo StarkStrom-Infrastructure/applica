@@ -1,3 +1,8 @@
+<!--
+  SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+  SPDX-FileCopyrightText: 2024 k3dom <https://github.com/k3dom>
+  SPDX-License-Identifier: GPL-3.0-only
+-->
 <script setup lang="ts">
 // Explicit import needed here: Nuxt's utils/ auto-import resolves these as
 // plain JS bindings (fine for the `:icon="IconXxx"` prop pattern used

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * SEPA Latin character set (EPC "SEPA Core Direct Debit" implementation
  * guidelines): a-z A-Z 0-9 / - ? : ( ) . , ' + and space. Everything else

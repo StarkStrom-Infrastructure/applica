@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 import type { Context, Next } from 'hono'
 import { StatusCodes } from 'http-status-codes'
 import { logger } from '../common/logger'

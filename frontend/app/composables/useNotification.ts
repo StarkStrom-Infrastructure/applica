@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * Unified notification composable that combines Toast notifications with console logging
  * Use this for user-facing feedback and error handling

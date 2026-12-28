@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { escapeHtml, bilingual, type MailContent } from './emailService'
 import { interpolate } from '../i18n/interpolate'
 import dePre from '../i18n/locales/de/sepa.json'

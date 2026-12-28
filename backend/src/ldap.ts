@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-FileCopyrightText: 2024 k3dom <https://github.com/k3dom>
+// SPDX-License-Identifier: GPL-3.0-only
 import { Client } from 'ldapts'
 import { getConfig } from './config'
 import { logger } from './common/logger'

@@ -30,3 +30,6 @@ tokens or database dumps, not in code, tests, screenshots or issues. Use
 
 Contributions are licensed under the GNU GPL, version 3 or later (see
 [LICENSE](LICENSE) and [NOTICE](NOTICE)).
+
+New source files start with the two SPDX lines (copyright holder and license) that
+the other files have. Add your own name or handle there if you like.

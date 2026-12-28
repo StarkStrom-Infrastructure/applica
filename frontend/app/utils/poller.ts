@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 export type Poller = {
   /** Runs `step` after the delay, replacing what was scheduled before */
   schedule: (step: () => void) => void

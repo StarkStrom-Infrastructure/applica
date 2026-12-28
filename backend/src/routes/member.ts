@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs and contributors <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-only
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { StatusCodes } from 'http-status-codes'

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 /** The action filter of the audit log page; AUDIT_ACTIONS in the backend's services/auditLog.ts */
 export const AUDIT_ACTION_FILTERS = [
   'ACCOUNT_LIFECYCLE_DELETED',

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs and contributors <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-only
 import { db } from '../db/index'
 import { isUniqueViolation } from '../db/errors'
 import { members, memberFields, dunningCases, membershipApplications, sepaRuns, sepaRunItems } from '../db/schema'

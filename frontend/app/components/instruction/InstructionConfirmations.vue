@@ -1,3 +1,7 @@
+<!--
+  SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
 <script setup lang="ts">
 /** Signed instructions waiting for an instructor (or the board) to confirm that the instruction took place. */
 import type { PendingConfirmation } from '~/types/instructions'

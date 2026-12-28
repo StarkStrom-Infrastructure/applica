@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { COLUMNS, CsvError, MAX_IMPORT_ROWS, csvCell, decodeCsv, detectDelimiter, formulaSafe, parseCsv, readMemberCsv, templateCsv, toCsv } from '../memberCsv'

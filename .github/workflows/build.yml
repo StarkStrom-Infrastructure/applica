@@ -149,14 +149,6 @@ jobs:
         with:
           buildkitd-config: .github/buildkitd.toml
 
-      - name: Retrieve author data
-        id: author
-        env:
-          OWNER_URL: ${{ github.event.repository.owner.url }}
-        run: |
-          AUTHOR=$(curl -sSL "$OWNER_URL" | jq -r '.name')
-          echo "AUTHOR=$AUTHOR" >> "$GITHUB_ENV"
-
       # The About page reads public/licenses.json; generated from a clean
       # install of both projects (docs/2-development.md), then copied into the
       # frontend image with the rest of the build context
@@ -216,7 +208,7 @@ jobs:
             type=semver,pattern={{major}}
             type=sha,prefix=,format=short
           labels: |
-            org.opencontainers.image.authors=${{ env.AUTHOR }}
+            org.opencontainers.image.authors=GoliathLabs (https://github.com/GoliathLabs)
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.licenses=GPL-3.0-only
@@ -270,7 +262,7 @@ jobs:
             type=semver,pattern={{major}}
             type=sha,prefix=,format=short
           labels: |
-            org.opencontainers.image.authors=${{ env.AUTHOR }}
+            org.opencontainers.image.authors=GoliathLabs (https://github.com/GoliathLabs)
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.licenses=GPL-3.0-only

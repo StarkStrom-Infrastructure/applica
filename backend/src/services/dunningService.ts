@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { createHash } from 'node:crypto'
 import { and, desc, eq, inArray, ne } from 'drizzle-orm'
 import { sql } from 'drizzle-orm'

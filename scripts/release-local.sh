@@ -45,7 +45,7 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$WT:/w" -w /w "$BUN" sh 
 cp "$WT/LICENSE" "$WT/NOTICE" "$WT/backend/"
 cp "$WT/LICENSE" "$WT/NOTICE" "$WT/frontend/public/"
 echo "licenses.json $(wc -c < "$WT/frontend/public/licenses.json") bytes"
-AUTHOR=$(gh api "users/$OWNER" -q '.name // .login')
+AUTHOR='GoliathLabs (https://github.com/GoliathLabs)'
 CREATED=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
 docker buildx create --name "$REPO_NAME-rel" --use >/dev/null 2>&1 || docker buildx use "$REPO_NAME-rel"
 if [[ $PHASE == push ]]; then

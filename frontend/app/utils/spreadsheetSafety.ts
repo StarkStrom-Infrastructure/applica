@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * Neutralize CSV/XLSX formula injection: Excel/Sheets treat a cell starting
  * with = + - @ (and, in some versions, a leading tab or carriage return) as a

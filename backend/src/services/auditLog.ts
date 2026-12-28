@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * Composable for audit logging of sensitive operations
  * Logs all administrative and sensitive user actions for compliance and security monitoring

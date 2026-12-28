@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, test, afterAll, setSystemTime, spyOn } from 'bun:test'
 
 /** Creating an application: signing day in the club's time zone, one transaction */

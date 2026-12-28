@@ -4,6 +4,8 @@ Membership management for clubs: a web app to keep the member list, take
 membership applications, run SEPA direct debits and manage the members'
 LDAP accounts. The interface is in German and English.
 
+Developed by [GoliathLabs](https://github.com/GoliathLabs).
+
 ## What you need
 
 - An LDAP directory with a group for the people allowed to log in. Applica
@@ -57,10 +59,12 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately, see
 
 ## Credits and license
 
-Applica is based on [k3dom/applica](https://github.com/k3dom/applica) by
-[k3dom](https://github.com/k3dom). Thank you for the original work. It has been
-changed and extended since 2025 and is maintained independently by
-GoliathLabs.
+Applica is developed and maintained by
+[GoliathLabs](https://github.com/GoliathLabs), who has written nearly all of
+today's code since 2025. It started from
+[k3dom/applica](https://github.com/k3dom/applica) by
+[k3dom](https://github.com/k3dom). Thank you for the original work, and to
+everyone who has contributed.
 
 Licensed under the [GNU General Public License v3.0](LICENSE); the changes
 made here also under later versions. Copyright and credits are in

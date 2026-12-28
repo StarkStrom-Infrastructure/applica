@@ -1,3 +1,7 @@
+<!--
+  SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
 <template>
   <el-dialog v-model="visible" :title="t('ldapUsers.passwordDialog.title')" class="w-full max-w-md m-4" @closed="reset">
     <div class="space-y-4">

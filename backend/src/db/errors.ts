@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * Is this a Postgres unique violation (23505)? drizzle 0.45 wraps driver
  * errors in DrizzleQueryError, so the code sits on err.cause (possibly

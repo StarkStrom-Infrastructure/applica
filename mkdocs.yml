@@ -1,4 +1,6 @@
 site_name: Applica
+site_author: GoliathLabs
+copyright: Developed by <a href="https://github.com/GoliathLabs">GoliathLabs</a>, originally based on k3dom/applica
 site_description: Membership management for university clubs
 strict: true
 repo_name: StarkStrom-Infrastructure/applica

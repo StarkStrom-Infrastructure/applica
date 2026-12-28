@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * pain.008 (SEPA Core direct debit initiation) builder: pure function, no
  * I/O. One PmtInf block per file. Amounts are summed as integer cents and

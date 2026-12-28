@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, test, spyOn, afterAll, setSystemTime } from 'bun:test'
 import { resetConfig } from '../../config'
 import deEmail from '../../i18n/locales/de/email.json'

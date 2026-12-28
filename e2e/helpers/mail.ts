@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 const MAILCATCHER = process.env['E2E_MAILCATCHER_URL'] || 'http://localhost:1080'
 
 type Message = { id: number; subject: string; recipients: string[] }

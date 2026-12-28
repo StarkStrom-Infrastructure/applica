@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Regenerates public/licenses.json from the installed production dependencies
 // of both apps, so the in-app "About" page always reflects what's actually
 // shipped. Run via `bun run licenses:generate`; CI generates it before the frontend image build (not in git).

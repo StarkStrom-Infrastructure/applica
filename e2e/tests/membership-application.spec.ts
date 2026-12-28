@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { test, expect } from '@playwright/test'
 import { fillField, login, rowAction, failOnConsoleErrors, expectNoConsoleErrors } from '../helpers/portal'
 import { waitForMail, mailBody, mailAttachments } from '../helpers/mail'

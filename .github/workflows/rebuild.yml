@@ -142,14 +142,6 @@ jobs:
         with:
           buildkitd-config: .github/buildkitd.toml
 
-      - name: Retrieve author data
-        id: author
-        env:
-          OWNER_URL: ${{ github.event.repository.owner.url }}
-        run: |
-          AUTHOR=$(curl -sSL "$OWNER_URL" | jq -r '.name')
-          echo "AUTHOR=$AUTHOR" >> "$GITHUB_ENV"
-
       # As in build.yml: the About page reads public/licenses.json
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -230,7 +222,7 @@ jobs:
           images: ${{ env.REGISTRY }}/${{ github.repository }}-backend
           tags: ${{ steps.tags.outputs.tags }}
           labels: |
-            org.opencontainers.image.authors=${{ env.AUTHOR }}
+            org.opencontainers.image.authors=GoliathLabs (https://github.com/GoliathLabs)
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ steps.tags.outputs.sha }}
             org.opencontainers.image.licenses=GPL-3.0-only
@@ -274,7 +266,7 @@ jobs:
           images: ${{ env.REGISTRY }}/${{ github.repository }}-frontend
           tags: ${{ steps.tags.outputs.tags }}
           labels: |
-            org.opencontainers.image.authors=${{ env.AUTHOR }}
+            org.opencontainers.image.authors=GoliathLabs (https://github.com/GoliathLabs)
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ steps.tags.outputs.sha }}
             org.opencontainers.image.licenses=GPL-3.0-only

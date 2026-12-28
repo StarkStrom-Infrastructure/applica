@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { z } from 'zod'
 import { statSync, openSync, readSync, closeSync } from 'node:fs'
 import { isValidBIC, isValidIBAN } from 'ibantools'

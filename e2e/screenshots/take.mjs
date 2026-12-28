@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Takes the screenshots of the user guide: npm run screenshots
 //
 // It starts the test stack (docker-compose.test.yml plus compose.yml next to

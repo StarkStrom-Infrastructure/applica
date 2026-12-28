@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Statutory effective date: terminations received by 30.06 take effect on
 // 01.10 of the same year, later ones on 01.10 of the next year
 export function computeStatutoryEndDate(now = new Date()): Date {

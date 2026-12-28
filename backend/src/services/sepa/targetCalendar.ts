@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * TARGET2 settlement calendar: closed on Saturdays, Sundays, 1 January,
  * Good Friday, Easter Monday, 1 May, 25 and 26 December. Dates are plain

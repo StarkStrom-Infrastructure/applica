@@ -1,3 +1,7 @@
+<!--
+  SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
 <script setup lang="ts">
 definePageMeta({
   middleware: 'authorized',
@@ -130,6 +134,9 @@ const hasCustomLicense = computed(() =>
           </template>
         </i18n-t>
         <i18n-t keypath="about.basedOn.text" tag="p" class="text-sm">
+          <template #maintainer>
+            <a class="underline" href="https://github.com/GoliathLabs" target="_blank">GoliathLabs</a>
+          </template>
           <template #project>
             <a class="underline" href="https://github.com/k3dom/applica" target="_blank">k3dom/applica</a>
           </template>

@@ -6,7 +6,7 @@
       "linkText": "GNU General Public License v3.0"
     },
     "basedOn": {
-      "text": "This project is based on {project} by {author}; thank you for the original work. It has since been extended and is maintained independently by GoliathLabs."
+      "text": "Developed by {maintainer}. Largely rewritten and extended since 2025, originally based on {project} by {author}; thank you for the start."
     },
     "generatedAt": "Dependency list generated {date}.",
     "loadError": "Failed to load the dependency list ({message}).",

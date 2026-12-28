@@ -6,7 +6,7 @@
       "linkText": "GNU General Public License v3.0"
     },
     "basedOn": {
-      "text": "Dieses Projekt basiert auf {project} von {author}; vielen Dank für die ursprüngliche Arbeit. Es wurde seitdem erweitert und wird unabhängig von GoliathLabs weiterentwickelt."
+      "text": "Entwickelt von {maintainer}. Seit 2025 weitgehend neu geschrieben und erweitert, ursprünglich auf Grundlage von {project} von {author}; vielen Dank für den Anfang."
     },
     "generatedAt": "Abhängigkeitsliste erstellt am {date}.",
     "loadError": "Die Abhängigkeitsliste konnte nicht geladen werden ({message}).",
