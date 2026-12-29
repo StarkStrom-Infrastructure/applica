@@ -323,13 +323,14 @@ describe('PUT /ldap/users/:uid/password', () => {
   const pw = { password: 'correct-horse-battery' }
 
   test('sets the password of a normal user (direct LDAP write without authentik)', async () => {
-    const res = await call('PUT', '/api/ldap/users/anna/password', 'lead', pw)
+    const res = await call('PUT', '/api/ldap/users/anna/password', 'boss', pw)
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ message: 'Password of anna set', via: 'ldap' })
     expect(modified).toEqual([people['anna'].dn])
   })
 
-  test('leader and board accounts are off limits for a field leader', async () => {
+  test('a field leader sets no password', async () => {
+    expect((await call('PUT', '/api/ldap/users/anna/password', 'lead', pw)).status).toBe(403)
     expect((await call('PUT', '/api/ldap/users/lead2/password', 'lead', pw)).status).toBe(403)
     expect((await call('PUT', '/api/ldap/users/boss/password', 'lead', pw)).status).toBe(403)
     expect((await call('PUT', '/api/ldap/users/svc/password', 'lead', pw)).status).toBe(403)
@@ -346,7 +347,7 @@ describe('PUT /ldap/users/:uid/password', () => {
   })
 
   test('unknown user: 404', async () => {
-    expect((await call('PUT', '/api/ldap/users/nobody/password', 'lead', pw)).status).toBe(404)
+    expect((await call('PUT', '/api/ldap/users/nobody/password', 'boss', pw)).status).toBe(404)
   })
 
   test('validation: too short, too long, control characters, missing', async () => {

@@ -39,6 +39,10 @@ const SECRET_PARAMS = new Set([
   // Never meant to be in a URL, but if they are, they stay out of the log
   'iban',
   'bic',
+  // Personal data: search terms and addresses
+  'search',
+  'mail',
+  'email',
 ])
 
 /**

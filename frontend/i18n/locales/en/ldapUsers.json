@@ -50,7 +50,7 @@
       "memberGroupRemoveFailed": "Users could not be removed from the member group",
       "passwordSet": "Password of {uid} set",
       "passwordFailed": "Failed to set the password",
-      "passwordForbidden": "Leader and board accounts can only be changed by the board",
+      "passwordForbidden": "Only the board sets passwords, and not those of leader and board accounts",
       "passwordWriteback": "The password was not applied everywhere (authentik or LDAP writeback failed), see the server log"
     },
     "confirm": {

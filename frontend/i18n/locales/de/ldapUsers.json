@@ -50,7 +50,7 @@
       "memberGroupRemoveFailed": "Benutzer konnten nicht aus der Mitglied-Gruppe entfernt werden",
       "passwordSet": "Passwort von {uid} gesetzt",
       "passwordFailed": "Passwort konnte nicht gesetzt werden",
-      "passwordForbidden": "Leiter- und Vorstandskonten kann nur der Vorstand ändern",
+      "passwordForbidden": "Passwörter setzt nur der Vorstand, und nicht die von Leitung und Vorstand",
       "passwordWriteback": "Das Passwort wurde nicht überall übernommen (authentik oder LDAP-Rückschreibung fehlgeschlagen), siehe Server-Log"
     },
     "confirm": {

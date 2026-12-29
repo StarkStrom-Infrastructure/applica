@@ -105,8 +105,8 @@ LDAP_MANAGED_GROUPS=cn=Design,ou=group,dc=example,dc=org|cn=design-leads,ou=grou
   changes that failed otherwise as `LDAP_GROUP_CHANGE_FAILED`.
 - Only plain `posixGroup` entries work; others are refused. Do not list a group that is itself a member of
   another group. Leaving the member group does not remove a person from the listed groups.
-- **Not a hard boundary towards field leaders:** they can set the password of an ordinary member and create
-  accounts, and could sign in as an account that has a group's access. List a group only if you accept that
+- **Not a hard boundary towards field leaders:** they can create accounts and see the first password,
+  and could sign in as a new account that has a group's access. List a group only if you accept that
   field leaders can reach its access this way.
 - With `AUTHENTIK_PROTECTED_GROUPS` set (or superusers to protect) every write asks authentik first; while it
   cannot be reached nothing is changed. No further authentik permission is needed.

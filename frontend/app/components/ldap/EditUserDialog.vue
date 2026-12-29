@@ -60,7 +60,7 @@
       </div>
 
       <div class="flex items-center gap-3">
-        <el-checkbox id="mailEnabled" v-model="form.mailEnabled" />
+        <el-checkbox id="mailEnabled" v-model="form.mailEnabled" :disabled="!userStore.isBoard" />
         <label for="mailEnabled" class="text-sm font-semibold">{{ t('ldapUsers.editDialog.fields.mailEnabledLabel') }}</label>
       </div>
 
@@ -94,6 +94,7 @@ import type { Member } from '~/types/member'
 
 const { t } = useI18n()
 const { settings } = usePublicSettings()
+const userStore = useUserStore()
 const { isValidEmail } = useFormValidation()
 
 type Props = {

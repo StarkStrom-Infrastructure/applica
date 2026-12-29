@@ -31,7 +31,8 @@ import { z } from 'zod'
 import * as ldapUserService from './ldapUserService'
 import { deleteAuthentikUser } from './authentikUsers'
 import { AdminAddressError, OwnEntryError, ProtectedAccountError } from './protectedAccounts'
-import { normalizeSpecialCharacters, randomPassword } from '../common/util'
+import { escapeLdapFilter, normalizeSpecialCharacters, randomPassword } from '../common/util'
+import { getConfig } from '../config'
 import { encrypt, decryptSafe, maskIban } from '../common/crypto'
 import { initialMandate, mandateUpdate, type MandateDateSource } from './sepaMandate'
 
@@ -1151,6 +1152,25 @@ async function addUserToGroups(client: Client, uid: string, groupDns: string[]):
   }
 }
 
+/**
+ * The address is the recovery address and, with a mailbox, the mail login: never
+ * one of the club's domain and never one another entry already holds
+ */
+async function unclaimedMail(client: Client, candidates: Array<string | null | undefined>): Promise<string | undefined> {
+  const domain = getConfig().org.mailDomain?.toLowerCase()
+  for (const mail of candidates) {
+    if (!mail || (domain && mail.toLowerCase().endsWith(`@${domain}`))) continue
+    const value = escapeLdapFilter(mail)
+    const { searchEntries } = await client.search(ldapConfig.baseDn, {
+      scope: 'sub',
+      filter: `(|(mail=${value})(mailAlias=${value}))`,
+      attributes: ['dn'],
+    })
+    if (searchEntries.length === 0) return mail
+  }
+  return undefined
+}
+
 /** * Create LDAP user for a new member
  */
 async function createLdapUser(
@@ -1201,7 +1221,7 @@ async function createLdapUser(
       givenName: member.firstName,
       sn: member.lastName,
       gecos,
-      mail: member.emailUniversity || member.emailPrivate || `${uid}@example.com`,
+      mail: (await unclaimedMail(client, [member.emailUniversity, member.emailPrivate])) ?? `${uid}@example.com`,
       uidNumber: String(newUidNumber),
       gidNumber: '500', // members group
       homeDirectory: `/home/users/${uid}`,

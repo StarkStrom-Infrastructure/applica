@@ -24,7 +24,7 @@ describe('redactUrl', () => {
   })
 
   test('other parameters stay as they were', () => {
-    const url = 'https://portal.example.org/api/members?search=Muster&limit=50&isActive=true'
+    const url = 'https://portal.example.org/api/members?limit=50&isActive=true'
 
     expect(redactUrl(url)).toBe(url)
   })
@@ -80,7 +80,7 @@ describe('isSecretParam', () => {
   })
 
   test('ordinary parameters', () => {
-    for (const name of ['status', 'search', 'limit', 'uid', 'mail', 'error', 'iss', 'render', 'membershipType']) {
+    for (const name of ['status', 'limit', 'uid', 'error', 'iss', 'render', 'membershipType']) {
       expect(isSecretParam(name)).toBe(false)
     }
   })
