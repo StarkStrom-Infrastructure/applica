@@ -206,7 +206,7 @@
         <el-button type="warning" plain :icon="IconBan" @click="openBulkDialog('terminate')">
           {{ t('members.page.bulk.terminate') }}
         </el-button>
-        <el-button type="danger" plain :icon="IconTrash" @click="openBulkDialog('delete')">
+        <el-button v-if="userStore.isBoard" type="danger" plain :icon="IconTrash" @click="openBulkDialog('delete')">
           {{ t('members.page.bulk.delete') }}
         </el-button>
         <el-button text :icon="IconTimes" @click="clearSelection">
@@ -302,7 +302,7 @@
                   <el-dropdown-item v-if="row.ldapUid" command="unlinkLdap" :icon="IconHistory">
                     {{ t('members.page.tooltips.unlinkLdapUser') }}
                   </el-dropdown-item>
-                  <el-dropdown-item command="delete" :icon="IconTrash" class="danger-item" divided>
+                  <el-dropdown-item v-if="userStore.isBoard" command="delete" :icon="IconTrash" class="danger-item" divided>
                     {{ t('members.page.tooltips.deleteMember') }}
                   </el-dropdown-item>
                 </el-dropdown-menu>

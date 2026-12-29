@@ -86,8 +86,8 @@ need the debtor's town and country, so the board sets it for foreign members.
 ### Bulk actions
 
 Selecting members with the checkboxes shows a bar to **terminate** or
-**delete** all of them at once. The confirmation dialog protects against
-accidents:
+**delete** all of them at once. Deleting members is for the board. The
+confirmation dialog protects against accidents:
 
 - It lists every affected member. Already terminated members are skipped,
   so a termination date is never overwritten.

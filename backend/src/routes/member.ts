@@ -4,7 +4,7 @@ import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { StatusCodes } from 'http-status-codes'
 import { requireFieldLeader, getOperatorUid, signedInUid, isBoardMember } from '../middleware/auth'
-import { assertLdapTargetAllowed, isLdapTargetAllowed } from '../services/ldapGuard'
+import { assertLdapTargetAllowed, assertOperatorIsBoard, isLdapTargetAllowed } from '../services/ldapGuard'
 import { useAuditLog } from '../services/auditLog'
 import * as memberService from '../services/memberService'
 import * as pdfService from '../services/pdfService'
@@ -489,6 +489,8 @@ app.post('/members/bulk-delete', zValidator('json', BulkMemberIds), async (c) =>
   const { logMemberDeleted, logLdapUserDeleted } = useAuditLog()
   const operatorUid = getOperatorUid(c)
 
+  // A record holds bank details and the mandate: only the board destroys it
+  await assertOperatorIsBoard(operatorUid)
   let deleted = 0
   const failed: Array<{ id: number; error: string }> = []
 
@@ -543,7 +545,9 @@ app.delete('/members/:id', zValidator('param', DeleteMember), async (c) => {
   const member = await memberService.getMemberById(id)
   const operatorUid = getOperatorUid(c)
 
-  // Deleting the member deletes its LDAP user: board only
+  // A record holds bank details and the mandate: only the board destroys it
+  await assertOperatorIsBoard(operatorUid)
+  // Deleting the member deletes its LDAP user
   if (member?.ldapUid) await guardLdapUid(member.ldapUid, operatorUid, true)
   await memberService.deleteMember(id)
   
