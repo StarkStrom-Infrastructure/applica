@@ -143,6 +143,11 @@ app.put('/:uid', zValidator('json', LdapUserUpdateSchema), async (c) => {
         await assertOperatorIsBoard(operatorUid)
       }
 
+      // Switching a mailbox on or off hands out or takes away mail of the club
+      if (update.mailEnabled !== undefined && update.mailEnabled !== (target.mailEnabled === true)) {
+        await assertOperatorIsBoard(operatorUid)
+      }
+
       // A mailbox account's mail is its mail server login: change it only on purpose
       if (
         !confirmMailboxMail &&
@@ -199,6 +204,8 @@ app.put('/:uid/password', zValidator('json', LdapUserPasswordSchema), async (c) 
       const { password } = c.req.valid('json')
       const operatorUid = getOperatorUid(c)
 
+      // Whoever sets a password can sign in as that person, in every service
+      await assertOperatorIsBoard(operatorUid)
       // Same restrictions as editing, and on top: nobody (board included) sets
       // the password of a leader or board account
       const target = await assertLdapTargetAllowed(ldapClient, uid, operatorUid)

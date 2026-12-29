@@ -146,7 +146,7 @@
                   <el-dropdown-item command="edit" :icon="IconPenToSquare">
                     {{ t('ldapUsers.rowActions.edit') }}
                   </el-dropdown-item>
-                  <el-dropdown-item command="password" :icon="IconKey">
+                  <el-dropdown-item v-if="userStore.isBoard" command="password" :icon="IconKey">
                     {{ t('ldapUsers.rowActions.setPassword') }}
                   </el-dropdown-item>
                   <el-dropdown-item command="delete" :icon="IconTrash" class="danger-item" divided>
