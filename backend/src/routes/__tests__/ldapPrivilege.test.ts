@@ -238,6 +238,13 @@ describe('linking members to LDAP users', () => {
     expect(deleted).toEqual([])
   })
 
+  test('deleting a member without an LDAP user is board only too', async () => {
+    selectRows = [{ id: 5, ldapUid: null, firstName: 'A', lastName: 'B' }]
+    expect((await call('DELETE', '/api/members/5', 'lead')).status).toBe(403)
+    expect((await call('POST', '/api/members/bulk-delete', 'lead', { ids: [5], confirmCount: 1 })).status).toBe(403)
+    expect((await call('DELETE', '/api/members/5', 'boss')).status).not.toBe(403)
+  })
+
   test('a plain uid gets past the guard', async () => {
     selectRows = [{ id: 5, ldapUid: null }]
     const res = await call('POST', '/api/members/5/link-ldap', 'lead', { ldapUid: 'anna' })
