@@ -1,6 +1,6 @@
 .qodo
 
-# MkDocs build output
+# Documentation build output
 site/
 
 # Documents like the membership application form - they belong in the club's
