@@ -1,7 +1,7 @@
 name: Docs
 
-# Builds the MkDocs site on every pull request (strict: a broken link or
-# other warning fails it) and publishes it to GitHub Pages from master.
+# Builds the site with Zensical on every pull request (strict in mkdocs.yml: a
+# broken link fails it) and publishes it to GitHub Pages from master.
 on:
   push:
     branches:
@@ -48,7 +48,7 @@ jobs:
         run: pip install -r requirements-docs.txt
 
       - name: Build docs
-        run: mkdocs build --strict
+        run: zensical build --clean
 
       - name: Upload site
         if: github.event_name != 'pull_request'

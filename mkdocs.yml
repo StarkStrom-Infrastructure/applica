@@ -27,6 +27,7 @@ nav:
 
 theme:
   name: material
+  variant: classic
   # System fonts instead of loading them from Google
   font: false
   icon:
