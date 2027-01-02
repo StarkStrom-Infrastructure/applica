@@ -20,12 +20,13 @@
     "lint:fix": "eslint . --fix"
   },
   "dependencies": {
+    "@hono/bun": "^1.0.3",
     "@hono/zod-validator": "^0.9.3",
     "@types/nodemailer": "^8.0.2",
     "altcha-lib": "^2.10.0",
     "drizzle-orm": "^0.45.4",
     "drizzle-zod": "^0.8.3",
-    "hono": "^4.13.28",
+    "hono": "^5.0.6",
     "http-status-codes": "^2.3.0",
     "ibantools": "4.5.6",
     "ldapts": "^9.3.11",

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 GoliathLabs <https://github.com/GoliathLabs>
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { Context } from 'hono'
-import { getConnInfo } from 'hono/bun'
+import { getConnInfo } from '@hono/bun'
 import { getConfig } from '../config'
 
 /**
